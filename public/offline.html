@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1f3a">
+    <title>No internet connection</title>
+    <style>
+        :root { --bg: #f5f6f8; --surface: #fff; --text: #0b1f3a; --muted: #5b6678; --button: #0b1f3a; --button-text: #fff; }
+        [data-theme="dark"] { --bg: #0a1120; --surface: #121c30; --text: #e6eaf2; --muted: #9aa7bd; --button: #9dbbe6; --button-text: #0a1120; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 1rem; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; }
+        main { width: 100%; max-width: 24rem; padding: 2rem 1.5rem; text-align: center; background: var(--surface); border-radius: 1rem; box-shadow: 0 .5rem 1.5rem -.25rem rgb(11 31 58 / 18%); }
+        img { max-width: 100%; height: auto; }
+        h1 { margin: 1rem 0 .5rem; font-size: 1.25rem; font-weight: 600; }
+        p { margin: 0 0 1.5rem; color: var(--muted); line-height: 1.5; }
+        button { width: 100%; min-height: 44px; border: 0; border-radius: .5rem; background: var(--button); color: var(--button-text); font: inherit; font-weight: 600; cursor: pointer; }
+    </style>
+</head>
+<body>
+<main>
+    <img src="/images/icons/icon-192.png" alt="" width="96" height="96">
+    <h1 id="title">No internet connection</h1>
+    <p id="message">Check your network and try again.</p>
+    <button id="retry" type="button">Retry</button>
+</main>
+<script>
+    (() => {
+        const saved = localStorage.getItem('portal-theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+
+        if (navigator.language.toLowerCase().startsWith('es')) {
+            document.documentElement.lang = 'es';
+            document.title = 'Sin conexión a internet';
+            document.getElementById('title').textContent = 'Sin conexión a internet';
+            document.getElementById('message').textContent = 'Revisa tu red e inténtalo de nuevo.';
+            document.getElementById('retry').textContent = 'Reintentar';
+        }
+
+        document.getElementById('retry').addEventListener('click', () => location.reload());
+        window.addEventListener('online', () => location.reload());
+    })();
+</script>
+</body>
+</html>

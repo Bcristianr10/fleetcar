@@ -1,0 +1,166 @@
+@import 'brand';
+
+$white: #fff;
+$border-color-dark: $brand-dark-line;
+$body-bg: $brand-smoke;
+$body-color: $brand-navy;
+$body-bg-dark: $brand-dark-bg;
+$body-color-dark: $brand-dark-text;
+$input-bg: var(--brand-surface);
+
+$primary: $brand-navy;
+$box-shadow: 0 .5rem 1.5rem -.25rem rgba($brand-navy, .18);
+
+$theme-colors: (
+    "primary": $primary,
+    "secondary": #E89B19,
+    "info": #0dcaf0,
+    "dark": #212529,
+    "light": #f8f9fa,
+
+    "success": #198754,
+    "warning": #ffc107,
+    "danger": #dc3545,
+
+    "accent1": #4f81bd,
+
+    "gray1": #595959,
+    "gray2": #bfbfbf,
+    "gray3": #e7e6e6,
+    "gray4": #f8f9fa
+);
+
+$font-family-base: 'Inter Variable', system-ui, sans-serif;
+
+// Import Bootstrap styles
+@import 'bootstrap/scss/bootstrap.scss';
+@import 'filepond/dist/filepond.min.css';
+.topbar-shadow {
+    box-shadow:
+        0 1px 2px rgba($brand-navy, .04),
+        0 4px 12px rgba($brand-navy, .05),
+        0 16px 32px -12px rgba($brand-navy, .12);
+}
+
+.min-w-0 {
+    min-width: 0;
+}
+
+.topbar-accent {
+    flex-shrink: 0;
+    width: 4px;
+    height: 2.25rem;
+    background: linear-gradient(180deg, $brand-navy, $brand-slate);
+}
+
+.topbar-accent-sm {
+    width: 3px;
+    height: .75rem;
+}
+
+.topbar-eyebrow {
+    font-size: .68rem;
+    letter-spacing: .14em;
+}
+
+// Superficie de tarjetas, barra y menús: se adapta al tema.
+:root {
+    --brand-surface: #{$white};
+}
+
+.bg-surface {
+    background-color: var(--brand-surface);
+}
+
+[data-bs-theme='dark'] {
+    --brand-surface: #{$brand-dark-surface};
+    --bs-primary: #{$brand-dark-accent};
+    --bs-primary-rgb: #{to-rgb($brand-dark-accent)};
+    --bs-primary-bg-subtle: #{rgba($brand-dark-accent, .14)};
+    --bs-link-color: #{$brand-dark-accent};
+    --bs-link-color-rgb: #{to-rgb($brand-dark-accent)};
+    --bs-link-hover-color-rgb: #{to-rgb(tint-color($brand-dark-accent, 30%))};
+
+    .btn-primary {
+        --bs-btn-color: #{$brand-navy};
+        --bs-btn-bg: #{$brand-dark-accent};
+        --bs-btn-border-color: #{$brand-dark-accent};
+        --bs-btn-hover-color: #{$brand-navy};
+        --bs-btn-hover-bg: #{tint-color($brand-dark-accent, 20%)};
+        --bs-btn-hover-border-color: #{tint-color($brand-dark-accent, 20%)};
+        --bs-btn-active-color: #{$brand-navy};
+        --bs-btn-active-bg: #{tint-color($brand-dark-accent, 30%)};
+        --bs-btn-active-border-color: #{tint-color($brand-dark-accent, 30%)};
+    }
+
+    .badge.text-bg-primary {
+        color: $brand-navy !important;
+    }
+
+    .topbar-accent {
+        background: linear-gradient(180deg, $brand-dark-accent, $brand-slate);
+    }
+}
+
+// Menú de usuario: se ensancha hasta mostrar el correo completo sin salirse de la pantalla.
+.topbar-menu {
+    width: max-content;
+    max-width: calc(100vw - 1.5rem);
+}
+
+.theme-option {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+// Logos: se muestra el juego del tema activo y se encogen si no caben.
+.brand-logos {
+    min-width: 0;
+    max-width: 100%;
+
+    img {
+        min-width: 0;
+        max-width: 100%;
+        height: 40px;
+        object-fit: contain;
+    }
+}
+
+.brand-logos-light {
+    display: flex;
+}
+
+.brand-logos-dark {
+    display: none;
+}
+
+[data-bs-theme='dark'] {
+    .brand-logos-light {
+        display: none;
+    }
+
+    .brand-logos-dark {
+        display: flex;
+    }
+}
+
+.brand-logos-lg .brand-logos img {
+    height: 56px;
+}
+
+[data-bs-theme='dark'] .topbar-name {
+    color: $white !important;
+}
+
+// Selector de tema: azul en modo claro, gris claro en modo oscuro.
+[data-bs-theme='dark'] .theme-option {
+    --bs-btn-color: #{$brand-dark-gray};
+    --bs-btn-border-color: #{$brand-dark-gray};
+    --bs-btn-hover-color: #{$brand-navy};
+    --bs-btn-hover-bg: #{$brand-dark-gray};
+    --bs-btn-hover-border-color: #{$brand-dark-gray};
+    --bs-btn-active-color: #{$brand-navy};
+    --bs-btn-active-bg: #{$brand-dark-gray};
+    --bs-btn-active-border-color: #{$brand-dark-gray};
+    --bs-btn-focus-shadow-rgb: #{to-rgb($brand-dark-gray)};
+}
