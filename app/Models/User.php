@@ -58,6 +58,86 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(AuditLog::class);
     }
 
+    public function createdPurchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'created_by');
+    }
+
+    public function approvedPurchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'approved_by');
+    }
+
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class, 'received_by');
+    }
+
+    public function stockTransfers(): HasMany
+    {
+        return $this->hasMany(StockTransfer::class, 'user_id');
+    }
+
+    public function serviceRequests(): HasMany
+    {
+        return $this->hasMany(ServiceRequest::class, 'mechanic_id');
+    }
+
+    public function alerts(): HasMany
+    {
+        return $this->hasMany(Alert::class, 'handled_by');
+    }
+
+    public function serviceOrderChecklists(): HasMany
+    {
+        return $this->hasMany(ServiceOrderChecklist::class, 'completed_by_id');
+    }
+
+    public function locationEvents(): HasMany
+    {
+        return $this->hasMany(ServiceOrderLocationEvent::class, 'user_id');
+    }
+
+    public function materialReturns(): HasMany
+    {
+        return $this->hasMany(MaterialReturn::class, 'user_id');
+    }
+
+    public function odometerReadings(): HasMany
+    {
+        return $this->hasMany(OdometerReading::class, 'user_id');
+    }
+
+    public function offlineOperations(): HasMany
+    {
+        return $this->hasMany(OfflineOperation::class, 'user_id');
+    }
+
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class, 'user_id');
+    }
+
+    public function channels(): HasMany
+    {
+        return $this->hasMany(UserChannel::class, 'user_id');
+    }
+
+    public function notificationMessages(): HasMany
+    {
+        return $this->hasMany(NotificationMessage::class, 'user_id');
+    }
+
+    public function requestedVoids(): HasMany
+    {
+        return $this->hasMany(ServiceOrderVoid::class, 'requested_by_id');
+    }
+
+    public function authorizedVoids(): HasMany
+    {
+        return $this->hasMany(ServiceOrderVoid::class, 'authorized_by_id');
+    }
+
     public static function findByEmail(string $email): ?self
     {
         return static::whereRaw('LOWER(email) = ?', [Str::lower($email)])->first();

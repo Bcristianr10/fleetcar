@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Enums;
+
+enum ServiceOrderStatusEnum: string
+{
+    case Open = 'OPEN';
+    case InProgress = 'IN_PROGRESS';
+    case Paused = 'PAUSED';
+    case Closed = 'CLOSED';
+    case Voided = 'VOIDED';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Open => __('Open'),
+            self::InProgress => __('In progress'),
+            self::Paused => __('Paused'),
+            self::Closed => __('Closed'),
+            self::Voided => __('Voided'),
+        };
+    }
+}

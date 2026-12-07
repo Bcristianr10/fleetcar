@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ServiceOrderStatusEnum;
+use Database\Factories\ServiceOrderFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable(['service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes'])]
+class ServiceOrder extends Model
+{
+    /** @use HasFactory<ServiceOrderFactory> */
+    use HasFactory;
+
+    protected $table = 'service_orders';
+
+    public $timestamps = false;
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ServiceOrderStatusEnum::class,
+            'started_at' => 'datetime',
+            'finished_at' => 'datetime',
+            'total_cost' => 'decimal:2',
+            'estimated_minutes' => 'integer',
+            'net_minutes' => 'integer',
+        ];
+    }
+
+    public function serviceRequest(): BelongsTo
+    {
+        return $this->belongsTo(ServiceRequest::class, 'service_request_id');
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class, 'company_id');
+    }
+
+    public function workshop(): BelongsTo
+    {
+        return $this->belongsTo(Workshop::class, 'workshop_id');
+    }
+
+    public function pauses(): HasMany
+    {
+        return $this->hasMany(Pause::class, 'service_order_id');
+    }
+
+    public function labors(): HasMany
+    {
+        return $this->hasMany(ServiceOrderLabor::class, 'service_order_id');
+    }
+
+    public function materialIssues(): HasMany
+    {
+        return $this->hasMany(MaterialIssue::class, 'service_order_id');
+    }
+
+    public function serviceOrderChecklists(): HasMany
+    {
+        return $this->hasMany(ServiceOrderChecklist::class, 'service_order_id');
+    }
+
+    public function evidences(): HasMany
+    {
+        return $this->hasMany(ServiceOrderEvidence::class, 'service_order_id');
+    }
+
+    public function signatures(): HasMany
+    {
+        return $this->hasMany(ServiceOrderSignature::class, 'service_order_id');
+    }
+
+    public function locationEvents(): HasMany
+    {
+        return $this->hasMany(ServiceOrderLocationEvent::class, 'service_order_id');
+    }
+
+    public function materialReturns(): HasMany
+    {
+        return $this->hasMany(MaterialReturn::class, 'service_order_id');
+    }
+
+    public function voids(): HasMany
+    {
+        return $this->hasMany(ServiceOrderVoid::class, 'service_order_id');
+    }
+}

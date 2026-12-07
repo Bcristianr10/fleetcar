@@ -10,7 +10,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(RolesAndPermissionsSeeder::class);
+        $this->call([RolesAndPermissionsSeeder::class, SystemSettingSeeder::class, CatalogSeeder::class]);
 
         if (! app()->isLocal()) {
             return;
@@ -21,5 +21,7 @@ class DatabaseSeeder extends Seeder
 
         User::firstOrCreate(['email' => 'user@example.com'], ['name' => 'User', 'password' => 'password'])
             ->syncRoles(RolesEnum::User->value);
+
+        $this->call(DemoDataSeeder::class);
     }
 }

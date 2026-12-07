@@ -1,0 +1,39 @@
+# Flujo 7 — Trabajo sin conexión y sincronización, PWA (página 7)
+
+## Objetivo
+Que el mecánico siga trabajando sin señal y que todo se sincronice sin duplicar ni perder datos.
+
+## Actores
+Mecánico · PWA (dispositivo) · Servidor · Responsable que resuelve conflictos (usuario administrativo o aprobador).
+
+## Pasos
+1. **Disparador:** el mecánico registra una acción (iniciar, pausar, foto, checklist, firma…).
+2. **¿Hay conexión?**
+   - **Sí:** se envía directo al servidor (paso 6).
+   - **No:** la PWA guarda la acción en el equipo (IndexedDB) con **ID único (UUID)**, **hora real** y **GPS**, la marca `PENDING` y muestra el aviso «sin conexión».
+3. La PWA espera a que **vuelva la conexión** (evento `online` o *Background Sync*).
+4. **Sincroniza** en el **orden en que se capturó**.
+5. El servidor **valida** cada operación: UUID no repetido, reglas de km, ubicación con la hora real, stock.
+6. ¿Se aplica sin conflicto?
+   - **Sí:** se aplica y queda `APPLIED` con la fecha de sincronización.
+   - **No:** queda `CONFLICT` o `REJECTED` con detalle y un responsable lo revisa.
+7. Se registra en **bitácora**, se **avisa al mecánico** y se actualiza el equipo. Fin.
+
+## Qué funciona sin conexión
+Iniciar, pausar, reanudar y finalizar; checklist; fotos; firmas; registro de km; órdenes de salida con lotes ya descargados.
+## Qué requiere conexión
+Crear órdenes de compra y consultar stock en tiempo real. El stock descontado offline se confirma al sincronizar; si falta, `CONFLICT`.
+
+## Reglas
+- **Idempotencia:** `offline_operations.uuid` es único; reenviar la misma operación no la repite.
+- **Hora real:** las reglas (ubicación, tiempos, vencimientos) usan `device_date`; `synced_at` solo informa.
+- **Orden:** las operaciones de una misma orden se aplican en secuencia; si una falla, las dependientes quedan en espera.
+- **Archivos pesados** (fotos): se suben por separado (cola propia) y se enlazan por UUID.
+- **Estados:** `PENDING` → `APPLIED` | `CONFLICT` | `REJECTED`.
+- Cachear con *service worker*: shell de la app y catálogos (tipos de trabajo, checklist, lotes del taller).
+
+## Tablas
+`offline_operations`, `activity_logs`, `notification_messages` y las del flujo al que pertenezca cada operación.
+
+## Para el agente de implementación
+Endpoint `POST /api/sync` que recibe un lote de operaciones `{uuid, type, payload, device_date}` y devuelve el resultado por operación. Cada `type` se despacha a la misma acción de negocio que usa el modo en línea (no duplicar lógica). Pruebas: reenvío duplicado, orden alterado, conflicto de stock.

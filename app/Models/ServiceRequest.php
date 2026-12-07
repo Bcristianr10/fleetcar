@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ServiceRequestTypeEnum;
+use Database\Factories\ServiceRequestFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+#[Fillable(['vehicle_id', 'mechanic_id', 'type', 'mileage', 'under_warranty', 'date'])]
+class ServiceRequest extends Model
+{
+    /** @use HasFactory<ServiceRequestFactory> */
+    use HasFactory;
+
+    protected $table = 'service_requests';
+
+    public $timestamps = false;
+
+    protected function casts(): array
+    {
+        return [
+            'type' => ServiceRequestTypeEnum::class,
+            'mileage' => 'integer',
+            'under_warranty' => 'boolean',
+            'date' => 'datetime',
+        ];
+    }
+
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    public function mechanic(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'mechanic_id');
+    }
+
+    public function externalService(): HasOne
+    {
+        return $this->hasOne(ExternalService::class, 'service_request_id');
+    }
+
+    public function serviceOrder(): HasOne
+    {
+        return $this->hasOne(ServiceOrder::class, 'service_request_id');
+    }
+
+    public function odometerReadings(): HasMany
+    {
+        return $this->hasMany(OdometerReading::class, 'service_request_id');
+    }
+}

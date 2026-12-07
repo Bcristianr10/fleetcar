@@ -1,0 +1,39 @@
+# Flujo 10 — Bitácora, notificaciones e indicadores (página 10)
+
+## Objetivo
+Dejar historial de todo cambio, avisar a la persona correcta por el canal que use, y calcular indicadores de gestión.
+
+## Actores
+Sistema · Servicio de notificaciones · Usuario destinatario.
+
+## Flujo A — Bitácora y notificaciones
+1. **Disparador:** alguien crea, cambia o anula un registro.
+2. El sistema **guarda en bitácora**: quién, qué entidad, valor anterior y nuevo, fecha, IP y equipo. → `activity_logs` (solo inserción).
+3. ¿El evento genera un aviso? Si no: fin.
+4. Si sí: busca la **plantilla** y los **canales activos** del destinatario. → `notification_templates`, `user_channels`.
+5. Crea la **notificación `PENDING`** y la envía por correo, WhatsApp o push. → `notification_messages`.
+6. ¿Se envió? Sí → `SENT`; el usuario la abre → `READ`. No → se **reintenta** según `notification_retries`; si se agotan → `FAILED` y se avisa al administrador.
+
+## Flujo B — Indicadores
+1. **Disparador:** cierre del día (tarea programada, `schedule:run`).
+2. Calcula indicadores: tiempo estimado vs real, tiempo neto por tipo de trabajo, costo por camión y por km, repuestos con fallas repetidas, pausas por motivo, servicios fuera de área. → `indicators`, `indicator_values` por periodo, taller, empresa y vehículo.
+3. ¿Algún indicador supera su **umbral**? Si sí: crea una **alerta** (`alert_types` ligado) y su notificación (vuelve al paso 4 del flujo A).
+4. Los usuarios consultan el tablero. Fin.
+
+## Alertas (módulo genérico)
+- `alert_types` define código, rol destino, días de anticipación.
+- `alerts` se **programa** con `notify_on`; el programador diario solo lee `status = SCHEDULED AND notify_on <= hoy` y las pasa a `TRIGGERED`; al atenderse → `HANDLED`. No se recalcula nada en cada consulta.
+- Sirve para piezas (`part_alerts`), vencimientos de lotes, garantías, indicadores y servicios fuera de área.
+
+## Reglas
+- La bitácora **no se edita ni se borra**.
+- Un usuario sin canal activo recibe el aviso solo en la aplicación.
+- Los canales se activan por usuario; WhatsApp requiere proveedor aprobado (definir).
+- Los envíos van en **colas** de Laravel (`ShouldQueue`), con reintentos y *backoff*.
+- Estados del aviso: `PENDING`, `SENT`, `FAILED`, `READ`.
+
+## Tablas
+`activity_logs`, `notification_messages`, `notification_templates`, `user_channels`, `alerts`, `alert_types`, `part_alerts`, `indicators`, `indicator_values`, `system_settings`.
+
+## Para el agente de implementación
+Observers o un trait `Auditable` para la bitácora; eventos de dominio → *listener* → `NotificationService`; comando programado `indicators:calculate` y `alerts:trigger`.
