@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\ActivityActionEnum;
+use App\Enums\PurchaseOrderStatusEnum;
+use App\Models\ActivityLog;
+use App\Models\GoodsReceipt;
+use App\Models\PurchaseOrder;
+use App\Models\Stock;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class RegisterGoodsReceipt
+{
+    /**
+     * Crea un lote por línea recibida y lo suma al stock. Se permite recibir más de lo pedido.
+     *
+     * @param  array<int, array<string, mixed>>  $lines  indexadas por id de línea de la orden
+     */
+    public function handle(PurchaseOrder $order, array $lines, User $user): GoodsReceipt
+    {
+        return DB::transaction(function () use ($order, $lines, $user): GoodsReceipt {
+            $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
+
+            throw_unless($order->isReceivable(), ValidationException::withMessages([
+                'status' => __('Only approved or partial purchase orders can be received.'),
+            ]));
+
+            $receipt = $order->goodsReceipts()->create(['received_by' => $user->id, 'received_at' => now()]);
+
+            foreach ($order->purchaseOrderLines as $line) {
+                $input = $lines[$line->id] ?? [];
+
+                if (bccomp((string) ($input['quantity'] ?? '0'), '0', 3) <= 0) {
+                    continue;
+                }
+
+                $batch = $receipt->batches()->create([
+                    'purchase_order_line_id' => $line->id,
+                    'received_quantity' => $input['quantity'],
+                    'actual_unit_cost' => $input['actual_unit_cost'],
+                    'manufactured_on' => $input['manufactured_on'] ?? null,
+                    'expires_on' => $input['expires_on'] ?? null,
+                ]);
+
+                Stock::create([
+                    'batch_id' => $batch->id,
+                    'workshop_id' => $order->workshop_id,
+                    'company_id' => $order->company_id,
+                    'available_quantity' => $input['quantity'],
+                ]);
+            }
+
+            $isComplete = $order->purchaseOrderLines()->get()
+                ->every(fn ($line): bool => bccomp($line->receivedQuantity(), $line->ordered_quantity, 3) >= 0);
+            $old = ['status' => $order->status->value];
+            $order->update(['status' => $isComplete ? PurchaseOrderStatusEnum::Closed : PurchaseOrderStatusEnum::Partial]);
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, ['status' => $order->status->value, 'goods_receipt_id' => $receipt->id]);
+
+            return $receipt;
+        });
+    }
+}

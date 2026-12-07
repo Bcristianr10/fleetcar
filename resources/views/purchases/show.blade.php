@@ -1,0 +1,104 @@
+@extends('layouts.home')
+
+@section('contenido')
+    <div class="container-fluid px-3 px-lg-4 py-4">
+        @php($user = auth()->user())
+        @include('partials.page-header', ['title' => __('Purchase order #:id', ['id' => $order->id])])
+        <div class="mb-3">@include('partials.status-badge', ['status' => $order->status])</div>
+
+        @if ($order->rejection_reason)
+            <div class="alert alert-danger"><strong>@lang('Rejection reason'):</strong> {{ $order->rejection_reason }}</div>
+        @endif
+
+        <div class="card bg-surface border rounded-4 mb-3">
+            <dl class="card-body row g-3 mb-0">
+                @foreach ([__('Supplier') => $order->supplier->name, __('Company') => $order->company->name, __('Workshop') => $order->workshop->name,
+                    __('Date') => $order->date->timezone('America/Bogota')->format('d/m/Y H:i'), __('Created by') => $order->createdBy->name, __('Approved by') => $order->approvedBy?->name ?? '—'] as $label => $value)
+                    <div class="col-6 col-md-4">
+                        <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
+                        <dd class="fw-medium mb-0">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+
+        <div class="card bg-surface border rounded-4 overflow-hidden mb-3">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@lang('Item')</th>
+                            <th class="text-end">@lang('Ordered')</th>
+                            <th class="text-end">@lang('Received')</th>
+                            <th class="text-end d-none d-md-table-cell">@lang('Estimated cost')</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($order->purchaseOrderLines as $line)
+                            <tr>
+                                <td>{{ $line->item->name }} <span class="text-body-secondary">({{ $line->item->unit }})</span></td>
+                                <td class="text-end">{{ $line->ordered_quantity }}</td>
+                                <td class="text-end">{{ $line->receivedQuantity() }}</td>
+                                <td class="text-end d-none d-md-table-cell">{{ $line->estimated_cost ?? '—' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        @if ($order->goodsReceipts->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Receipts')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->goodsReceipts as $receipt)
+                    <li class="list-group-item bg-surface">#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        <div class="d-grid d-md-flex gap-2">
+            <a class="btn btn-link portal-icon-btn me-md-auto" href="{{ route('purchases.index') }}">@lang('Back')</a>
+
+            @if ($order->isEditable() && $user->can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value))
+                <form class="d-grid" method="post" action="{{ route('purchases.cancel', $order) }}" data-confirm="@lang('Cancel this purchase order?')" data-confirm-button="@lang('Cancel order')">
+                    @csrf
+                    <button class="btn btn-outline-danger portal-icon-btn">@lang('Cancel order')</button>
+                </form>
+                <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('purchases.edit', $order) }}" data-modal>@lang('Adjust')</a>
+            @endif
+
+            @if ($order->status === \App\Enums\PurchaseOrderStatusEnum::PendingApproval && $user->can(\App\Enums\PermissionsEnum::ApprovePurchaseOrders->value))
+                <button type="button" class="btn btn-danger portal-icon-btn" data-bs-toggle="modal" data-bs-target="#reject-modal">@lang('Reject')</button>
+                @if ($order->created_by !== $user->id || $user->can(\App\Enums\PermissionsEnum::ApproveOwnPurchaseOrders->value))
+                    <form class="d-grid" method="post" action="{{ route('purchases.approve', $order) }}">
+                        @csrf
+                        <button class="btn btn-primary portal-icon-btn">@lang('Approve')</button>
+                    </form>
+                @endif
+            @endif
+
+            @if ($order->isReceivable() && $user->can(\App\Enums\PermissionsEnum::ReceiveGoods->value))
+                <a class="btn btn-primary portal-icon-btn" href="{{ route('receipts.create', $order) }}" data-modal>@lang('Receive')</a>
+            @endif
+        </div>
+
+        <div class="modal fade" id="reject-modal" tabindex="-1" aria-labelledby="reject-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content bg-surface" method="post" action="{{ route('purchases.reject', $order) }}">
+                    @csrf
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-semibold" id="reject-title">@lang('Reject')</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label" for="reason">@lang('Rejection reason')</label>
+                        <textarea class="form-control" id="reason" name="reason" rows="3" maxlength="500" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-danger portal-icon-btn">@lang('Reject')</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endsection
