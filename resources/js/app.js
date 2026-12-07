@@ -4,6 +4,9 @@ import jQuery from 'jquery';
 window.$ = jQuery;
 window.jQuery = jQuery;
 
+import DataTable from 'datatables.net-bs5';
+import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
+
 import * as FilePond from 'filepond';
 import FilePondPluginFileValidateSize from 'filepond-plugin-file-validate-size';
 import FilePondPluginFileValidateType from 'filepond-plugin-file-validate-type';
@@ -35,3 +38,127 @@ jQuery(document).on('click', '[data-theme-value]', function () {
 systemDark.addEventListener('change', applyTheme);
 applyTheme();
 
+
+// Panel lateral de escritorio: recuerda si está contraído.
+jQuery(document).on('click', '[data-sidebar-toggle]', () => {
+    const collapsed = document.documentElement.classList.toggle('portal-sidebar-collapsed');
+    localStorage.setItem('portal-sidebar', collapsed ? 'collapsed' : 'expanded');
+});
+
+// Formularios con líneas dinámicas, filtros y confirmaciones.
+jQuery(document)
+    .on('click', '[data-row-add]', function () {
+        const form = jQuery(this).closest('form');
+        form.find('[data-rows]').append(form.find('[data-row-template]').html().replaceAll('__INDEX__', Date.now()));
+    })
+    .on('click', '[data-row-remove]', function () {
+        const row = jQuery(this).closest('[data-row]');
+
+        if (row.siblings('[data-row]').length) {
+            row.remove();
+        }
+    })
+    .on('change', '[data-autosubmit]', function () {
+        this.form.requestSubmit();
+    });
+
+// Confirmación en un modal antes de enviar formularios destructivos.
+let formToConfirm = null;
+
+jQuery(document)
+    .on('submit', 'form[data-confirm]', function (event) {
+        event.preventDefault();
+        formToConfirm = this;
+
+        const modal = jQuery('#confirm-modal');
+        modal.find('[data-confirm-message]').text(this.dataset.confirm);
+        modal.find('[data-confirm-accept]').text(this.dataset.confirmButton).prop('disabled', false);
+        bootstrap.Modal.getOrCreateInstance(modal[0]).show();
+    })
+    .on('click', '[data-confirm-accept]', function () {
+        this.disabled = true;
+        // submit() nativo: no vuelve a disparar la confirmación.
+        formToConfirm?.submit();
+    });
+
+// Tablas con búsqueda, orden y paginación.
+const datatableLanguage = JSON.parse(document.getElementById('datatable-language')?.textContent ?? '{}');
+
+document.querySelectorAll('table[data-datatable]').forEach((table) => {
+    new DataTable(table, {
+        language: datatableLanguage,
+        pageLength: 10,
+        order: [],
+        autoWidth: false,
+        columnDefs: [{ targets: '.no-sort', orderable: false, searchable: false }],
+    });
+});
+
+// Crear y editar en modal: carga el formulario, lo envía y muestra los errores sin salir de la pantalla.
+const formModal = () => document.getElementById('form-modal');
+
+const requestModal = (url, options = {}) => fetch(url, {
+    ...options,
+    headers: { 'X-Modal': '1', 'X-Requested-With': 'XMLHttpRequest', ...options.headers },
+});
+
+const loadModal = async (url) => {
+    const response = await requestModal(url).catch(() => null);
+
+    // Sesión vencida o sin permiso: navegación normal.
+    if (!response?.ok || response.redirected) {
+        window.location.assign(url);
+
+        return;
+    }
+
+    jQuery(formModal()).find('[data-modal-body]').html(await response.text());
+    bootstrap.Modal.getOrCreateInstance(formModal()).show();
+};
+
+const showModalErrors = (form, messages) => {
+    const list = jQuery('<ul class="mb-0 ps-3">').append(messages.map((message) => jQuery('<li>').text(message)));
+
+    jQuery(form).find('[data-modal-errors]').remove();
+    jQuery('<div class="alert alert-danger" role="alert" data-modal-errors>').append(list).prependTo(form)[0].scrollIntoView({ block: 'nearest' });
+};
+
+jQuery(document)
+    .on('click', 'a[data-modal]', function (event) {
+        if (!formModal() || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+
+        event.preventDefault();
+        loadModal(this.href);
+    })
+    .on('click', '#form-modal [data-modal-close]', (event) => {
+        event.preventDefault();
+        bootstrap.Modal.getInstance(formModal()).hide();
+    })
+    .on('submit', '#form-modal form', async function (event) {
+        event.preventDefault();
+
+        if (this.method === 'get') {
+            loadModal(`${this.action}?${new URLSearchParams(new FormData(this))}`);
+
+            return;
+        }
+
+        const buttons = jQuery(this).find('[type="submit"]').prop('disabled', true);
+        const response = await requestModal(this.action, {
+            method: 'POST',
+            body: new FormData(this),
+            headers: { Accept: 'application/json' },
+        }).catch(() => null);
+        const data = await response?.json().catch(() => null);
+
+        if (data?.redirect) {
+            window.location.assign(data.redirect);
+
+            return;
+        }
+
+        buttons.prop('disabled', false);
+        showModalErrors(this, data?.errors ? Object.values(data.errors).flat() : [formModal().dataset.error]);
+    });

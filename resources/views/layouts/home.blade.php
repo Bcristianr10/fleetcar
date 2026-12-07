@@ -2,6 +2,24 @@
 
 @section('content')
 
+@php
+    $datatableLanguage = [
+        'search' => '',
+        'searchPlaceholder' => __('Search'),
+        'lengthMenu' => '_MENU_ ' . __('per page'),
+        'info' => __('Showing :start to :end of :total', ['start' => '_START_', 'end' => '_END_', 'total' => '_TOTAL_']),
+        'infoEmpty' => __('No records found.'),
+        'infoFiltered' => __('(filtered from :max)', ['max' => '_MAX_']),
+        'zeroRecords' => __('No records found.'),
+        'emptyTable' => __('No records found.'),
+    ];
+@endphp
+<script type="application/json" id="datatable-language">{!! Illuminate\Support\Js::encode($datatableLanguage) !!}</script>
+
+<div class="portal-shell d-flex align-items-start min-vh-100">
+@include('partials.sidebar')
+
+<div class="flex-grow-1 min-w-0">
 @section('topbar')
     @include('partials.topbar')
 @show
@@ -18,10 +36,19 @@
             'col',
             'px-0',
             'bg-test1' => config('custom.debug_colors') ?? false,
-        ])>@yield('contenido')</div>
+        ])>
+            @include('partials.group-tabs')
+            @include('partials.alerts')
+            @yield('contenido')
+        </div>
     </div>
 
 </div>
 
-{{-- <x-bottombar /> --}}
+</div>
+</div>
+
+@include('partials.bottombar')
+@include('partials.form-modal')
+@include('partials.confirm-modal')
 @endsection

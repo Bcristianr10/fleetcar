@@ -9,6 +9,7 @@
             const saved = localStorage.getItem('portal-theme');
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.bsTheme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+            document.documentElement.classList.toggle('portal-sidebar-collapsed', localStorage.getItem('portal-sidebar') === 'collapsed');
         })();
     </script>
     @head

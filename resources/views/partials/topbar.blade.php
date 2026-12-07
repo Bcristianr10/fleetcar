@@ -1,68 +1,96 @@
 @php
     $user = auth()->user();
     $initials = str($user->name)->explode(' ')->filter()->take(2)->map(fn (string $word): string => str($word)->substr(0, 1)->upper())->implode('');
+    $role = $user->getRoleNames()->first();
+    $roleLabel = $role ? (\App\Enums\RolesEnum::tryFrom($role)?->label() ?? $role) : null;
+    $current = collect(\App\Enums\PortalSectionEnum::cases())->first->isActive();
+    $group = $current?->group() ?? collect(\App\Enums\PortalGroupEnum::cases())->first->isActive();
 @endphp
 
-<nav class="navbar sticky-top bg-surface topbar-shadow py-2">
-    <div class="container flex-nowrap gap-2">
-        <a class="navbar-brand brand-logos-sm d-flex min-w-0 m-0" href="{{ route('home') }}">
-            @include('partials.logos')
+<nav class="navbar sticky-top bg-surface border-bottom portal-header py-0">
+    <div class="container-fluid flex-nowrap gap-2 px-3 px-lg-4">
+        <a class="portal-mobile-only navbar-brand brand-logos-sm d-flex min-w-0 m-0" href="{{ route('home') }}">
+            @include('partials.logos', ['set' => 'wordmarks'])
         </a>
 
-        <div class="d-none d-md-flex align-items-center gap-3 me-auto ms-2 min-w-0">
-            <span class="topbar-accent rounded-pill"></span>
-            <div class="lh-sm text-truncate">
-                <div class="topbar-eyebrow text-uppercase text-body-secondary">@lang('Portal')</div>
-                <div class="topbar-name fw-bold text-primary text-truncate">{{ config('app.name') }}</div>
-            </div>
-        </div>
+        <ol class="portal-desktop-only breadcrumb flex-nowrap small m-0 min-w-0">
+            <li class="breadcrumb-item text-body-secondary text-truncate">{{ config('app.name') }}</li>
+            @if ($group)
+                <li class="breadcrumb-item text-nowrap"><a class="text-reset text-decoration-none" href="{{ $group->url() }}">{{ $group->label() }}</a></li>
+            @endif
+            @if ($current)
+                <li class="breadcrumb-item fw-medium text-nowrap" aria-current="page">
+                    <i class="fa-solid {{ $current->icon() }} me-1"></i>{{ $current->label() }}
+                </li>
+            @endif
+        </ol>
 
-        <div class="dropdown ms-auto">
-            <button type="button" class="btn border-0 rounded-pill dropdown-toggle d-flex align-items-center gap-2 p-1 pe-3"
-                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="@lang('User menu')">
-                <span class="badge text-bg-primary rounded-circle d-flex align-items-center justify-content-center p-0 fs-6"
-                    style="width: 40px; height: 40px;">{{ $initials }}</span>
-                <span class="d-none d-md-inline fw-semibold small">{{ $user->name }}</span>
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end topbar-menu bg-surface border-0 shadow rounded-3 mt-2">
-                <li class="px-3 py-2">
-                    <div class="fw-semibold small">{{ $user->name }}</div>
-                    <div class="text-body-secondary small text-break">{{ $user->email }}</div>
-                </li>
-                <li>
-                    <hr class="dropdown-divider">
-                </li>
-                <li class="px-3 py-1">
-                    <div class="text-body-secondary small mb-1">@lang('Theme')</div>
-                    @include('partials.theme-switcher')
-                </li>
-                <li>
-                    <hr class="dropdown-divider">
-                </li>
-                @if ($user->canAccessPanel(filament()->getPanel('admin')))
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            @if (\App\Enums\PortalSectionEnum::Notifications->isVisibleTo($user))
+                <a class="portal-desktop-only btn border-0 portal-icon-btn" href="{{ \App\Enums\PortalSectionEnum::Notifications->url() }}"
+                    aria-label="@lang('Alerts')" title="@lang('Alerts')">
+                    <i class="fa-solid fa-bell"></i>
+                </a>
+            @endif
+
+            <div class="dropdown">
+                <button type="button" class="btn portal-user border-0 rounded-3 d-flex align-items-center gap-2 p-1 pe-lg-3"
+                    data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="@lang('User menu')">
+                    <span class="portal-avatar badge text-bg-primary rounded-circle d-flex align-items-center justify-content-center p-0 fs-6">{{ $initials }}</span>
+                    <span class="portal-desktop-only flex-column text-start lh-sm">
+                        <span class="fw-semibold small">{{ $user->name }}</span>
+                        <span class="small text-body-secondary">{{ $roleLabel }}</span>
+                    </span>
+                </button>
+
+                <ul class="dropdown-menu dropdown-menu-end topbar-menu portal-user-menu bg-surface border shadow-lg rounded-4 p-2 mt-2">
+                    <li class="d-flex align-items-center gap-3 px-2 py-2">
+                        <span class="portal-avatar badge text-bg-primary rounded-circle d-flex align-items-center justify-content-center p-0 fs-6">{{ $initials }}</span>
+                        <div class="lh-sm min-w-0">
+                            <div class="fw-semibold small">{{ $user->name }}</div>
+                            <div class="text-body-secondary small text-break">{{ $user->email }}</div>
+                        </div>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
                     <li>
-                        <a class="dropdown-item py-2" href="{{ url('/admin') }}">
-                            <i class="fa-solid fa-user-shield fa-fw me-2 text-primary"></i>@lang('Admin Panel')
+                        <a class="dropdown-item d-flex align-items-center gap-3 rounded-3 px-2 py-2" href="{{ route('profile.edit') }}" data-modal>
+                            <i class="fa-solid fa-user fa-fw"></i>
+                            <span class="lh-sm">
+                                <span class="d-block small fw-semibold">@lang('My profile')</span>
+                                <span class="d-block small text-body-secondary">@lang('Name and language')</span>
+                            </span>
                         </a>
                     </li>
-                    <li>
-                        <hr class="dropdown-divider">
+                    @if ($user->canAccessPanel(filament()->getPanel('admin')))
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center gap-3 rounded-3 px-2 py-2" href="{{ url('/admin') }}">
+                                <i class="fa-solid fa-sliders fa-fw"></i>
+                                <span class="lh-sm">
+                                    <span class="d-block small fw-semibold">@lang('Admin Panel')</span>
+                                    <span class="d-block small text-body-secondary">@lang('Manage users and roles')</span>
+                                </span>
+                            </a>
+                        </li>
+                    @endif
+                    <li class="d-flex gap-3 px-2 py-2">
+                        <i class="fa-solid fa-circle-half-stroke fa-fw mt-1"></i>
+                        <div class="flex-grow-1 lh-sm">
+                            <div class="small fw-semibold">@lang('Appearance')</div>
+                            <div class="small text-body-secondary mb-2">@lang('Light or dark mode')</div>
+                            @include('partials.theme-switcher')
+                        </div>
                     </li>
-                @endif
-                <li>
-                    <form method="post" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="dropdown-item py-2 text-danger">
-                            <i class="fa-solid fa-right-from-bracket fa-fw me-2"></i>@lang('Logout')
-                        </button>
-                    </form>
-                </li>
-            </ul>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form method="post" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-item d-flex align-items-center gap-3 rounded-3 px-2 py-2 small fw-semibold">
+                                <i class="fa-solid fa-right-from-bracket fa-fw"></i>@lang('Logout')
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
         </div>
-    </div>
-
-    <div class="d-md-none w-100 d-flex align-items-center gap-2 px-3 pt-2 mt-2 border-top">
-        <span class="topbar-accent topbar-accent-sm rounded-pill"></span>
-        <span class="topbar-eyebrow topbar-name text-uppercase fw-semibold text-body-secondary text-truncate">{{ config('app.name') }}</span>
     </div>
 </nav>

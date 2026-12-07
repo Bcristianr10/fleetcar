@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Enums;
+
+use App\Models\User;
+use Illuminate\Support\Collection;
+
+/** Opciones del menú del portal: el orden de los casos es el orden en pantalla. */
+enum PortalSectionEnum: string
+{
+    case Field = 'field';
+    case Requests = 'requests';
+    case Approvals = 'approvals';
+    case Purchases = 'purchases';
+    case Receipts = 'receipts';
+    case Inventory = 'inventory';
+    case Transfers = 'transfers';
+    case ServiceOrders = 'service-orders';
+    case Scan = 'scan';
+    case Vehicles = 'vehicles';
+    case Indicators = 'indicators';
+    case Notifications = 'notifications';
+    case SyncConflicts = 'sync-conflicts';
+    case Expenses = 'expenses';
+    case Suppliers = 'suppliers';
+    case Items = 'items';
+    case Companies = 'companies';
+    case Workshops = 'workshops';
+    case JobTypes = 'job-types';
+    case Checklists = 'checklists';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Field => __('My work'),
+            self::SyncConflicts => __('Conflicts'),
+            self::Expenses => __('Expenses'),
+            self::Requests => __('Requests'),
+            self::Approvals => __('Approvals'),
+            self::ServiceOrders => __('Orders'),
+            self::Scan => __('Scan'),
+            self::Purchases => __('Purchases'),
+            self::Inventory => __('Inventory'),
+            self::Receipts => __('Receipts'),
+            self::Transfers => __('Transfers'),
+            self::Suppliers => __('Suppliers'),
+            self::Items => __('Items'),
+            self::Companies => __('Companies'),
+            self::Workshops => __('Workshops'),
+            self::JobTypes => __('Job types'),
+            self::Checklists => __('Checklists'),
+            self::Vehicles => __('Vehicles'),
+            self::Indicators => __('Indicators'),
+            self::Notifications => __('Alerts'),
+        };
+    }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Field => 'fa-helmet-safety',
+            self::SyncConflicts => 'fa-triangle-exclamation',
+            self::Expenses => 'fa-receipt',
+            self::Requests => 'fa-clipboard-list',
+            self::Approvals => 'fa-circle-check',
+            self::ServiceOrders => 'fa-screwdriver-wrench',
+            self::Scan => 'fa-qrcode',
+            self::Purchases => 'fa-cart-shopping',
+            self::Inventory => 'fa-boxes-stacked',
+            self::Receipts => 'fa-truck-ramp-box',
+            self::Transfers => 'fa-right-left',
+            self::Suppliers => 'fa-handshake',
+            self::Items => 'fa-gears',
+            self::Companies => 'fa-building',
+            self::Workshops => 'fa-warehouse',
+            self::JobTypes => 'fa-wrench',
+            self::Checklists => 'fa-list-check',
+            self::Vehicles => 'fa-truck',
+            self::Indicators => 'fa-chart-line',
+            self::Notifications => 'fa-bell',
+        };
+    }
+
+    public function group(): ?PortalGroupEnum
+    {
+        return match ($this) {
+            self::Approvals, self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
+            self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists => PortalGroupEnum::Catalogs,
+            default => null,
+        };
+    }
+
+    /** Texto de la tarjeta en la pantalla del grupo. */
+    public function description(): string
+    {
+        return match ($this) {
+            self::Approvals => __('Orders waiting for your decision.'),
+            self::Purchases => __('Create and follow purchase orders.'),
+            self::Receipts => __('Register the goods that arrive.'),
+            self::Inventory => __('Available stock by batch and workshop.'),
+            self::Transfers => __('Move stock between workshops.'),
+            self::Suppliers => __('Who you buy from.'),
+            self::Items => __('Supplies and parts.'),
+            self::Companies => __('Owners of vehicles and stock.'),
+            self::Workshops => __('Locations and geofence.'),
+            self::Vehicles => __('Trucks, mileage and warranty.'),
+            self::JobTypes => __('Labor rates and estimated times.'),
+            self::Checklists => __('Check-in and check-out points.'),
+            default => '',
+        };
+    }
+
+    /** Cada opción del menú se muestra solo con su permiso. */
+    public function permission(): PermissionsEnum
+    {
+        return match ($this) {
+            self::Field => PermissionsEnum::ExecuteServiceOrders,
+            self::SyncConflicts => PermissionsEnum::ReviewSyncConflicts,
+            self::Expenses => PermissionsEnum::ApproveExpenses,
+            self::Requests => PermissionsEnum::ViewRequests,
+            self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
+            self::Purchases => PermissionsEnum::ViewPurchaseOrders,
+            self::Receipts => PermissionsEnum::ReceiveGoods,
+            self::Inventory => PermissionsEnum::ViewInventory,
+            self::Transfers => PermissionsEnum::TransferStock,
+            self::ServiceOrders => PermissionsEnum::ViewServiceOrders,
+            self::Scan => PermissionsEnum::ScanCodes,
+            self::Vehicles => PermissionsEnum::ViewVehicles,
+            self::Indicators => PermissionsEnum::ViewIndicators,
+            self::Notifications => PermissionsEnum::ViewAlerts,
+            self::Suppliers => PermissionsEnum::ManageSuppliers,
+            self::Items => PermissionsEnum::ManageItems,
+            self::Companies => PermissionsEnum::ManageCompanies,
+            self::Workshops => PermissionsEnum::ManageWorkshops,
+            self::JobTypes => PermissionsEnum::ManageJobTypes,
+            self::Checklists => PermissionsEnum::ManageChecklists,
+        };
+    }
+
+    public function isVisibleTo(User $user): bool
+    {
+        return $user->can($this->permission()->value);
+    }
+
+    /** Las demás aún muestran la pantalla "En construcción". */
+    public function hasOwnScreen(): bool
+    {
+        return ! in_array($this, [self::Scan, self::Indicators, self::Notifications], true);
+    }
+
+    public function url(): string
+    {
+        return $this->hasOwnScreen() ? route("{$this->value}.index") : route('sections.show', $this);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->hasOwnScreen() ? request()->routeIs("{$this->value}.*") : url()->current() === $this->url();
+    }
+
+    /** @return Collection<int, self> */
+    public static function visibleTo(User $user): Collection
+    {
+        return collect(self::cases())->filter(fn (self $section): bool => $section->isVisibleTo($user))->values();
+    }
+
+    /**
+     * Opciones del menú: las secciones agrupadas se reemplazan por su grupo.
+     *
+     * @return Collection<int, self|PortalGroupEnum>
+     */
+    public static function menuFor(User $user): Collection
+    {
+        return self::visibleTo($user)
+            ->map(fn (self $section): self|PortalGroupEnum => $section->group() ?? $section)
+            ->unique(fn (self|PortalGroupEnum $entry): string => $entry->value)
+            ->values();
+    }
+}

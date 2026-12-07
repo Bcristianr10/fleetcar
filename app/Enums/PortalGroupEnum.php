@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Enums;
+
+use App\Models\User;
+use Illuminate\Support\Collection;
+
+/** Entrada de menú que agrupa varias secciones en una pantalla intermedia. */
+enum PortalGroupEnum: string
+{
+    case Purchasing = 'purchasing';
+    case Catalogs = 'catalogs';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Purchasing => __('Purchasing'),
+            self::Catalogs => __('Catalogs'),
+        };
+    }
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::Purchasing => __('Purchase orders, receipts and inventory.'),
+            self::Catalogs => __('Base data used across the system.'),
+        };
+    }
+
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Purchasing => 'fa-cart-shopping',
+            self::Catalogs => 'fa-folder-open',
+        };
+    }
+
+    /** @return Collection<int, PortalSectionEnum> */
+    public function sectionsFor(User $user): Collection
+    {
+        return PortalSectionEnum::visibleTo($user)->filter(fn (PortalSectionEnum $section): bool => $section->group() === $this)->values();
+    }
+
+    public function url(): string
+    {
+        return route('menu.show', $this);
+    }
+
+    public function isActive(): bool
+    {
+        return url()->current() === $this->url()
+            || collect(PortalSectionEnum::cases())->contains(fn (PortalSectionEnum $section): bool => $section->group() === $this && $section->isActive());
+    }
+}
