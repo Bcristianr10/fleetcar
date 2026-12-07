@@ -40,6 +40,8 @@ return [
         'client_secret' => env('AZURE_CLIENT_SECRET'),
         'redirect' => env('AZURE_REDIRECT_URI'),
         'tenant' => env('AZURE_TENANT_ID'),
+        'mock' => (bool) env('AZURE_MOCK', false),
+        'mock_email' => env('AZURE_MOCK_EMAIL'),
     ],
 
 ];

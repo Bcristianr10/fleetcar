@@ -13,8 +13,12 @@ use Illuminate\Support\Str;
 
 class MicrosoftAuthController extends Controller
 {
-    public function redirect(): RedirectResponse
+    public function redirect(Request $request): RedirectResponse
     {
+        if ($this->isMocked()) {
+            return $this->mockLogin($request);
+        }
+
         if (! $this->isConfigured()) {
             return $this->deny('SSO sin configurar: faltan variables AZURE_*.', __('Microsoft sign-in is not configured.'));
         }
@@ -65,13 +69,32 @@ class MicrosoftAuthController extends Controller
             return $this->deny('Fallo al obtener el perfil desde Microsoft Graph.');
         }
 
+        return $this->authenticate($request, $email, $azureId);
+    }
+
+    /**
+     * Inicia sesión sin contactar a Microsoft. Sin AZURE_MOCK_EMAIL usa el primer usuario interno activo.
+     */
+    private function mockLogin(Request $request): RedirectResponse
+    {
+        $email = config('services.azure.mock_email')
+            ?: User::where('is_internal', true)->where('active', true)->value('email');
+
+        return $this->authenticate($request, Str::lower((string) $email));
+    }
+
+    /**
+     * Un $azureId nulo (mock) no valida ni vincula el identificador de Microsoft.
+     */
+    private function authenticate(Request $request, string $email, ?string $azureId = null): RedirectResponse
+    {
         $user = User::findByEmail($email);
 
         $reason = match (true) {
             ! $user => 'correo no pre-registrado',
             ! $user->is_internal => 'usuario no interno',
             ! $user->active => 'usuario inactivo',
-            filled($user->azure_id) && $user->azure_id !== $azureId => 'identificador de Microsoft distinto al vinculado',
+            $azureId && filled($user->azure_id) && $user->azure_id !== $azureId => 'identificador de Microsoft distinto al vinculado',
             default => null,
         };
 
@@ -79,13 +102,20 @@ class MicrosoftAuthController extends Controller
             return $this->deny("Intento SSO con {$reason}: {$email}");
         }
 
-        $user->update(['azure_id' => $azureId, 'sso_provider' => 'microsoft']);
+        if ($azureId) {
+            $user->update(['azure_id' => $azureId, 'sso_provider' => 'microsoft']);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
-        Audit::log('login_sso_exitoso', 'auth', "Inicio de sesión SSO exitoso: {$user->email}");
+        Audit::log('login_sso_exitoso', 'auth', 'Inicio de sesión SSO '.($azureId ? '' : 'simulado ')."exitoso: {$user->email}");
 
         return redirect($user->homePath());
+    }
+
+    private function isMocked(): bool
+    {
+        return config('services.azure.mock') && app()->environment('local', 'testing');
     }
 
     private function isConfigured(): bool
