@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Enums;
+
+/** Acciones que el mecánico puede hacer sin conexión. */
+enum OfflineOperationTypeEnum: string
+{
+    case OdometerReading = 'odometer_reading';
+    case CreateService = 'create_service';
+    case Warranty = 'warranty_service';
+    case Start = 'start_service';
+    case Pause = 'pause_service';
+    case Resume = 'resume_service';
+    case Finish = 'finish_service';
+    case Material = 'issue_material';
+    case Expense = 'external_expense';
+    case Close = 'close_service';
+    case Checklist = 'checklist';
+    case Evidence = 'evidence';
+    case Signature = 'signature';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::OdometerReading => __('Mileage reading'),
+            self::CreateService => __('New service order'),
+            self::Warranty => __('Warranty service'),
+            self::Start => __('Start'),
+            self::Pause => __('Pause'),
+            self::Resume => __('Resume'),
+            self::Finish => __('Finish'),
+            self::Material => __('Material'),
+            self::Expense => __('External expense'),
+            self::Close => __('Close order'),
+            self::Checklist => __('Checklist'),
+            self::Evidence => __('Photo'),
+            self::Signature => __('Signature'),
+        };
+    }
+}

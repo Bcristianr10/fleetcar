@@ -1,0 +1,54 @@
+@extends('layouts.home')
+
+@section('contenido')
+    <div class="container-fluid px-3 px-lg-4 py-4">
+        @include('partials.page-header', ['title' => __('External expenses'), 'subtitle' => __('Orders waiting for your decision.')])
+
+        @if ($expenses->isEmpty())
+            @include('partials.empty')
+        @else
+            <div class="card bg-surface border rounded-4">
+                <div class="card-body table-responsive p-3">
+                    <table class="table table-hover align-middle w-100" data-datatable>
+                        <thead>
+                            <tr>
+                                <th>@lang('Vehicle')</th>
+                                <th>@lang('Description')</th>
+                                <th class="text-end">@lang('Cost')</th>
+                                <th class="d-none d-md-table-cell">@lang('Mechanics')</th>
+                                <th class="text-end no-sort">@lang('Actions')</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($expenses as $expense)
+                                <tr>
+                                    <td>{{ $expense->serviceOrder->serviceRequest->vehicle->plate }}</td>
+                                    <td>
+                                        {{ $expense->description }}
+                                        @if ($expense->invoice_number)
+                                            <div class="small text-body-secondary">{{ $expense->invoice_number }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="text-end">{{ $expense->amount }}</td>
+                                    <td class="d-none d-md-table-cell">{{ $expense->registeredBy->name }}</td>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            @foreach (['approve' => [__('Approve'), 'fa-check', 'primary'], 'reject' => [__('Reject'), 'fa-xmark', 'danger']] as $action => [$label, $icon, $color])
+                                                <form method="post" action="{{ route("expenses.{$action}", $expense) }}" data-confirm="{{ $label }}: {{ $expense->description }} ({{ $expense->amount }})" data-confirm-button="{{ $label }}">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm portal-action portal-action-{{ $color }}" aria-label="{{ $label }}" title="{{ $label }}">
+                                                        <i class="fa-solid {{ $icon }}"></i>
+                                                    </button>
+                                                </form>
+                                            @endforeach
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+    </div>
+@endsection

@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\SyncOfflineOperation;
+use App\Enums\OfflineOperationStatusEnum;
+use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Models\ChecklistTemplate;
+use App\Models\JobType;
+use App\Models\OfflineOperation;
+use App\Models\ServiceOrder;
+use App\Models\Stock;
+use App\Models\SystemSetting;
+use App\Models\Vehicle;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/** Módulo del mecánico: el único que funciona sin conexión. */
+class FieldController extends Controller
+{
+    public function index(): View
+    {
+        return view('field.index');
+    }
+
+    /** Datos que el teléfono guarda para trabajar sin señal. */
+    public function data(Request $request): JsonResponse
+    {
+        $workshops = $request->user()->workshops()->where('active', true)->with('companies:id,name')->get();
+        $companyIds = $workshops->flatMap->companies->pluck('id')->unique();
+
+        return response()->json([
+            'token' => csrf_token(),
+            'downloaded_at' => now()->toIso8601String(),
+            'workshops' => $workshops->map(fn ($workshop): array => [
+                ...$workshop->only(['id', 'name', 'latitude', 'longitude', 'radius_meters', 'tolerance_meters', 'requires_location']),
+                'company_ids' => $workshop->companies->pluck('id'),
+                'company_names' => $workshop->companies->pluck('name', 'id'),
+            ]),
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures'])->withCount('evidences')
+                ->whereNotNull('uuid')
+                ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
+                ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                ->get()->map(fn (ServiceOrder $order): array => [
+                    'uuid' => $order->uuid,
+                    'vehicle_id' => $order->serviceRequest->vehicle_id,
+                    'plate' => $order->serviceRequest->vehicle->plate,
+                    'status' => $order->finished_at ? 'FINISHED' : $order->status->value,
+                    'workshop_id' => $order->workshop_id,
+                    'company_id' => $order->company_id,
+                    'finished_at' => $order->finished_at?->toIso8601String(),
+                    'estimated_minutes' => $order->estimated_minutes,
+                    'checklists' => $order->serviceOrderChecklists->pluck('stage'),
+                    'signatures' => $order->signatures->pluck('stage'),
+                    'photos' => $order->evidences_count,
+                    'started_at' => $order->started_at?->toIso8601String(),
+                    'pauses' => $order->pauses->map(fn ($pause): array => [
+                        'started_at' => $pause->started_at->toIso8601String(),
+                        'finished_at' => $pause->finished_at?->toIso8601String(),
+                    ]),
+                ]),
+            'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')->get(['id', 'company_id', 'plate', 'current_km', 'warranty_until_date', 'warranty_until_km']),
+            'job_types' => JobType::orderBy('name')->get(),
+            'settings' => SystemSetting::pluck('value', 'key'),
+            // Solo los que la oficina aún no ha resuelto.
+            'conflicts' => OfflineOperation::where(['user_id' => $request->user()->id, 'status' => OfflineOperationStatusEnum::Conflict])
+                ->oldest('device_date')->get()->map(fn (OfflineOperation $operation): array => [
+                    'type' => $operation->type,
+                    'vehicle_id' => $operation->payload['vehicle_id'] ?? null,
+                    'details' => $operation->details,
+                    'device_date' => $operation->device_date->toIso8601String(),
+                ]),
+            'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get(),
+            'stock' => Stock::whereIn('workshop_id', $workshops->pluck('id'))->with('batch.purchaseOrderLine.item')->get()
+                ->map(fn (Stock $stock): array => [
+                    'batch_id' => $stock->batch_id,
+                    'workshop_id' => $stock->workshop_id,
+                    'company_id' => $stock->company_id,
+                    'item' => $stock->batch->purchaseOrderLine->item->name,
+                    'unit' => $stock->batch->purchaseOrderLine->item->unit,
+                    'expires_on' => $stock->batch->expires_on?->toDateString(),
+                    'quantity' => $stock->available_quantity,
+                ]),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function sync(Request $request, SyncOfflineOperation $syncOfflineOperation): JsonResponse
+    {
+        $operations = $request->validate([
+            'operations' => ['required', 'array', 'max:100'],
+            'operations.*.uuid' => ['required', 'uuid'],
+            'operations.*.type' => ['required', Rule::enum(OfflineOperationTypeEnum::class)],
+            'operations.*.payload' => ['required', 'array'],
+            'operations.*.device_date' => ['required', 'date', 'before:+10 minutes'],
+        ])['operations'];
+
+        // En el orden en que se capturaron.
+        return response()->json(['results' => array_map(
+            fn (array $data): array => $syncOfflineOperation->handle($data, $request->user())->only(['uuid', 'status', 'details']),
+            $operations,
+        )]);
+    }
+}

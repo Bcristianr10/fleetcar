@@ -1,0 +1,316 @@
+@extends('layouts.home')
+
+@php
+    $texts = [
+        'online' => __('Online'),
+        'offline' => __('Offline'),
+        'never' => __('Connect once to download your data.'),
+        'updated' => __('Data updated: :date'),
+        'noWorkshop' => __('You have no workshop assigned. Ask the office.'),
+        'signIn' => __('Sign in again to synchronize.'),
+        'failed' => __('Something went wrong. Please try again.'),
+        'saved' => __('Saved on the phone.'),
+        'lower' => __('Lower than the last known mileage. The office will review it.'),
+        'record' => __('Record mileage'),
+        'needChecklist' => __('Complete the checklist first.'),
+        'needPhotos' => __('Add at least :count photos before closing.'),
+        'needSignature' => __('Draw the signature.'),
+        'photoFailed' => __('The image is not valid.'),
+        'outside' => __('You are :meters m from the workshop.'),
+        'photos' => __('Photos'),
+        'checklist' => __('Checklist'),
+        'signature' => __('Signature'),
+        'results' => collect(\App\Enums\ChecklistResultEnum::cases())->mapWithKeys(fn ($result) => [$result->value => $result->label()]),
+        'newService' => __('New service'),
+        'warranty' => __('Under warranty'),
+        'finishConfirm' => __('Finish this repair?'),
+        'estimated' => __('Estimated: :minutes min'),
+        'selectJob' => __('Select at least one job.'),
+        'types' => collect(\App\Enums\OfflineOperationTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
+        'orderStatuses' => collect(\App\Enums\ServiceOrderStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->put('FINISHED', __('Finished')),
+        'noStock' => __('No stock of :company in :workshop. Receive a purchase order for that company and workshop.'),
+        'empty' => __('No records found.'),
+        'statuses' => collect(\App\Enums\OfflineOperationStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()]),
+    ];
+@endphp
+
+@section('contenido')
+    <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}"
+        data-url="{{ route('field.index', absolute: false) }}" data-data-url="{{ route('field.data', absolute: false) }}"
+        data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
+        @include('partials.page-header', ['title' => __('My work')])
+
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="badge rounded-pill" data-connection role="status"></span>
+            <span class="small text-body-secondary me-auto" data-updated></span>
+            <button type="button" class="btn btn-sm btn-link text-body-secondary portal-icon-btn" data-sync
+                aria-label="@lang('Synchronize')" title="@lang('Synchronize')">
+                <i class="fa-solid fa-rotate"></i>
+            </button>
+        </div>
+        <div class="alert alert-warning d-none" role="alert" data-notice></div>
+
+        <section data-conflict-section class="mb-4 d-none">
+            <h2 class="h6 fw-semibold text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>@lang('Conflicts')</h2>
+            <p class="small text-body-secondary mb-2">@lang('The office is reviewing these actions.')</p>
+            <ul class="list-group" data-conflicts></ul>
+        </section>
+
+        <section data-vehicle-section class="mb-4 d-none">
+            <h2 class="h6 fw-semibold">@lang('Vehicles')</h2>
+            <input type="search" class="form-control mb-2" placeholder="@lang('Search by plate')" aria-label="@lang('Search by plate')"
+                autocapitalize="characters" autocomplete="off" data-search>
+            <div class="list-group" data-vehicles></div>
+        </section>
+
+        <section data-order-section class="d-none">
+            <h2 class="h6 fw-semibold">@lang('Open orders')</h2>
+            <div class="row g-2" data-orders></div>
+        </section>
+    </div>
+
+    <div class="modal fade" id="mileage-modal" tabindex="-1" aria-labelledby="mileage-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down">
+            <form class="modal-content bg-surface" data-mileage-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record mileage') <span data-plate></span></h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="vehicle_id">
+                    <label class="form-label" for="km">@lang('Current km')</label>
+                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="km" name="km" required>
+                    <label class="form-label" for="justification">@lang('Note')</label>
+                    <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="service-modal" tabindex="-1" aria-labelledby="service-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-service-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="service-title">@lang('New service') <span data-plate></span></h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info d-none" data-warranty-notice>@lang('This vehicle is under factory warranty: it goes to the agency.')</div>
+                    <div class="alert alert-danger d-none" data-service-error></div>
+                    <input type="hidden" name="vehicle_id">
+
+                    <label class="form-label" for="service-type">@lang('Type')</label>
+                    <select class="form-select mb-3" id="service-type" name="type" required>
+                        @foreach (\App\Enums\ServiceRequestTypeEnum::cases() as $type)
+                            <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                        @endforeach
+                    </select>
+                    <label class="form-label" for="service-km">@lang('Current km')</label>
+                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
+
+                    <fieldset data-internal>
+                        <label class="form-label" for="service-workshop">@lang('Workshop')</label>
+                        <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
+                        <div class="form-label">@lang('Jobs')</div>
+                        <div class="list-group" data-jobs></div>
+                    </fieldset>
+
+                    <fieldset data-external class="d-none" disabled>
+                        <label class="form-label" for="agency">@lang('Agency')</label>
+                        <input type="text" class="form-control mb-3" id="agency" name="agency" maxlength="150" required>
+                        <label class="form-label" for="service-date">@lang('Date')</label>
+                        <input type="date" class="form-control mb-3" id="service-date" name="date" required>
+                        <label class="form-label" for="cost">@lang('Cost')</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="cost" name="cost">
+                        <label class="form-label" for="details">@lang('Detail')</label>
+                        <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
+                    </fieldset>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="pause-modal" tabindex="-1" aria-labelledby="pause-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content bg-surface" data-pause-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="pause-title">@lang('Pause')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="reason">@lang('Reason')</label>
+                    <textarea class="form-control" id="reason" name="reason" rows="3" maxlength="500" required></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-warning portal-icon-btn">@lang('Pause')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="finish-modal" tabindex="-1" aria-labelledby="finish-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <form class="modal-content bg-surface" data-finish-form>
+                <div class="modal-body text-center p-4">
+                    <input type="hidden" name="order_uuid">
+                    <h2 class="h6 fw-semibold mb-3" id="finish-title">@lang('Finish this repair?')</h2>
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Finish')</button>
+                        <button type="button" class="btn btn-link portal-icon-btn" data-bs-dismiss="modal">@lang('Back')</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="material-modal" tabindex="-1" aria-labelledby="material-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down">
+            <form class="modal-content bg-surface" data-material-form data-order-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="material-title">@lang('Material')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="batch">@lang('Batch')</label>
+                    <select class="form-select mb-3" id="batch" name="batch_id" required></select>
+                    <label class="form-label" for="quantity">@lang('Quantity')</label>
+                    <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
+                    <label class="form-label" for="position">@lang('Position')</label>
+                    <input type="text" class="form-control" id="position" name="position" maxlength="60">
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="expense-modal" tabindex="-1" aria-labelledby="expense-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down">
+            <form class="modal-content bg-surface" data-expense-form data-order-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="expense-title">@lang('External expense')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="description">@lang('Description')</label>
+                    <textarea class="form-control mb-3" id="description" name="description" rows="2" maxlength="500" required></textarea>
+                    <label class="form-label" for="amount">@lang('Cost')</label>
+                    <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
+                    <label class="form-label" for="invoice">@lang('Invoice number')</label>
+                    <input type="text" class="form-control" id="invoice" name="invoice_number" maxlength="60">
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="checklist-modal" tabindex="-1" aria-labelledby="checklist-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-checklist-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="checklist-title">@lang('Checklist')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-form-error></div>
+                    <input type="hidden" name="order_uuid">
+                    <input type="hidden" name="template_id">
+                    <div data-points></div>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="photo-modal" tabindex="-1" aria-labelledby="photo-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-photo-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="photo-title">@lang('Photo')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-form-error></div>
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="photo-type">@lang('Type')</label>
+                    <select class="form-select mb-3" id="photo-type" name="type" required>
+                        @foreach (\App\Enums\EvidenceTypeEnum::cases() as $type)
+                            <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                        @endforeach
+                    </select>
+                    <label class="form-label" for="photo">@lang('Photo')</label>
+                    <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment" required>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="signature-modal" tabindex="-1" aria-labelledby="signature-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-signature-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="signature-title">@lang('Signature')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-form-error></div>
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="signer-name">@lang('Signer name')</label>
+                    <input type="text" class="form-control mb-3" id="signer-name" name="signer_name" maxlength="150" required>
+                    <label class="form-label" for="signer-document">@lang('Signer document')</label>
+                    <input type="text" inputmode="numeric" class="form-control mb-3" id="signer-document" name="signer_document" maxlength="30" required>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="form-label mb-0">@lang('Signature')</span>
+                        <button type="button" class="btn btn-link portal-icon-btn" data-signature-clear>@lang('Clear')</button>
+                    </div>
+                    <canvas class="portal-signature w-100 border rounded-3" width="600" height="240" aria-label="@lang('Signature')"></canvas>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="outside-modal" tabindex="-1" aria-labelledby="outside-title" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-outside-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="outside-title">@lang('Location')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" data-form-error></div>
+                    <input type="hidden" name="order_uuid">
+                    <div class="alert alert-warning"><i class="fa-solid fa-location-dot me-2"></i><strong>@lang('Outside the workshop area')</strong><div data-distance></div></div>
+                    <label class="form-label" for="comment">@lang('Comment (optional)')</label>
+                    <textarea class="form-control" id="comment" name="comment" rows="3" maxlength="500"></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Continue')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection
+
+@push('scripts')
+    @vite('resources/js/field.js')
+@endpush

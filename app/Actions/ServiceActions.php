@@ -1,0 +1,278 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\ActivityActionEnum;
+use App\Models\Stock;
+use App\Models\MaterialIssueLine;
+use App\Models\Batch;
+use App\Models\AlertType;
+use App\Models\Alert;
+use App\Enums\PartAlertCriterionEnum;
+use App\Enums\ItemTypeEnum;
+use App\Enums\ExpenseStatusEnum;
+use App\Enums\AlertStatusEnum;
+use App\Enums\CheckStageEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceRequestTypeEnum;
+use App\Models\ActivityLog;
+use App\Models\JobType;
+use App\Models\ServiceOrder;
+use App\Models\ServiceRequest;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Reglas del servicio. Las usa la sincronización; $at es la hora real del teléfono.
+ * Siempre se llaman dentro de una transacción.
+ */
+class ServiceActions
+{
+    public function __construct(private FieldControlActions $control) {}
+
+    /** Orden interna para un vehículo sin garantía. */
+    public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
+    {
+        $data = $this->validate($payload, [
+            'workshop_id' => ['required', 'integer'],
+            'job_type_ids' => ['required', 'array', 'min:1'],
+            'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
+        ]);
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+        $this->ensure(! $vehicle->isUnderWarranty($data['km'], $at), __('The vehicle is under factory warranty.'));
+        $this->ensure(
+            $mechanic->workshops()->whereKey($data['workshop_id'])->whereHas('companies', fn ($query) => $query->whereKey($vehicle->company_id))->exists(),
+            __('The workshop is not assigned to you or does not serve this company.'),
+        );
+        $this->ensure(
+            ! ServiceOrder::whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
+                ->whereHas('serviceRequest', fn ($query) => $query->where('vehicle_id', $vehicle->id))->exists(),
+            __('The vehicle already has an open service order.'),
+        );
+
+        $jobTypes = JobType::findMany($data['job_type_ids']);
+
+        $order = $this->createRequest($data, $vehicle, $mechanic, $at, false)->serviceOrder()->create([
+            'uuid' => $uuid,
+            'company_id' => $vehicle->company_id,
+            'workshop_id' => $data['workshop_id'],
+            'status' => ServiceOrderStatusEnum::Open,
+            'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
+            'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
+        ]);
+        $order->labors()->createMany($jobTypes->map(fn (JobType $jobType): array => ['job_type_id' => $jobType->id, 'applied_rate' => $jobType->flat_rate])->all());
+
+        ActivityLog::record($order, ActivityActionEnum::Create);
+
+        return $order;
+    }
+
+    /** Rama de garantía: atiende la agencia; no hay orden interna ni inventario. */
+    public function registerWarranty(array $payload, User $mechanic, Carbon $at): ServiceRequest
+    {
+        $data = $this->validate($payload, [
+            'agency' => ['required', 'string', 'max:150'],
+            'date' => ['required', 'date', 'before_or_equal:tomorrow'],
+            'cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+            'details' => ['nullable', 'string', 'max:5000'],
+        ]);
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+        $this->ensure($vehicle->isUnderWarranty($data['km'], $at), __('The vehicle is no longer under warranty.'));
+
+        $request = $this->createRequest($data, $vehicle, $mechanic, $at, true);
+        $request->externalService()->create([
+            'agency' => $data['agency'],
+            'date' => $data['date'],
+            'cost' => $data['cost'] ?? null,
+            'details' => $data['details'] ?? null,
+        ]);
+
+        ActivityLog::record($request, ActivityActionEnum::Create);
+
+        return $request;
+    }
+
+    public function start(ServiceOrder $order, Carbon $at): void
+    {
+        $this->ensureStatus($order, ServiceOrderStatusEnum::Open);
+        $this->control->ensureChecklist($order, CheckStageEnum::CheckIn);
+        $order->update(['status' => ServiceOrderStatusEnum::InProgress, 'started_at' => $at]);
+    }
+
+    public function pause(ServiceOrder $order, Carbon $at, array $payload): void
+    {
+        $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
+        $reason = Validator::make($payload, ['reason' => ['required', 'string', 'max:500']])->validate()['reason'];
+
+        $order->pauses()->create(['reason' => $reason, 'started_at' => $at]);
+        $order->update(['status' => ServiceOrderStatusEnum::Paused]);
+    }
+
+    public function resume(ServiceOrder $order, Carbon $at): void
+    {
+        $this->ensureStatus($order, ServiceOrderStatusEnum::Paused);
+        $order->pauses()->whereNull('finished_at')->update(['finished_at' => $at]);
+        $order->update(['status' => ServiceOrderStatusEnum::InProgress]);
+    }
+
+    /** Detiene el cronómetro. El cierre formal es un paso posterior. */
+    public function finish(ServiceOrder $order, Carbon $at): void
+    {
+        $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
+        $this->ensure($order->finished_at === null && $at->greaterThanOrEqualTo($order->started_at), __('The order status does not allow this action.'));
+
+        $paused = $order->pauses()->get()->sum(fn ($pause): float => $pause->started_at->diffInSeconds($pause->finished_at ?? $at));
+
+        $order->update([
+            'finished_at' => $at,
+            'net_minutes' => max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60)),
+        ]);
+    }
+
+    /** Salida de material: se permite dejar el stock negativo (decisión del negocio). */
+    public function issueMaterial(ServiceOrder $order, Carbon $at, array $payload): void
+    {
+        $this->ensureWorkable($order);
+        $data = Validator::make($payload, [
+            'batch_id' => ['required', 'exists:batches,id'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'position' => ['nullable', 'string', 'max:60'],
+        ])->validate();
+        $quantity = number_format((float) $data['quantity'], 3, '.', '');
+        $key = ['batch_id' => $data['batch_id'], 'workshop_id' => $order->workshop_id, 'company_id' => $order->company_id];
+        $stock = Stock::query()->where($key)->lockForUpdate()->first();
+
+        $this->ensure($stock !== null, __('That batch does not belong to the workshop and company of the order.'));
+        $stock->update(['available_quantity' => bcsub($stock->available_quantity, $quantity, 3)]);
+
+        $unitCost = Batch::findOrFail($data['batch_id'])->actual_unit_cost;
+        $order->materialIssues()->create(['date' => $at])->materialIssueLines()->create([
+            'batch_id' => $data['batch_id'],
+            'quantity' => $quantity,
+            'unit_cost' => $unitCost,
+            'position' => $data['position'] ?? null,
+        ]);
+        $order->update(['total_cost' => bcadd($order->total_cost, bcmul($quantity, $unitCost, 5), 2)]);
+    }
+
+    /** Gasto de terceros: queda pendiente y no suma hasta que se apruebe. */
+    public function registerExpense(ServiceOrder $order, User $mechanic, Carbon $at, array $payload): void
+    {
+        $this->ensureWorkable($order);
+        $data = Validator::make($payload, [
+            'description' => ['required', 'string', 'max:500'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999'],
+            'invoice_number' => ['nullable', 'string', 'max:60'],
+        ])->validate();
+
+        $order->externalExpenses()->create([...$data, 'registered_by_id' => $mechanic->id, 'status' => ExpenseStatusEnum::Pending, 'registered_at' => $at]);
+    }
+
+    /** Cierre formal: programa las alertas de las piezas instaladas. */
+    public function close(ServiceOrder $order, Carbon $at): void
+    {
+        $this->ensure($order->finished_at !== null && $order->status === ServiceOrderStatusEnum::InProgress, __('The order status does not allow this action.'));
+        $this->control->ensureChecklist($order, CheckStageEnum::CheckOut);
+        $this->control->ensureEvidence($order);
+        $order->update(['status' => ServiceOrderStatusEnum::Closed]);
+        $this->schedulePartAlerts($order, $at);
+
+        ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
+    }
+
+    private function schedulePartAlerts(ServiceOrder $order, Carbon $at): void
+    {
+        $type = AlertType::where(['code' => 'PART_REPLACEMENT', 'active' => true])->first();
+
+        if (! $type) {
+            return;
+        }
+
+        $request = $order->serviceRequest;
+        $lines = MaterialIssueLine::with('batch.purchaseOrderLine.item')
+            ->whereHas('materialIssue', fn ($query) => $query->where('service_order_id', $order->id))->get();
+
+        foreach ($lines as $line) {
+            $item = $line->batch->purchaseOrderLine->item;
+
+            if ($item->type !== ItemTypeEnum::Part || (! $item->lifespan_km && ! $item->lifespan_days)) {
+                continue;
+            }
+
+            $daily = (float) $request->vehicle->average_daily_km;
+            $days = collect([
+                $item->lifespan_days,
+                $item->lifespan_km && $daily > 0 ? (int) floor($item->lifespan_km / $daily) : null,
+            ])->filter()->min();
+            $dueOn = $days ? $at->copy()->addDays($days) : null;
+
+            $alert = Alert::create([
+                'alert_type_id' => $type->id,
+                'entity' => 'vehicles',
+                'entity_id' => $request->vehicle_id,
+                'message' => str(__('Replace :part on :plate', ['part' => $item->name, 'plate' => $request->vehicle->plate]))->limit(497)->value(),
+                'due_on' => $dueOn,
+                'notify_on' => $dueOn?->copy()->subDays($item->warning_days ?? $type->lead_days),
+                'status' => AlertStatusEnum::Scheduled,
+                'created_on' => now(),
+            ]);
+
+            $alert->partAlert()->create([
+                'vehicle_id' => $request->vehicle_id,
+                'material_issue_line_id' => $line->id,
+                'installed_on' => $at,
+                'base_km' => $request->mileage,
+                'target_km' => $item->lifespan_km ? $request->mileage + $item->lifespan_km : null,
+                'criterion' => match (true) {
+                    $item->lifespan_km && $item->lifespan_days => PartAlertCriterionEnum::Both,
+                    (bool) $item->lifespan_km => PartAlertCriterionEnum::Mileage,
+                    default => PartAlertCriterionEnum::Days,
+                },
+            ]);
+        }
+    }
+
+    private function ensureWorkable(ServiceOrder $order): void
+    {
+        $this->ensure(
+            in_array($order->status, [ServiceOrderStatusEnum::InProgress, ServiceOrderStatusEnum::Paused], true),
+            __('The order status does not allow this action.'),
+        );
+    }
+
+    private function createRequest(array $data, Vehicle $vehicle, User $mechanic, Carbon $at, bool $underWarranty): ServiceRequest
+    {
+        return $vehicle->serviceRequests()->create([
+            'mechanic_id' => $mechanic->id,
+            'type' => $data['type'],
+            'mileage' => $data['km'],
+            'under_warranty' => $underWarranty,
+            'date' => $at,
+        ]);
+    }
+
+    private function validate(array $payload, array $rules): array
+    {
+        return Validator::make($payload, $rules + [
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'type' => ['required', Rule::enum(ServiceRequestTypeEnum::class)],
+            'km' => ['required', 'integer', 'min:0', 'max:4000000000'],
+        ])->validate();
+    }
+
+    private function ensureStatus(ServiceOrder $order, ServiceOrderStatusEnum $status): void
+    {
+        $this->ensure($order->status === $status && $order->finished_at === null, __('The order status does not allow this action.'));
+    }
+
+    private function ensure(bool $condition, string $message): void
+    {
+        throw_unless($condition, ValidationException::withMessages(['operation' => $message]));
+    }
+}
