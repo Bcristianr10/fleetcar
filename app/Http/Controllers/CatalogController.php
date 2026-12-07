@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ActivityActionEnum;
+use App\Enums\CheckStageEnum;
+use App\Enums\ItemTypeEnum;
+use App\Enums\PermissionsEnum;
+use App\Enums\PortalSectionEnum;
+use App\Enums\RolesEnum;
+use App\Models\ActivityLog;
+use App\Models\ChecklistTemplate;
+use App\Models\ChecklistTemplateItem;
+use App\Models\Company;
+use App\Models\Item;
+use App\Models\JobType;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\Workshop;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/** CRUD común de los catálogos. Solo se elimina lo que no se ha usado. */
+class CatalogController extends Controller
+{
+    public function index(Request $request): View
+    {
+        [$model, $section] = $this->catalog($request);
+
+        return view('catalogs.index', [
+            'section' => $section,
+            'records' => $model::query()->orderBy($section === PortalSectionEnum::Vehicles ? 'plate' : 'name')->get(),
+            'canManage' => $request->user()->can(($section === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $section->permission())->value),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        [$model, $section] = $this->catalog($request);
+
+        return $this->form(new $model, $section);
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        [$model, $section] = $this->catalog($request);
+
+        return $this->form($model::findOrFail($id), $section);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        [$model, $section] = $this->catalog($request);
+
+        return $this->save($request, new $model, $section);
+    }
+
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        [$model, $section] = $this->catalog($request);
+
+        return $this->save($request, $model::findOrFail($id), $section);
+    }
+
+    /** El orden de las filas es el orden de revisión. */
+    private function syncPoints(ChecklistTemplate $template, array $points): void
+    {
+        // Libera los números de orden antes de reasignarlos (son únicos por plantilla).
+        $template->templateItems()->increment('sort_order', 1000);
+        $kept = [];
+
+        foreach (array_values($points) as $index => $point) {
+            $item = $template->templateItems()->findOrNew($point['id'] ?? null);
+            $item->fill(['description' => $point['description'], 'required' => ! empty($point['required']), 'sort_order' => $index + 1])->save();
+            $kept[] = $item->id;
+        }
+
+        $template->templateItems()->whereNotIn('id', $kept)->get()->each(function (ChecklistTemplateItem $item): void {
+            throw_if($item->answers()->exists(), ValidationException::withMessages([
+                'points' => __('":name" already has answers and cannot be removed.', ['name' => $item->description]),
+            ]));
+
+            $item->delete();
+        });
+    }
+
+    public function destroy(Request $request, int $id): RedirectResponse
+    {
+        [$model, $section] = $this->catalog($request);
+        $record = $model::findOrFail($id);
+
+        try {
+            DB::transaction(function () use ($record, $section): void {
+                match ($section) {
+                    PortalSectionEnum::Suppliers => $record->items()->detach(),
+                    PortalSectionEnum::Items => $record->suppliers()->detach(),
+                    PortalSectionEnum::Companies => $record->workshops()->detach(),
+                    PortalSectionEnum::Workshops => [$record->companies()->detach(), $record->users()->detach()],
+                    PortalSectionEnum::Checklists => $record->templateItems()->delete(),
+                    default => null,
+                };
+
+                $record->delete();
+                ActivityLog::record($record, ActivityActionEnum::Other, $record->attributesToArray());
+            });
+        } catch (QueryException $exception) {
+            throw_unless($exception->getCode() === '23000', $exception);
+
+            return back()->withErrors(['record' => __('":name" is already in use and cannot be deleted. Deactivate it instead.', ['name' => $record->name ?? $record->plate])]);
+        }
+
+        return to_route("{$section->value}.index")->with('success', __('Deleted successfully.'));
+    }
+
+    private function form(Model $record, PortalSectionEnum $section): View
+    {
+        return view('catalogs.form', ['record' => $record, 'section' => $section, 'fields' => $this->fields($section, $record)]);
+    }
+
+    private function save(Request $request, Model $record, PortalSectionEnum $section): RedirectResponse
+    {
+        if ($section === PortalSectionEnum::Vehicles) {
+            $request->merge(['plate' => str($request->input('plate'))->upper()->replace(' ', '')->value()]);
+        }
+
+        $fields = collect($this->fields($section, $record));
+        $data = $request->validate($fields->map(fn (array $field): array => $field['rules'])->all() + $fields
+            ->where('type', 'multiple')->mapWithKeys(fn (array $field, string $name): array => ["{$name}.*" => ['integer', Rule::in($field['options']->keys())]])->all()
+            + ($section === PortalSectionEnum::Checklists ? [
+                'points.*.id' => ['nullable', 'integer'],
+                'points.*.description' => ['required', 'string', 'max:200'],
+                'points.*.required' => ['nullable', 'boolean'],
+            ] : []),
+            attributes: $fields->map(fn (array $field): string => $field['label'])->all());
+
+        DB::transaction(function () use ($request, $record, $fields, $data): void {
+            $record->fill($fields->whereNotIn('type', ['multiple', 'rows'])->map(fn (array $field, string $name) => $field['type'] === 'checkbox' ? $request->boolean($name) : ($data[$name] ?? null))->all())->save();
+
+            $fields->where('type', 'multiple')->each(fn (array $field, string $name) => $record->{$name}()->sync($data[$name] ?? []));
+
+            if ($record instanceof ChecklistTemplate) {
+                $this->syncPoints($record, $data['points']);
+            }
+        });
+
+        return to_route("{$section->value}.index")->with('success', __('Saved successfully.'));
+    }
+
+    /** @return array{class-string<Model>, PortalSectionEnum} */
+    private function catalog(Request $request): array
+    {
+        $section = PortalSectionEnum::from(str($request->route()->getName())->before('.')->value());
+
+        return [match ($section) {
+            PortalSectionEnum::Suppliers => Supplier::class,
+            PortalSectionEnum::Items => Item::class,
+            PortalSectionEnum::Companies => Company::class,
+            PortalSectionEnum::Workshops => Workshop::class,
+            PortalSectionEnum::Vehicles => Vehicle::class,
+            PortalSectionEnum::JobTypes => JobType::class,
+            PortalSectionEnum::Checklists => ChecklistTemplate::class,
+        }, $section];
+    }
+
+    private function fields(PortalSectionEnum $section, Model $record): array
+    {
+        $field = fn (string $label, string $type, array $rules, mixed $options = null): array => compact('label', 'type', 'rules', 'options');
+        $name = $field(__('Name'), 'text', ['required', 'string', 'max:150']);
+        $active = $field(__('Active'), 'checkbox', ['boolean']);
+        $integer = fn (string $label, bool $required = false): array => $field($label, 'integer', [$required ? 'required' : 'nullable', 'integer', 'min:0', 'max:4000000000']);
+        $multiple = fn (string $label, string $model): array => $field($label, 'multiple', ['nullable', 'array'], $model::orderBy('name')->pluck('name', 'id'));
+
+        return match ($section) {
+            PortalSectionEnum::Suppliers => ['name' => $name, 'active' => $active, 'items' => $multiple(__('Items'), Item::class)],
+            PortalSectionEnum::Companies => ['name' => $name, 'active' => $active, 'workshops' => $multiple(__('Workshops'), Workshop::class)],
+            PortalSectionEnum::Items => [
+                'name' => $name,
+                'type' => $field(__('Type'), 'select', ['required', Rule::enum(ItemTypeEnum::class)], collect(ItemTypeEnum::cases())->mapWithKeys(fn (ItemTypeEnum $type): array => [$type->value => $type->label()])),
+                'unit' => $field(__('Unit'), 'text', ['required', 'string', 'max:20']),
+                'lifespan_km' => $integer(__('Lifespan (km)')),
+                'lifespan_days' => $integer(__('Lifespan (days)')),
+                'warning_km' => $integer(__('Warning (km)')),
+                'warning_days' => $integer(__('Warning (days)')),
+            ],
+            PortalSectionEnum::Workshops => [
+                'name' => $name,
+                'active' => $active,
+                'latitude' => $field(__('Latitude'), 'decimal', ['nullable', 'numeric', 'between:-90,90']),
+                'longitude' => $field(__('Longitude'), 'decimal', ['nullable', 'numeric', 'between:-180,180']),
+                'radius_meters' => $integer(__('Radius (meters)'), true),
+                'tolerance_meters' => $integer(__('Tolerance (meters)'), true),
+                'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
+                'companies' => $multiple(__('Companies'), Company::class),
+                'users' => $field(__('Mechanics'), 'multiple', ['nullable', 'array'], User::role(RolesEnum::Mechanic->value)->orderBy('name')->pluck('name', 'id')),
+            ],
+            PortalSectionEnum::Vehicles => [
+                'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
+                'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
+                'current_km' => $integer(__('Current km'), true),
+                'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
+                'warranty_until_km' => $integer(__('Warranty until (km)')),
+            ],
+            PortalSectionEnum::JobTypes => [
+                'name' => $name,
+                'flat_rate' => $field(__('Flat rate'), 'money', ['required', 'decimal:0,2', 'min:0', 'max:999999999999']),
+                'estimated_duration_minutes' => $integer(__('Estimated duration (minutes)')),
+            ],
+            PortalSectionEnum::Checklists => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:120']),
+                'stage' => $field(__('Stage'), 'select', ['required', Rule::enum(CheckStageEnum::class)], collect(CheckStageEnum::cases())->mapWithKeys(fn (CheckStageEnum $stage): array => [$stage->value => $stage->label()])),
+                'active' => $active,
+                'points' => $field(__('Checklist points'), 'rows', ['required', 'array', 'min:1', 'max:200']),
+            ],
+        };
+    }
+}

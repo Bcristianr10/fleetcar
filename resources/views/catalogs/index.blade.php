@@ -1,0 +1,58 @@
+@extends('layouts.home')
+
+@section('contenido')
+    <div class="container-fluid px-3 px-lg-4 py-4">
+        @include('partials.page-header', ['title' => $section->label()] + ($canManage ? ['actionUrl' => route("{$section->value}.create"), 'actionLabel' => __('New')] : []))
+
+        @if ($records->isEmpty())
+            @include('partials.empty')
+        @else
+            <div class="card bg-surface border rounded-4">
+                <div class="card-body table-responsive p-3">
+                    <table class="table table-hover align-middle w-100" data-datatable>
+                        <thead>
+                            <tr>
+                            <th>{{ $section === \App\Enums\PortalSectionEnum::Vehicles ? __('Plate') : __('Name') }}</th>
+                            <th>@lang('Detail')</th>
+                            <th class="text-end no-sort">@lang('Actions')</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($records as $record)
+                                <tr>
+                                    <td>{{ $record->name ?? $record->plate }}</td>
+                                    <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
+                                            {{ $record->type->label() }}
+                                        @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
+                                            {{ number_format($record->current_km) }} km
+                                        @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
+                                            {{ $record->flat_rate }}
+                                        @else
+                                            <span class="badge rounded-pill {{ $record->active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
+                                                <i class="fa-solid {{ $record->active ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->active ? __('Active') : __('Inactive') }}
+                                            </span>
+                                        @endif</td>
+                                    <td class="text-end">
+                                        <div @class(['d-inline-flex gap-1', 'd-none' => ! $canManage])>
+                                            <a href="{{ route("{$section->value}.edit", $record->id) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Edit')" title="@lang('Edit')">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </a>
+                                            <form method="post" action="{{ route("{$section->value}.destroy", $record->id) }}"
+                                                data-confirm="{{ __('Delete ":name"? This cannot be undone.', ['name' => $record->name]) }}" data-confirm-button="@lang('Delete')">
+                                                @csrf
+                                                @method('delete')
+                                                <button type="submit" class="btn btn-sm portal-action portal-action-danger" aria-label="@lang('Delete')" title="@lang('Delete')">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
+    </div>
+@endsection
