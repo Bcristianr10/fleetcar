@@ -1,5 +1,18 @@
 <?php
 
+use App\Enums\PermissionsEnum;
+use App\Enums\PortalGroupEnum;
+use App\Enums\PortalSectionEnum;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\FieldController;
+use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PurchaseOrderController;
+use App\Http\Controllers\ServiceOrderController;
+use App\Http\Controllers\StockTransferController;
+use App\Http\Controllers\SyncConflictController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +26,83 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/', fn () => redirect(auth()->user()->homePath()))->name('home');
-    Route::view('requests', 'requests.index')->name('requests.index');
+    Route::view('requests', 'requests.index')->middleware('can:'.PermissionsEnum::ViewRequests->value)->name('requests.index');
+    $can = fn (PermissionsEnum $permission): string => "can:{$permission->value}";
+
+    Route::middleware($can(PermissionsEnum::ManagePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
+        Route::get('purchases/create', 'create')->name('purchases.create');
+        Route::post('purchases', 'store')->name('purchases.store');
+        Route::get('purchases/{purchase}/edit', 'edit')->name('purchases.edit');
+        Route::put('purchases/{purchase}', 'update')->name('purchases.update');
+        Route::post('purchases/{purchase}/cancel', 'cancel')->name('purchases.cancel');
+    });
+    Route::middleware($can(PermissionsEnum::ViewPurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
+        Route::get('purchases', 'index')->name('purchases.index');
+        Route::get('purchases/{purchase}', 'show')->name('purchases.show');
+    });
+    Route::middleware($can(PermissionsEnum::ApprovePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
+        Route::get('approvals', 'approvals')->name('approvals.index');
+        Route::post('purchases/{purchase}/approve', 'approve')->name('purchases.approve');
+        Route::post('purchases/{purchase}/reject', 'reject')->name('purchases.reject');
+    });
+    Route::middleware($can(PermissionsEnum::ReceiveGoods))->controller(GoodsReceiptController::class)->group(function (): void {
+        Route::get('receipts', 'index')->name('receipts.index');
+        Route::get('receipts/{purchase}', 'create')->name('receipts.create');
+        Route::post('receipts/{purchase}', 'store')->name('receipts.store');
+    });
+    Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');
+    Route::middleware($can(PermissionsEnum::TransferStock))->controller(StockTransferController::class)->group(function (): void {
+        Route::get('transfers', 'index')->name('transfers.index');
+        Route::get('transfers/create', 'create')->name('transfers.create');
+        Route::post('transfers', 'store')->name('transfers.store');
+    });
+    Route::get('vehicles', [CatalogController::class, 'index'])->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.index');
+    Route::resource('vehicles', CatalogController::class)->except(['index', 'show'])
+        ->parameters(['vehicles' => 'id'])->middleware($can(PermissionsEnum::ManageVehicles));
+
+    foreach ([PortalSectionEnum::JobTypes, PortalSectionEnum::Checklists, PortalSectionEnum::Suppliers, PortalSectionEnum::Items, PortalSectionEnum::Companies, PortalSectionEnum::Workshops] as $catalog) {
+        Route::resource($catalog->value, CatalogController::class)->except('show')
+            ->parameters([$catalog->value => 'id'])->middleware($can($catalog->permission()));
+    }
+
+    Route::middleware($can(PermissionsEnum::ExecuteServiceOrders))->controller(FieldController::class)->group(function (): void {
+        Route::get('field', 'index')->name('field.index');
+        Route::get('field/data', 'data')->name('field.data');
+        Route::post('field/sync', 'sync')->name('field.sync');
+    });
+    Route::middleware($can(PermissionsEnum::ReviewSyncConflicts))->controller(SyncConflictController::class)->group(function (): void {
+        Route::get('sync-conflicts', 'index')->name('sync-conflicts.index');
+        Route::post('sync-conflicts/{operation}/accept', 'accept')->name('sync-conflicts.accept');
+        Route::post('sync-conflicts/{operation}/discard', 'discard')->name('sync-conflicts.discard');
+    });
+
+    Route::middleware($can(PermissionsEnum::ViewServiceOrders))->controller(ServiceOrderController::class)->group(function (): void {
+        Route::get('service-orders', 'index')->name('service-orders.index');
+        Route::get('service-orders/{order}', 'show')->name('service-orders.show');
+        Route::get('service-orders/evidence/{evidence}', 'evidence')->name('service-orders.evidence');
+        Route::get('service-orders/signature/{signature}', 'signature')->name('service-orders.signature');
+    });
+
+    Route::middleware($can(PermissionsEnum::ApproveExpenses))->controller(ExpenseController::class)->group(function (): void {
+        Route::get('expenses', 'index')->name('expenses.index');
+        Route::post('expenses/{expense}/approve', 'approve')->name('expenses.approve');
+        Route::post('expenses/{expense}/reject', 'reject')->name('expenses.reject');
+    });
+
+    Route::get('menu/{group}', function (PortalGroupEnum $group) {
+        $sections = $group->sectionsFor(auth()->user());
+        abort_if($sections->isEmpty(), 403);
+
+        return view('sections.group', ['group' => $group, 'sections' => $sections]);
+    })->name('menu.show');
+
+    Route::get('sections/{section}', function (PortalSectionEnum $section) {
+        abort_if($section->hasOwnScreen(), 404);
+        abort_unless($section->isVisibleTo(auth()->user()), 403);
+
+        return view('sections.show', ['section' => $section]);
+    })->name('sections.show');
+    Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 });
