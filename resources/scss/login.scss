@@ -96,57 +96,12 @@ body {
     }
 }
 
-.login-card .btn-primary {
-    background-image: linear-gradient(135deg, transparent, rgba($brand-navy-soft, .9));
-    border: 0;
-
-    &:hover {
-        box-shadow: 0 12px 24px -10px rgba($brand-navy, .6);
-    }
+.login-symbol .brand-logos img {
+    height: 72px;
 }
 
-.login-separator {
-    &::before,
-    &::after {
-        content: '';
-        flex: 1 1 1.5rem;
-        height: 1px;
-        background: linear-gradient(90deg, transparent, var(--login-line));
-    }
-
-    &::after {
-        transform: scaleX(-1);
-    }
-}
-
-.login-field {
-    overflow: hidden;
-    background: var(--login-surface);
-    border: 1px solid var(--login-line);
-    border-radius: 12px;
-    transition: border-color .2s, box-shadow .2s;
-
-    &:focus-within {
-        border-color: var(--login-focus);
-        box-shadow: 0 0 0 4px rgba($brand-slate, .22);
-    }
-
-    .input-group-text,
-    .form-control {
-        background: transparent;
-        border: 0;
-        box-shadow: none;
-    }
-
-    .input-group-text {
-        min-width: 44px;
-        justify-content: center;
-        color: var(--login-muted);
-    }
-
-    .toggle-password:hover {
-        color: var(--login-text);
-    }
+.login-wordmark .brand-logos img {
+    height: 40px;
 }
 
 .login-dev {
@@ -176,10 +131,6 @@ body {
         --login-focus: #{$brand-dark-accent};
         --login-hover: #{tint-color($brand-dark-surface, 6%)};
         --login-hover-line: #{tint-color($brand-dark-line, 20%)};
-    }
-
-    .login-card .btn-primary {
-        background-image: none;
     }
 }
 

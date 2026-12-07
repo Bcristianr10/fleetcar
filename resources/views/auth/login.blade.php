@@ -9,8 +9,9 @@
         <div class="login-shell w-100">
             <div class="login-card">
                 <div class="px-3 px-sm-4 pt-4 text-center">
-                    <a href="{{ url('/') }}" class="brand-logos-lg d-flex justify-content-center">
-                        @include('partials.logos')
+                    <a href="{{ url('/') }}" class="d-flex flex-column align-items-center gap-2" aria-label="{{ config('app.name') }}">
+                        <span class="login-symbol d-none d-lg-flex">@include('partials.logos', ['set' => 'symbols'])</span>
+                        <span class="login-wordmark d-flex">@include('partials.logos', ['set' => 'wordmarks'])</span>
                     </a>
                     <h1 class="login-title mt-3 mb-0">@lang('Welcome to :app', ['app' => config('app.name')])</h1>
                 </div>
@@ -39,41 +40,6 @@
                         </a>
                         <span class="login-muted d-block mt-2">@lang('Exclusive access for company employees')</span>
                     </div>
-
-                    <div class="login-separator d-flex align-items-center gap-2 my-4">
-                        <span class="login-muted text-center">@lang('or sign in with your user account')</span>
-                    </div>
-
-                    <form method="post" action="{{ route('login.post') }}">
-                        @csrf
-
-                        <div class="input-group login-field mb-3">
-                            <span class="input-group-text"><i class="fa-solid fa-at"></i></span>
-                            <div class="form-floating flex-grow-1">
-                                <input type="email" class="form-control" name="email" id="email" value="{{ old('email') }}"
-                                    inputmode="email" autocomplete="username" autocapitalize="none"
-                                    placeholder="@lang('Email')" required>
-                                <label for="email">@lang('Email')</label>
-                            </div>
-                        </div>
-
-                        <div class="input-group login-field mb-3">
-                            <span class="input-group-text"><i class="fa-solid fa-key"></i></span>
-                            <div class="form-floating flex-grow-1">
-                                <input type="password" class="form-control" name="password" id="password" autocomplete="current-password"
-                                    placeholder="@lang('Password')" required>
-                                <label for="password">@lang('Password')</label>
-                            </div>
-                            <button type="button" class="input-group-text toggle-password"
-                                aria-label="@lang('Show password')">
-                                <i class="fa-solid fa-eye"></i>
-                            </button>
-                        </div>
-
-                        <button type="submit" class="btn btn-primary w-100">
-                            <i class="fa-solid fa-right-to-bracket me-2"></i>@lang('Sign in to the Portal')
-                        </button>
-                    </form>
                 </div>
             </div>
         </div>
@@ -91,18 +57,3 @@
         @endenv
     </main>
 @endsection
-
-@push('scripts')
-    <script type="module">
-        // En móvil no se enfoca solo, para no abrir el teclado sobre el botón de Microsoft.
-        if (window.matchMedia('(min-width: 768px)').matches) {
-            $('#email').trigger('focus');
-        }
-
-        $('.toggle-password').on('click', function() {
-            const input = $('#password');
-            input.attr('type', input.attr('type') === 'password' ? 'text' : 'password');
-            $(this).find('i').toggleClass('fa-eye fa-eye-slash');
-        });
-    </script>
-@endpush

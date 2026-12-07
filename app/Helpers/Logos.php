@@ -15,17 +15,17 @@ class Logos
      *
      * @return array<int, array{url: string, alt: string}>
      */
-    public static function for(string $theme): array
+    public static function for(string $theme, string $set = 'logos'): array
     {
-        return self::read($theme) ?: self::read('light');
+        return self::read($theme, $set) ?: self::read('light', $set);
     }
 
     /**
      * @return array<int, array{url: string, alt: string}>
      */
-    private static function read(string $theme): array
+    private static function read(string $theme, string $set): array
     {
-        $directory = trim((string) config("branding.logos.{$theme}"), '/');
+        $directory = trim((string) config("branding.{$set}.{$theme}"), '/');
 
         if ($directory === '' || ! File::isDirectory(public_path($directory))) {
             return [];

@@ -19,14 +19,14 @@ return [
     */
 
     'manifest' => [
-        'name' => 'Maintenance App',
-        'short_name' => 'Maintenance',
+        'name' => 'FleetCar',
+        'short_name' => 'FleetCar',
         'id' => '/',
         'scope' => '/',
         'lang' => 'en',
         'background_color' => '#f5f6f8',
         'display' => 'standalone',
-        'description' => 'Maintenance request portal.',
+        'description' => 'FleetCar maintenance portal.',
         'theme_color' => '#0b1f3a',
         // The first icon is also used by the package as apple-touch-icon.
         'icons' => [

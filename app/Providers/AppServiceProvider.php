@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Policies\RolePolicy;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Head\Enums\ImageType;
@@ -24,10 +25,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
+
         Gate::policy(Role::class, RolePolicy::class);
 
         Head::viewport(content: 'width=device-width, initial-scale=1')
             ->title(config('app.name'))
-            ->favicon(href: '/images/logo_ptymgmt_64x64.png', sizes: '64x64', type: ImageType::Png);
+            ->favicon(href: '/images/icons/icon.svg', type: ImageType::Svg);
     }
 }

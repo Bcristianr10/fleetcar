@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Http\Middleware\SetLocale;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,9 +28,10 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->favicon(asset('images/logo_ptymgmt_64x64.png'))
+            ->favicon(asset('images/icons/icon.svg'))
             ->brandName(config('app.name'))
-            ->brandLogo(fn () => view('filament.brand'))
+            ->brandLogo(asset('images/fleetcar/light/fleetcar.svg'))
+            ->darkModeBrandLogo(asset('images/fleetcar/dark/fleetcar.svg'))
             ->brandLogoHeight('2.5rem')
             ->colors([
                 'primary' => Color::Amber,
@@ -55,6 +57,7 @@ class AdminPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+            ->middleware([SetLocale::class], isPersistent: true)
             ->authMiddleware([
                 Authenticate::class,
             ]);
