@@ -41,4 +41,9 @@ class PurchaseOrderLine extends Model
     {
         return $this->hasMany(Batch::class, 'purchase_order_line_id');
     }
+
+    public function receivedQuantity(): string
+    {
+        return $this->batches->reduce(fn (string $total, Batch $batch): string => bcadd($total, $batch->received_quantity, 3), '0.000');
+    }
 }

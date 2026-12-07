@@ -22,6 +22,11 @@ class DatabaseSeeder extends Seeder
         User::firstOrCreate(['email' => 'user@example.com'], ['name' => 'User', 'password' => 'password'])
             ->syncRoles(RolesEnum::User->value);
 
+        foreach ([RolesEnum::Office, RolesEnum::Approver, RolesEnum::Mechanic] as $role) {
+            User::firstOrCreate(['email' => "{$role->value}@example.com"], ['name' => ucfirst($role->value), 'password' => 'password', 'is_internal' => true])
+                ->syncRoles($role->value);
+        }
+
         $this->call(DemoDataSeeder::class);
     }
 }

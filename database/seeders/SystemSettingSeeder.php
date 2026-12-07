@@ -7,15 +7,15 @@ use Illuminate\Database\Seeder;
 
 class SystemSettingSeeder extends Seeder
 {
-    /** Los valores vacíos están pendientes de definición; no se sobrescriben los ya configurados. */
+    /** Valores iniciales: no se sobrescriben los ya configurados. */
     public function run(): void
     {
         $settings = [
-            'max_daily_km' => ['', 'Maximum kilometers per day accepted in an odometer reading'],
+            'max_daily_km' => ['1200', 'Maximum kilometers per day accepted in an odometer reading'],
             'notification_retries' => ['3', 'Delivery attempts before a notification is marked as failed'],
-            'gps_max_accuracy_m' => ['', 'Maximum GPS accuracy to consider a location valid'],
+            'gps_max_accuracy_m' => ['50', 'Maximum GPS accuracy to consider a location valid'],
             'checklist_required' => ['1', 'Require check-in and check-out checklists'],
-            'min_evidence_photos' => ['', 'Minimum photos per service order (before and after)'],
+            'min_evidence_photos' => ['2', 'Minimum photos per service order (before and after)'],
         ];
 
         foreach ($settings as $key => [$value, $description]) {

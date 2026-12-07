@@ -35,6 +35,21 @@ class ActivityLog extends Model
         static::deleting(fn (): bool => false);
     }
 
+    public static function record(Model $entity, ActivityActionEnum $action, ?array $oldValue = null, ?array $newValue = null): self
+    {
+        return self::create([
+            'user_id' => auth()->id(),
+            'entity' => $entity->getTable(),
+            'entity_id' => $entity->getKey(),
+            'action' => $action,
+            'old_value' => $oldValue,
+            'new_value' => $newValue,
+            'ip' => request()->ip(),
+            'device' => str(request()->userAgent())->limit(197)->value(),
+            'date' => now(),
+        ]);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');

@@ -3,22 +3,25 @@
 namespace App\Models;
 
 use App\Enums\PermissionsEnum;
+use App\Enums\PortalSectionEnum;
 use App\Enums\RolesEnum;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider'])]
+#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
@@ -148,6 +151,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasRole(RolesEnum::Admin->value);
     }
 
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->active && $this->can(PermissionsEnum::AccessAdminPanel->value);
@@ -155,6 +163,22 @@ class User extends Authenticatable implements FilamentUser
 
     public function homePath(): string
     {
-        return $this->canAccessPanel(filament()->getPanel('admin')) ? '/admin' : '/requests';
+        return PortalSectionEnum::visibleTo($this)->first()?->url() ?? '/profile';
+    }
+
+    public function registeredExpenses(): HasMany
+    {
+        return $this->hasMany(ServiceOrderExternalExpense::class, 'registered_by_id');
+    }
+
+    public function resolvedExpenses(): HasMany
+    {
+        return $this->hasMany(ServiceOrderExternalExpense::class, 'resolved_by_id');
+    }
+
+    /** Talleres en los que rota cada mecánico. */
+    public function workshops(): BelongsToMany
+    {
+        return $this->belongsToMany(Workshop::class, 'user_workshop');
     }
 }

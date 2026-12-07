@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -90,5 +90,10 @@ class ServiceOrder extends Model
     public function voids(): HasMany
     {
         return $this->hasMany(ServiceOrderVoid::class, 'service_order_id');
+    }
+
+    public function externalExpenses(): HasMany
+    {
+        return $this->hasMany(ServiceOrderExternalExpense::class, 'service_order_id');
     }
 }

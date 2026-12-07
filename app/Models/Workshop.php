@@ -65,4 +65,10 @@ class Workshop extends Model
     {
         return $this->belongsToMany(Company::class, 'company_workshop');
     }
+
+    /** Talleres en los que rota cada mecánico. */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'user_workshop');
+    }
 }

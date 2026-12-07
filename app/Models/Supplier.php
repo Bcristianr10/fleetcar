@@ -35,4 +35,9 @@ class Supplier extends Model
     {
         return $this->belongsToMany(Item::class, 'item_supplier');
     }
+
+    public function externalExpenses(): HasMany
+    {
+        return $this->hasMany(ServiceOrderExternalExpense::class, 'supplier_id');
+    }
 }

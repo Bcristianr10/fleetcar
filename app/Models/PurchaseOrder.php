@@ -28,6 +28,16 @@ class PurchaseOrder extends Model
         ];
     }
 
+    public function isEditable(): bool
+    {
+        return in_array($this->status, [PurchaseOrderStatusEnum::PendingApproval, PurchaseOrderStatusEnum::Rejected], true);
+    }
+
+    public function isReceivable(): bool
+    {
+        return in_array($this->status, [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial], true);
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class, 'supplier_id');

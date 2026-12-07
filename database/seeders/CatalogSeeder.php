@@ -25,18 +25,16 @@ class CatalogSeeder extends Seeder
 
     private function seedAlertTypes(): void
     {
-        $roleId = Role::findByName(RolesEnum::Admin->value)->id;
-
         $types = [
-            'PART_REPLACEMENT' => ['Part replacement due', 15],
-            'BATCH_EXPIRATION' => ['Batch about to expire', 30],
-            'WARRANTY_EXPIRATION' => ['Vehicle warranty about to expire', 30],
-            'INDICATOR_THRESHOLD' => ['Indicator above threshold', 0],
-            'OUTSIDE_GEOFENCE' => ['Service outside the workshop area', 0],
+            'PART_REPLACEMENT' => ['Part replacement due', 15, RolesEnum::Office],
+            'BATCH_EXPIRATION' => ['Batch about to expire', 30, RolesEnum::Office],
+            'WARRANTY_EXPIRATION' => ['Vehicle warranty about to expire', 30, RolesEnum::Office],
+            'INDICATOR_THRESHOLD' => ['Indicator above threshold', 0, RolesEnum::Office],
+            'OUTSIDE_GEOFENCE' => ['Service outside the workshop area', 0, RolesEnum::Approver],
         ];
 
-        foreach ($types as $code => [$name, $leadDays]) {
-            $type = AlertType::firstOrCreate(['code' => $code], ['name' => $name, 'target_role_id' => $roleId, 'lead_days' => $leadDays]);
+        foreach ($types as $code => [$name, $leadDays, $role]) {
+            $type = AlertType::firstOrCreate(['code' => $code], ['name' => $name, 'target_role_id' => Role::findByName($role->value)->id, 'lead_days' => $leadDays]);
 
             NotificationTemplate::firstOrCreate(
                 ['alert_type_id' => $type->id, 'channel' => ChannelEnum::Email],

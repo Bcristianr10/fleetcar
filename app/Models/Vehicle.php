@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -52,5 +53,13 @@ class Vehicle extends Model
     public function indicatorValues(): HasMany
     {
         return $this->hasMany(IndicatorValue::class, 'vehicle_id');
+    }
+
+    /** Vigente si cumple todos los límites definidos (fecha y kilometraje). */
+    public function isUnderWarranty(int $km, CarbonInterface $at): bool
+    {
+        return ($this->warranty_until_date !== null || $this->warranty_until_km !== null)
+            && ($this->warranty_until_date === null || $at->toDateString() <= $this->warranty_until_date->toDateString())
+            && ($this->warranty_until_km === null || $km <= $this->warranty_until_km);
     }
 }
