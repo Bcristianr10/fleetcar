@@ -33,6 +33,7 @@ Mecánico (PWA) · Conductor o representante (firma en pantalla, sin login) · S
 - **Costo total** = mano de obra + materiales − devoluciones.
 - La ubicación **no bloquea** (flujo 6); solo advierte y registra.
 - Todo se puede hacer sin conexión excepto crear OC y consultar stock en tiempo real (flujo 7). El stock se descuenta al sincronizar.
+- Gastos de terceros: se registran en `service_order_external_expenses`; el aprobador decide y solo lo `APPROVED` suma al costo total.
 - Anular la orden: flujo 8.
 
 ## Estados de la OS
@@ -43,3 +44,9 @@ Mecánico (PWA) · Conductor o representante (firma en pantalla, sin login) · S
 
 ## Para el agente de implementación
 Acciones sugeridas: `CreateServiceOrder`, `RecordChecklist`, `UploadEvidence`, `CaptureSignature`, `StartService`, `PauseService`, `ResumeService`, `FinishService`, `CreateMaterialIssue`, `CloseServiceOrder`. Cada acción acepta el `uuid` de la operación (idempotencia) y la hora del dispositivo. Los archivos (fotos, firmas) se guardan en disco/S3; en la tabla solo va la URL.
+
+## Decisión sobre stock
+La salida de material permite stock negativo (ver flujo 7).
+
+## Estado de implementación
+Hecho en `/field` (sin conexión) y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`), fotos mínimas al cerrar (`min_evidence_photos`), firmas opcionales. Ubicación en inicio, pausa, reanudación y fin; fuera del área advierte y crea una alerta. Imágenes en el disco privado `local`.

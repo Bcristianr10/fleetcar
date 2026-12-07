@@ -41,3 +41,6 @@ Mecánico · Agencia externa (sin acceso al sistema) · Sistema.
 
 ## Tablas involucradas
 `vehicles`, `service_requests`, `external_services`, `external_service_files`, `service_orders`, `service_order_labors`, `job_types`, `pauses`, `material_issues`, `material_issue_lines`, `batches`, `stocks`, `alerts`, `alert_types`, `part_alerts`.
+
+## Estado de implementación
+Hecho (en `/field`, sin conexión): solicitud, garantía (sin adjuntos), orden con mano de obra, inicio, pausas, reanudación, fin, salida de materiales (permite stock negativo), gastos externos (aprueba `approver` en `/expenses`), cierre y alertas de piezas. La garantía exige todos los límites definidos (fecha **y** km). Una alerta solo por km queda sin `notify_on` si el vehículo no tiene `average_daily_km` (se calcula en el flujo 9). Pendiente: adjuntos de garantía; checklist, evidencias, firmas y ubicación (flujos 5 y 6).

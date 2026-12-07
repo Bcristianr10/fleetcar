@@ -30,6 +30,7 @@
 
 ## Arquitectura de Vistas (Blade)
 - **Internacionalización**: Los textos en la aplicación deben ser por defecto en Inglés, y traducidos al español según la preferencia actual utilizando estrictamente `@lang()` en Blade o `__()` en PHP.
+- **Idiomas**: todo texto nuevo agrega su traducción en `lang/es.json` en el mismo cambio. El usuario elige su idioma en el perfil (`App\Enums\LocaleEnum`, `users.locale`). Detalle en la skill `corporate-ui`.
 - **Layouts y Secciones**:
   - **Vistas Autenticadas**: Extienden `@extends('layouts.home')`. Contenido en `@section('contenido')`.
   - **Vistas No Autenticadas (Públicas)**: Extienden `@extends('layouts.main')`. Contenido en `@section('content')`.

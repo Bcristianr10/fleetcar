@@ -33,13 +33,16 @@ Usuario administrativo (crea, recibe, transfiere) · Aprobador (aprueba o rechaz
 
 ## Reglas
 - Solo se puede recibir una OC `APPROVED` o `PARTIAL`.
-- La suma recibida por línea no debe superar lo pedido sin una decisión explícita (definir si se permite exceso).
+- Se permite recibir más de lo pedido; la orden queda `CLOSED` cuando cada línea alcanza lo pedido.
 - El stock nunca queda negativo: la transferencia valida `available_quantity` con bloqueo de fila.
 - El lote conserva `actual_unit_cost` y fechas; el costo de las salidas sale del lote.
-- Quien crea la OC no debería ser quien la aprueba (definir si se aplica).
+- Quien crea la OC solo puede aprobarla si tiene el permiso `approve-own-purchase-orders`.
 
 ## Notificaciones y bitácora
 Aviso al aprobador cuando hay una OC pendiente; aviso al creador cuando se aprueba o rechaza. Bitácora en cada cambio de estado.
 
 ## Para el agente de implementación
 Acciones sugeridas: `CreatePurchaseOrder`, `ApprovePurchaseOrder`, `RejectPurchaseOrder`, `RegisterGoodsReceipt`, `CreateStockTransfer`. Políticas por rol: Usuario administrativo y Aprobador.
+
+## Estado de implementación
+Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Pendiente: notificaciones (flujo 10) y escaneo de códigos.

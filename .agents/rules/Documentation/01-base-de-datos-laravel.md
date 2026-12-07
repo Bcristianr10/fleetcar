@@ -1,6 +1,6 @@
 # Base de datos para Laravel 13 (MariaDB 10.11)
 
-> Origen: `Procesos_taller.drawio`, página 4 (ERD, nombres en español). Los nombres de este archivo y del código están en inglés. Implementado: migraciones, modelos, enums, factories y seeders (46 tablas nuevas; `users` y roles ya existían).
+> Origen: `Procesos_taller.drawio`, página 4 (ERD, nombres en español). Los nombres de este archivo y del código están en inglés. Implementado: migraciones, modelos, enums, factories y seeders (47 tablas nuevas; `users` y roles ya existían).
 
 ## 1. Convenciones para el agente que implemente
 
@@ -69,6 +69,7 @@ Crear en este orden (respeta las dependencias de FK):
 47. `external_service_files`
 48. `service_order_voids`
 49. `service_order_checklist_answers`
+50. `service_order_external_expenses`
 
 ## 3. Detalle de tablas, modelos, relaciones e índices
 
@@ -1610,6 +1611,32 @@ $table->string('note', 500)->nullable();
 - `serviceOrderChecklist()` → `belongsTo(ServiceOrderChecklist::class, 'service_order_checklist_id')`
 - `item()` → `belongsTo(ChecklistTemplateItem::class, 'item_id')`
 
+### `service_order_external_expenses` — modelo `ServiceOrderExternalExpense`
+
+Gastos o trabajos de terceros en una orden de servicio, con aprobación.
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | no | PK |
+| `service_order_id` | BIGINT UNSIGNED | no | FK → `service_orders` |
+| `supplier_id` | BIGINT UNSIGNED | sí | FK → `suppliers` |
+| `registered_by_id` | BIGINT UNSIGNED | no | FK → `users` |
+| `resolved_by_id` | BIGINT UNSIGNED | sí | FK → `users` |
+| `description` | VARCHAR(500) | no |  |
+| `amount` | DECIMAL(14,2) | no |  |
+| `invoice_number` | VARCHAR(60) | sí |  |
+| `file_url` | VARCHAR(500) | sí |  |
+| `status` | ENUM | no | valores: PENDING, APPROVED, REJECTED |
+| `rejection_reason` | VARCHAR(500) | sí |  |
+| `registered_at` | DATETIME | no |  |
+| `resolved_at` | DATETIME | sí |  |
+
+**Índices adicionales:** `index(service_order_id, status)`
+
+**Reglas:** registra el mecánico o `office`; aprueba o rechaza `approver`; solo lo `APPROVED` suma a `service_orders.total_cost`.
+
+**Relaciones Eloquent:** `serviceOrder()`, `supplier()`, `registeredBy()`, `resolvedBy()`; inversas `externalExpenses()`, `registeredExpenses()`, `resolvedExpenses()`.
+
 ## 4. Enums (valores)
 
 - `items.type`: SUPPLY, PART
@@ -1636,19 +1663,21 @@ $table->string('note', 500)->nullable();
 - `notification_messages.status`: PENDING, SENT, FAILED, READ
 - `service_order_voids.status`: REQUESTED, AUTHORIZED, REJECTED
 
+- `service_order_external_expenses.status`: PENDING, APPROVED, REJECTED
+
 ## 5. Parámetros del sistema (`system_settings`)
 
 | clave | uso | valor inicial |
 |---|---|---|
-| `max_daily_km` | máximo de km por día aceptado en una lectura (regla de kilometraje) | **a definir** |
+| `max_daily_km` | máximo de km por día aceptado en una lectura (regla de kilometraje) | 1200 |
 | `notification_retries` | intentos de envío antes de marcar FALLIDA | 3 |
-| `gps_max_accuracy_m` | precisión GPS máxima para considerar válida la ubicación | **a definir** |
+| `gps_max_accuracy_m` | precisión GPS máxima para considerar válida la ubicación | 50 |
 | `checklist_required` | exigir checklist de entrada y salida | 1 |
-| `min_evidence_photos` | fotos mínimas por orden (antes y después) | **a definir** |
+| `min_evidence_photos` | fotos mínimas por orden (antes y después) | 2 |
 
 ## 6. Pendientes de definición
 
-- **Gastos o trabajos externos dentro de una orden de servicio:** no están en el ERD ni implementados. Falta confirmar si requieren aprobación, si hay trabajos de terceros con factura y quién los registra.
+- **Gastos o trabajos externos:** resuelto con `service_order_external_expenses` (todo gasto requiere aprobación; falta confirmarlo con el negocio).
 - **Detalle por pieza en garantía:** resuelto en parte con `external_services.details`.
 - **Descripción de lo realizado:** resuelto con `service_orders.diagnosis`, `service_orders.notes`, `service_order_labors.note` y `material_issue_lines.position`.
 - `indicator_values` y valores NULL: la restricción única no cubre filas con NULL en MariaDB; validar en la capa de aplicación.

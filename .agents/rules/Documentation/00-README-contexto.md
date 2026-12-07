@@ -55,6 +55,6 @@ La página 3 del drawio son los casos de uso (CU-01 a CU-28; CU-16 a CU-28 son l
 7. Escanear (barras o QR) es siempre una alternativa a digitar: ítems, lotes y camiones tienen `scan_codes`.
 
 ## 6. Pendientes de negocio
-- Gastos o trabajos externos dentro de una OS (aprobación, terceros, quién los registra). Sin tabla todavía.
+- Confirmar si todo gasto externo (`service_order_external_expenses`) requiere aprobación o solo desde un monto.
 - Detalle por pieza en garantía: hoy hay resumen (`external_services.details`) y adjuntos.
-- Valores de `max_daily_km`, `gps_max_accuracy_m` y `min_evidence_photos` (se siembran vacíos).
+- Ajustar `max_daily_km`, `gps_max_accuracy_m` y `min_evidence_photos` con datos reales.
