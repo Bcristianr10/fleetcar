@@ -1,4 +1,6 @@
 // Módulo del mecánico: lee datos guardados en el teléfono y encola las acciones hasta tener señal.
+import { parseCode, startScanner, stopScanner } from './scanner';
+
 const $ = window.jQuery;
 const app = $('#field-app');
 const config = app[0].dataset;
@@ -300,6 +302,35 @@ const sync = async () => {
 
 app.on('click', '[data-sync]', sync);
 app.on('input', '[data-search]', render);
+
+// Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
+$(document).on('click', '[data-field-scan]', function () {
+    const target = this.dataset.fieldScan;
+    const area = $(this).closest('.input-group').prev('[data-scan-area]')[0];
+
+    startScanner(area, texts.cameraFailed, (code) => {
+        const parsed = parseCode(code);
+
+        if (target === 'vehicle') {
+            const vehicle = parsed?.type === 'V' ? findVehicle(parsed.id) : null;
+            app.find('[data-search]').val(vehicle?.plate ?? code);
+            render();
+
+            return;
+        }
+
+        const select = $('#batch');
+        const option = select.find('option').filter((index, item) => parsed?.type === 'B' && Number(item.value) === parsed.id);
+
+        if (option.length) {
+            select.val(option.val());
+        } else {
+            notice(texts.codeNotAvailable);
+            hideModal('#material-modal');
+        }
+    });
+});
+$(document).on('hidden.bs.modal', stopScanner);
 const findVehicle = (id) => snapshot.vehicles.find((vehicle) => vehicle.id === Number(id));
 const showModal = (selector) => window.bootstrap.Modal.getOrCreateInstance(selector).show();
 const hideModal = (selector) => window.bootstrap.Modal.getInstance(selector).hide();

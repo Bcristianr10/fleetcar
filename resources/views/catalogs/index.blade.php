@@ -38,6 +38,11 @@
                                                 <i class="fa-solid fa-clock-rotate-left"></i>
                                             </a>
                                         @endif
+                                        @if (in_array($section, [\App\Enums\PortalSectionEnum::Vehicles, \App\Enums\PortalSectionEnum::Items], true))
+                                            <a href="{{ route('scan.label', [$section === \App\Enums\PortalSectionEnum::Vehicles ? 'vehicle' : 'item', $record->id]) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR label')" title="@lang('QR label')">
+                                                <i class="fa-solid fa-qrcode"></i>
+                                            </a>
+                                        @endif
                                         <div @class(['d-inline-flex gap-1', 'd-none' => ! $canManage])>
                                             <a href="{{ route("{$section->value}.edit", $record->id) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Edit')" title="@lang('Edit')">
                                                 <i class="fa-solid fa-pen"></i>

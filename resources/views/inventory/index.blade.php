@@ -46,7 +46,7 @@
                             @foreach ($stocks as $stock)
                                 <tr>
                                     <td>{{ $stock->batch->purchaseOrderLine->item->name }}</td>
-                                    <td class="d-none d-md-table-cell">#{{ $stock->batch_id }}</td>
+                                    <td class="d-none d-md-table-cell"><a class="d-inline-flex align-items-center gap-2 portal-icon-btn" href="{{ route('scan.label', ['batch', $stock->batch_id]) }}" title="@lang('QR label')"><i class="fa-solid fa-qrcode"></i>#{{ $stock->batch_id }}</a></td>
                                     <td>{{ $stock->workshop->name }}</td>
                                     <td class="d-none d-md-table-cell">{{ $stock->company->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $stock->batch->expires_on?->timestamp }}">{{ $stock->batch->expires_on?->format('d/m/Y') ?? '—' }}</td>

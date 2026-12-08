@@ -170,3 +170,14 @@ jQuery(document)
         buttons.prop('disabled', false);
         showModalErrors(this, data?.errors ? Object.values(data.errors).flat() : [formModal().dataset.error]);
     });
+
+// Pantalla de escaneo: lo leído se busca de inmediato.
+$(document).on('click', '[data-scan-camera]', async function () {
+    const form = this.closest('[data-scan-form]');
+    const { startScanner } = await import('./scanner');
+
+    startScanner(form.querySelector('[data-scan-area]'), form.dataset.scanError, (code) => {
+        form.querySelector('[name="code"]').value = code;
+        form.submit();
+    });
+});

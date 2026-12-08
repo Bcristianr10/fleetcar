@@ -15,6 +15,8 @@
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
+        'cameraFailed' => __('The camera could not be opened.'),
+        'codeNotAvailable' => __('That code does not match any available record.'),
         'signatureRequired' => __('The signature is required to close the order.'),
         'voidRequested' => __('Void requested'),
         'photoFailed' => __('The image is not valid.'),
@@ -60,8 +62,12 @@
 
         <section data-vehicle-section class="mb-4 d-none">
             <h2 class="h6 fw-semibold">@lang('Vehicles')</h2>
-            <input type="search" class="form-control mb-2" placeholder="@lang('Search by plate')" aria-label="@lang('Search by plate')"
-                autocapitalize="characters" autocomplete="off" data-search>
+            <div data-scan-area></div>
+            <div class="input-group mb-2">
+                <input type="search" class="form-control" placeholder="@lang('Search by plate')" aria-label="@lang('Search by plate')"
+                    autocapitalize="characters" autocomplete="off" data-search>
+                <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="vehicle" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
+            </div>
             <div class="list-group" data-vehicles></div>
         </section>
 
@@ -239,7 +245,11 @@
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
                     <label class="form-label" for="batch">@lang('Batch')</label>
-                    <select class="form-select mb-3" id="batch" name="batch_id" required></select>
+                    <div data-scan-area></div>
+                    <div class="input-group mb-3">
+                        <select class="form-select" id="batch" name="batch_id" required></select>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
+                    </div>
                     <label class="form-label" for="quantity">@lang('Quantity')</label>
                     <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                     <label class="form-label" for="position">@lang('Position')</label>

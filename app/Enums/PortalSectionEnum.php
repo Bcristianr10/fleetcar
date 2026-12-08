@@ -149,7 +149,7 @@ enum PortalSectionEnum: string
     /** Las demás aún muestran la pantalla "En construcción". */
     public function hasOwnScreen(): bool
     {
-        return ! in_array($this, [self::Scan], true);
+        return true;
     }
 
     public function url(): string

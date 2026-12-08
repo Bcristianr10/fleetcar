@@ -4,6 +4,7 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ScanController;
 use App\Http\Controllers\VehicleHistoryController;
 use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
@@ -130,6 +131,9 @@ Route::middleware('auth')->group(function (): void {
 
         return view('sections.group', ['group' => $group, 'sections' => $sections]);
     })->name('menu.show');
+
+    Route::get('scan', [ScanController::class, 'index'])->middleware('can:'.PermissionsEnum::ScanCodes->value)->name('scan.index');
+    Route::get('scan/label/{type}/{id}', [ScanController::class, 'label'])->whereNumber('id')->name('scan.label');
 
     Route::get('sections/{section}', function (PortalSectionEnum $section) {
         abort_if($section->hasOwnScreen(), 404);

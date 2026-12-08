@@ -481,5 +481,14 @@
     "Activity": "Actividad",
     "Activity log": "Bitácora",
     "Device": "Dispositivo",
-    "Record": "Registro"
+    "Record": "Registro",
+    "Read the code of a vehicle, batch or item.": "Lea el código de un vehículo, lote o artículo.",
+    "The camera could not be opened.": "No se pudo abrir la cámara.",
+    "Code": "Código",
+    "Open camera": "Abrir cámara",
+    "No record has that code.": "Ningún registro tiene ese código.",
+    "No stock available.": "Sin existencias.",
+    "QR label": "Etiqueta QR",
+    "Print": "Imprimir",
+    "That code does not match any available record.": "Ese código no corresponde a ningún registro disponible."
 }
