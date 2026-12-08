@@ -6,20 +6,18 @@ use App\Enums\LocationActionEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
-use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
+use App\Models\ServiceRequest;
 use App\Models\User;
-use App\Models\Vehicle;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -63,11 +61,11 @@ class SyncOfflineOperation
 
             abort_unless($operation->status === OfflineOperationStatusEnum::Conflict, 409);
 
-            $reading = OdometerReading::find($operation->payload['reading_id'] ?? null);
-            $reading?->update(['status' => $accept ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected]);
+            // Las lecturas de kilometraje las decide el aprobador.
+            abort_if(isset($operation->payload['reading_id']), 409);
 
             if ($accept) {
-                $reading ? $reading->vehicle->update(['current_km' => $reading->km]) : $this->apply($operation);
+                $this->apply($operation);
             }
 
             $operation->update(['status' => $accept ? OfflineOperationStatusEnum::Applied : OfflineOperationStatusEnum::Rejected]);
@@ -81,7 +79,7 @@ class SyncOfflineOperation
         $user = $operation->user;
         $at = $operation->device_date;
 
-        match (OfflineOperationTypeEnum::from($operation->type)) {
+        $result = match (OfflineOperationTypeEnum::from($operation->type)) {
             OfflineOperationTypeEnum::OdometerReading => null,
             OfflineOperationTypeEnum::CreateService => $this->services->createOrder($payload, $user, $at, $operation->uuid),
             OfflineOperationTypeEnum::Warranty => $this->services->registerWarranty($payload, $user, $at),
@@ -101,7 +99,17 @@ class SyncOfflineOperation
         $operation->payload = Arr::except($payload, 'image');
 
         // Las operaciones con kilometraje dejan además su lectura.
-        return isset($payload['km']) ? $this->recordOdometer($operation) : [OfflineOperationStatusEnum::Applied, null];
+        if (! isset($payload['km'])) {
+            return [OfflineOperationStatusEnum::Applied, null];
+        }
+
+        $reading = $this->odometer->record($payload, $user->id, $at, match (true) {
+            $result instanceof ServiceOrder => $result->service_request_id,
+            $result instanceof ServiceRequest => $result->id,
+            default => null,
+        });
+
+        return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Suspicious ? __('The mileage is waiting for approval.') : null];
     }
 
     /** Acciones del cronómetro: cambian la orden y registran dónde ocurrieron. */
@@ -127,36 +135,5 @@ class SyncOfflineOperation
             ->first();
 
         return $order ?? throw ValidationException::withMessages(['operation' => __('The service order was not found.')]);
-    }
-
-    private function recordOdometer(OfflineOperation $operation): array
-    {
-        $data = Validator::make($operation->payload, [
-            'vehicle_id' => ['required', 'exists:vehicles,id'],
-            'km' => ['required', 'integer', 'min:0', 'max:4000000000'],
-            'justification' => ['nullable', 'string', 'max:500'],
-        ])->validate();
-
-        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
-        $isLower = $data['km'] < $vehicle->current_km;
-
-        $reading = OdometerReading::create([
-            'vehicle_id' => $vehicle->id,
-            'user_id' => $operation->user_id,
-            'km' => $data['km'],
-            'status' => $isLower ? OdometerReadingStatusEnum::Suspicious : OdometerReadingStatusEnum::Valid,
-            'justification' => $data['justification'] ?? null,
-            'date' => $operation->device_date,
-        ]);
-
-        if (! $isLower) {
-            $vehicle->update(['current_km' => $data['km']]);
-
-            return [OfflineOperationStatusEnum::Applied, null];
-        }
-
-        $operation->payload = [...$operation->payload, 'reading_id' => $reading->id];
-
-        return [OfflineOperationStatusEnum::Conflict, __('Mileage :km is lower than the current :current.', ['km' => $data['km'], 'current' => $vehicle->current_km])];
     }
 }

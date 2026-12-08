@@ -10,7 +10,7 @@
         'signIn' => __('Sign in again to synchronize.'),
         'failed' => __('Something went wrong. Please try again.'),
         'saved' => __('Saved on the phone.'),
-        'lower' => __('Lower than the last known mileage. The office will review it.'),
+        'lower' => __('Unusual mileage. An approver will review it.'),
         'record' => __('Record mileage'),
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
@@ -52,7 +52,7 @@
 
         <section data-conflict-section class="mb-4 d-none">
             <h2 class="h6 fw-semibold text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>@lang('Conflicts')</h2>
-            <p class="small text-body-secondary mb-2">@lang('The office is reviewing these actions.')</p>
+            <p class="small text-body-secondary mb-2">@lang('These actions are waiting for review.')</p>
             <ul class="list-group" data-conflicts></ul>
         </section>
 
@@ -79,9 +79,13 @@
                 <div class="modal-body">
                     <input type="hidden" name="vehicle_id">
                     <label class="form-label" for="km">@lang('Current km')</label>
-                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="km" name="km" required>
-                    <label class="form-label" for="justification">@lang('Note')</label>
+                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control" id="km" name="km" required>
+                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
+                    <label class="form-label mt-3" for="justification">@lang('Justification')</label>
                     <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
+                    <label class="form-label mt-3" for="odometer-photo">@lang('Odometer photo')</label>
+                    <input type="file" class="form-control mb-3" id="odometer-photo" name="photo" accept="image/*" capture="environment" required>
+                    <div class="alert alert-danger d-none mb-0" data-form-error></div>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
@@ -110,6 +114,11 @@
                     </select>
                     <label class="form-label" for="service-km">@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
+                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
+                    <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
+                    <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
+                    <label class="form-label mt-3" for="service-odometer-photo">@lang('Odometer photo')</label>
+                    <input type="file" class="form-control mb-3" id="service-odometer-photo" name="photo" accept="image/*" capture="environment" required>
 
                     <fieldset data-internal>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SyncOfflineOperation;
+use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ChecklistTemplate;
 use App\Models\JobType;
+use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
 use App\Models\Stock;
@@ -15,6 +17,8 @@ use App\Models\SystemSetting;
 use App\Models\Vehicle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -62,17 +66,23 @@ class FieldController extends Controller
                         'finished_at' => $pause->finished_at?->toIso8601String(),
                     ]),
                 ]),
-            'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')->get(['id', 'company_id', 'plate', 'current_km', 'warranty_until_date', 'warranty_until_km']),
+            'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
+                ->select(['id', 'company_id', 'plate', 'current_km', 'warranty_until_date', 'warranty_until_km'])
+                ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
+                ->get()->map(fn (Vehicle $vehicle): array => [
+                    ...$vehicle->toArray(),
+                    'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
+                ]),
             'job_types' => JobType::orderBy('name')->get(),
             'settings' => SystemSetting::pluck('value', 'key'),
             // Solo los que la oficina aún no ha resuelto.
             'conflicts' => OfflineOperation::where(['user_id' => $request->user()->id, 'status' => OfflineOperationStatusEnum::Conflict])
-                ->oldest('device_date')->get()->map(fn (OfflineOperation $operation): array => [
+                ->whereNull('payload->reading_id')->oldest('device_date')->get()->map(fn (OfflineOperation $operation): array => [
                     'type' => $operation->type,
                     'vehicle_id' => $operation->payload['vehicle_id'] ?? null,
                     'details' => $operation->details,
                     'device_date' => $operation->device_date->toIso8601String(),
-                ]),
+                ])->toBase()->concat($this->readingsToReview($request->user()->id)),
             'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get(),
             'stock' => Stock::whereIn('workshop_id', $workshops->pluck('id'))->with('batch.purchaseOrderLine.item')->get()
                 ->map(fn (Stock $stock): array => [
@@ -85,6 +95,20 @@ class FieldController extends Controller
                     'quantity' => $stock->available_quantity,
                 ]),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /** Lecturas pendientes de aprobación y las rechazadas de la última semana. */
+    private function readingsToReview(int $userId): Collection
+    {
+        return OdometerReading::where('user_id', $userId)
+            ->where(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Suspicious)
+                ->orWhere(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Rejected)->where('date', '>=', now()->subWeek())))
+            ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
+                'type' => OfflineOperationTypeEnum::OdometerReading->value,
+                'vehicle_id' => $reading->vehicle_id,
+                'details' => "{$reading->km} km · {$reading->status->label()}",
+                'device_date' => $reading->date->toIso8601String(),
+            ]);
     }
 
     public function sync(Request $request, SyncOfflineOperation $syncOfflineOperation): JsonResponse

@@ -22,6 +22,7 @@ enum PortalSectionEnum: string
     case Notifications = 'notifications';
     case SyncConflicts = 'sync-conflicts';
     case Expenses = 'expenses';
+    case OdometerReadings = 'odometer-readings';
     case Suppliers = 'suppliers';
     case Items = 'items';
     case Companies = 'companies';
@@ -35,6 +36,7 @@ enum PortalSectionEnum: string
             self::Field => __('My work'),
             self::SyncConflicts => __('Conflicts'),
             self::Expenses => __('Expenses'),
+            self::OdometerReadings => __('Mileage'),
             self::Requests => __('Requests'),
             self::Approvals => __('Approvals'),
             self::ServiceOrders => __('Orders'),
@@ -61,6 +63,7 @@ enum PortalSectionEnum: string
             self::Field => 'fa-helmet-safety',
             self::SyncConflicts => 'fa-triangle-exclamation',
             self::Expenses => 'fa-receipt',
+            self::OdometerReadings => 'fa-gauge-high',
             self::Requests => 'fa-clipboard-list',
             self::Approvals => 'fa-circle-check',
             self::ServiceOrders => 'fa-screwdriver-wrench',
@@ -117,6 +120,7 @@ enum PortalSectionEnum: string
             self::Field => PermissionsEnum::ExecuteServiceOrders,
             self::SyncConflicts => PermissionsEnum::ReviewSyncConflicts,
             self::Expenses => PermissionsEnum::ApproveExpenses,
+            self::OdometerReadings => PermissionsEnum::ApproveOdometerReadings,
             self::Requests => PermissionsEnum::ViewRequests,
             self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
             self::Purchases => PermissionsEnum::ViewPurchaseOrders,

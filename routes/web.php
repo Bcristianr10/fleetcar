@@ -8,6 +8,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\OdometerReadingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ServiceOrderController;
@@ -87,6 +88,13 @@ Route::middleware('auth')->group(function (): void {
         Route::get('expenses', 'index')->name('expenses.index');
         Route::post('expenses/{expense}/approve', 'approve')->name('expenses.approve');
         Route::post('expenses/{expense}/reject', 'reject')->name('expenses.reject');
+    });
+
+    Route::middleware($can(PermissionsEnum::ApproveOdometerReadings))->controller(OdometerReadingController::class)->group(function (): void {
+        Route::get('odometer-readings', 'index')->name('odometer-readings.index');
+        Route::get('odometer-readings/{reading}/photo', 'photo')->name('odometer-readings.photo');
+        Route::post('odometer-readings/{reading}/approve', 'approve')->name('odometer-readings.approve');
+        Route::post('odometer-readings/{reading}/reject', 'reject')->name('odometer-readings.reject');
     });
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {

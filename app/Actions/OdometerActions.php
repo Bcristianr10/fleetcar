@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\ActivityActionEnum;
+use App\Enums\AlertStatusEnum;
+use App\Enums\OdometerReadingStatusEnum;
+use App\Enums\OfflineOperationStatusEnum;
+use App\Models\ActivityLog;
+use App\Models\OdometerReading;
+use App\Models\OfflineOperation;
+use App\Models\PartAlert;
+use App\Models\SystemSetting;
+use App\Models\Vehicle;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+/** Reglas de kilometraje (flujo 9). */
+class OdometerActions
+{
+    public function __construct(private FieldControlActions $control) {}
+
+    /** Sospechosa si baja el kilometraje o el salto supera el máximo diario. */
+    public function validate(Vehicle $vehicle, int $km, CarbonInterface $at): OdometerReadingStatusEnum
+    {
+        $lastDate = $this->validReadings($vehicle)->latest('date')->first()?->date;
+        $maximum = $this->maxDailyKm();
+        $isUnusual = $km < $vehicle->current_km
+            || ($lastDate !== null && $maximum > 0 && $km - $vehicle->current_km > $maximum * $this->days($lastDate, $at));
+
+        return $isUnusual ? OdometerReadingStatusEnum::Suspicious : OdometerReadingStatusEnum::Valid;
+    }
+
+    /** Se llama dentro de la transacción de sincronización. */
+    public function record(array $payload, int $userId, CarbonInterface $at, ?int $serviceRequestId = null): OdometerReading
+    {
+        $data = Validator::make($payload, [
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'km' => ['required', 'integer', 'min:0', 'max:4000000000'],
+            'justification' => ['nullable', 'string', 'max:500'],
+        ])->validate();
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+        $reading = $vehicle->odometerReadings()->create([
+            'user_id' => $userId,
+            'service_request_id' => $serviceRequestId,
+            'km' => $data['km'],
+            'photo_url' => isset($payload['image']) ? $this->control->storeImage("odometer/{$vehicle->id}", $payload['image']) : null,
+            'status' => $this->validate($vehicle, (int) $data['km'], $at),
+            'justification' => $data['justification'] ?? null,
+            'date' => $at,
+        ]);
+
+        if ($reading->status === OdometerReadingStatusEnum::Valid) {
+            $this->accept($vehicle, $reading);
+        }
+
+        return $reading;
+    }
+
+    /** Decisión del aprobador sobre una lectura sospechosa. */
+    public function resolve(OdometerReading $reading, bool $approve): void
+    {
+        DB::transaction(function () use ($reading, $approve): void {
+            $reading = OdometerReading::query()->lockForUpdate()->findOrFail($reading->id);
+
+            abort_unless($reading->status === OdometerReadingStatusEnum::Suspicious, 409);
+
+            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected]);
+
+            if ($approve) {
+                $this->accept(Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id), $reading);
+            }
+
+            // Lecturas que antes quedaban como conflicto de sincronización.
+            OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->where('payload->reading_id', $reading->id)
+                ->update(['status' => $approve ? OfflineOperationStatusEnum::Applied : OfflineOperationStatusEnum::Rejected]);
+
+            ActivityLog::record($reading, $approve ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
+        });
+    }
+
+    /** Actualiza el kilometraje (salvo que haya una lectura válida posterior) y el promedio diario. */
+    private function accept(Vehicle $vehicle, OdometerReading $reading): void
+    {
+        if (! $this->validReadings($vehicle)->where('date', '>', $reading->date)->exists()) {
+            $vehicle->update(['current_km' => $reading->km]);
+        }
+
+        $maximum = $this->maxDailyKm();
+        $totalKm = $totalDays = 0;
+        $readings = $this->validReadings($vehicle)->where('date', '>=', now()->subYear())->orderBy('date')->get();
+
+        foreach ($readings->sliding(2) as $pair) {
+            [$previous, $next] = $pair->values()->all();
+            $distance = $next->km - $previous->km;
+
+            // Un descenso o un salto imposible es un cambio de odómetro: no promedia.
+            if ($distance < 0 || ($maximum > 0 && $distance > $maximum * $this->days($previous->date, $next->date))) {
+                continue;
+            }
+
+            $totalKm += $distance;
+            $totalDays += $previous->date->diffInDays($next->date, true);
+        }
+
+        if ($totalDays < 1 || $totalKm === 0) {
+            return;
+        }
+
+        $vehicle->update(['average_daily_km' => round($totalKm / $totalDays, 2)]);
+        $this->reschedulePartAlerts($vehicle);
+    }
+
+    /** Recalcula la fecha de las alertas pendientes que dependen del kilometraje. */
+    private function reschedulePartAlerts(Vehicle $vehicle): void
+    {
+        $daily = (float) $vehicle->average_daily_km;
+
+        if ($daily <= 0) {
+            return;
+        }
+
+        $partAlerts = PartAlert::with(['alert.alertType', 'materialIssueLine.batch.purchaseOrderLine.item'])
+            ->where('vehicle_id', $vehicle->id)->whereNotNull('target_km')->where('base_km', '<=', $vehicle->current_km)
+            ->whereHas('alert', fn ($query) => $query->where('status', AlertStatusEnum::Scheduled))->get();
+
+        foreach ($partAlerts as $partAlert) {
+            $item = $partAlert->materialIssueLine->batch->purchaseOrderLine->item;
+            $dueOn = collect([
+                today()->addDays((int) floor(max(0, $partAlert->target_km - $vehicle->current_km) / $daily)),
+                $item->lifespan_days ? $partAlert->installed_on->copy()->addDays($item->lifespan_days) : null,
+            ])->filter()->min();
+
+            $partAlert->alert->update([
+                'due_on' => $dueOn,
+                'notify_on' => $dueOn->copy()->subDays($item->warning_days ?? $partAlert->alert->alertType->lead_days),
+            ]);
+        }
+    }
+
+    private function validReadings(Vehicle $vehicle): HasMany
+    {
+        return $vehicle->odometerReadings()->where('status', OdometerReadingStatusEnum::Valid);
+    }
+
+    private function maxDailyKm(): int
+    {
+        return (int) SystemSetting::find('max_daily_km')?->value;
+    }
+
+    private function days(CarbonInterface $from, CarbonInterface $to): int
+    {
+        return max(1, (int) ceil($from->diffInDays($to, true)));
+    }
+}

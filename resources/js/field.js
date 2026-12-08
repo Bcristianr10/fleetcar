@@ -38,6 +38,16 @@ const currentKm = (vehicle) => operations
     .filter((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.km !== undefined)
     .reduce((km, operation) => Math.max(km, operation.payload.km), vehicle.current_km);
 
+// Kilometraje menor al conocido o un salto mayor al máximo diario.
+const isUnusualKm = (vehicle, km) => {
+    const known = currentKm(vehicle);
+    const lastAt = operations.findLast((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.km !== undefined)?.device_date
+        ?? vehicle.last_reading_at;
+    const maximum = Number(snapshot.settings?.max_daily_km || 0);
+
+    return km < known || Boolean(lastAt && maximum && km - known > maximum * Math.max(1, Math.ceil((Date.now() - Date.parse(lastAt)) / 86400000)));
+};
+
 const isUnderWarranty = (vehicle, km) => {
     const until = vehicle.warranty_until_date?.slice(0, 10);
     const today = new Date().toLocaleDateString('en-CA');
@@ -297,6 +307,18 @@ const queue = async (type, payload, label, message = texts.saved, at = new Date(
     await sync();
 };
 
+const toggleAnomaly = (form) => {
+    const km = form.find('[name="km"]').val();
+    const unusual = km !== '' && isUnusualKm(findVehicle(form.find('[name="vehicle_id"]').val()), Number(km));
+
+    form.find('[data-anomaly]').toggleClass('d-none', !unusual);
+    form.find('[name="justification"]').prop('required', unusual);
+};
+
+$('[data-mileage-form], [data-service-form]').on('input', '[name="km"]', function () {
+    toggleAnomaly($(this.form));
+});
+
 const openVehicleForm = (selector, vehicle) => {
     const form = $(`${selector} form`);
 
@@ -304,6 +326,8 @@ const openVehicleForm = (selector, vehicle) => {
     form.find('[name="vehicle_id"]').val(vehicle.id);
     form.find('[name="km"]').attr('placeholder', currentKm(vehicle));
     form.find('[data-plate]').text(vehicle.plate);
+    form.find('[data-form-error]').addClass('d-none');
+    toggleAnomaly(form);
     showModal(selector);
 
     return form;
@@ -358,6 +382,16 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', a
 
             return;
         }
+    }
+
+    payload.justification = values.get('justification') || null;
+
+    try {
+        payload.image = await compress(values.get('photo'));
+    } catch {
+        $(this).find('[data-service-error]').text(texts.photoFailed).removeClass('d-none');
+
+        return;
     }
 
     hideModal('#service-modal');
@@ -511,9 +545,19 @@ $('[data-mileage-form]').on('submit', async function (event) {
     const vehicle = findVehicle(values.get('vehicle_id'));
     const km = Number(values.get('km'));
 
+    const message = isUnusualKm(vehicle, km) ? texts.lower : texts.saved;
+    let image;
+
+    try {
+        image = await compress(values.get('photo'));
+    } catch {
+        $(this).find('[data-form-error]').text(texts.photoFailed).removeClass('d-none');
+
+        return;
+    }
+
     hideModal('#mileage-modal');
-    await queue('odometer_reading', { vehicle_id: vehicle.id, km, justification: values.get('justification') || null }, vehicle.plate,
-        km < currentKm(vehicle) ? texts.lower : texts.saved);
+    await queue('odometer_reading', { vehicle_id: vehicle.id, km, justification: values.get('justification') || null, image }, vehicle.plate, message);
 });
 
 // Ubicación y geocerca: advierte, nunca bloquea.

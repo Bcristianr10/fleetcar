@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\OdometerActions;
+use App\Enums\OdometerReadingStatusEnum;
+use App\Models\OdometerReading;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class OdometerReadingController extends Controller
+{
+    public function index(): View
+    {
+        return view('odometer-readings.index', [
+            'readings' => OdometerReading::with(['vehicle', 'user'])->where('status', OdometerReadingStatusEnum::Suspicious)->oldest('date')->get(),
+        ]);
+    }
+
+    public function photo(OdometerReading $reading): StreamedResponse
+    {
+        abort_unless($reading->photo_url && Storage::disk('local')->exists($reading->photo_url), 404);
+
+        return Storage::disk('local')->response($reading->photo_url);
+    }
+
+    public function approve(OdometerReading $reading, OdometerActions $odometer): RedirectResponse
+    {
+        $odometer->resolve($reading, true);
+
+        return to_route('odometer-readings.index')->with('success', __('Reading approved.'));
+    }
+
+    public function reject(OdometerReading $reading, OdometerActions $odometer): RedirectResponse
+    {
+        $odometer->resolve($reading, false);
+
+        return to_route('odometer-readings.index')->with('success', __('Reading rejected.'));
+    }
+}

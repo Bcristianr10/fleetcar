@@ -358,5 +358,17 @@
     "Comment (optional)": "Comentario (opcional)",
     "Continue": "Continuar",
     "Search by plate": "Buscar por placa",
-    "The office is reviewing these actions.": "La oficina está revisando estas acciones."
+    "The office is reviewing these actions.": "La oficina está revisando estas acciones.",
+    "Odometer readings": "Lecturas de odómetro",
+    "Unusual mileage waiting for your decision.": "Kilometrajes inusuales pendientes de su decisión.",
+    "Justification": "Justificación",
+    "Current: :km": "Actual: :km",
+    "Reading approved.": "Lectura aprobada.",
+    "Reading rejected.": "Lectura rechazada.",
+    "The mileage is waiting for approval.": "El kilometraje está pendiente de aprobación.",
+    "Approve odometer readings": "Aprobar lecturas de odómetro",
+    "Unusual mileage. An approver will review it.": "Kilometraje inusual. Un aprobador lo revisará.",
+    "These actions are waiting for review.": "Estas acciones están pendientes de revisión.",
+    "Unusual mileage: explain why. An approver will review it.": "Kilometraje inusual: explique por qué. Un aprobador lo revisará.",
+    "Odometer photo": "Foto del odómetro"
 }
