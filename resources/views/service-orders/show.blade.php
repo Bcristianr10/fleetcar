@@ -74,7 +74,7 @@
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
                             {{ $line->batch->purchaseOrderLine->item->name }}
-                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position }}</span>
+                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position ? __($line->position) : '' }}</span>
                         </span>
                         <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ $line->unit_cost }}</span></span>
                     </li>
@@ -101,7 +101,7 @@
             <ul class="list-group mb-3">
                 @foreach ($order->pauses as $pause)
                     <li class="list-group-item bg-surface">
-                        {{ $pause->reason }}
+                        {{ __($pause->reason) }}
                         <div class="small text-body-secondary">{{ $local($pause->started_at) }} → {{ $local($pause->finished_at) }} @if ($pause->finished_at) ({{ (int) round($pause->started_at->diffInMinutes($pause->finished_at)) }} min) @endif</div>
                     </li>
                 @endforeach

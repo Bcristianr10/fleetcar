@@ -197,7 +197,11 @@ const render = () => {
     app.find('[data-updated]').text(snapshot ? texts.updated.replace(':date', formatDate(snapshot.downloaded_at)) : texts.never);
 
     const term = app.find('[data-search]').val().trim().toUpperCase();
-    const vehicles = term ? (snapshot?.vehicles ?? []).filter((vehicle) => vehicle.plate.toUpperCase().includes(term)) : [];
+    // Sin texto se ofrecen los últimos vehículos atendidos en este teléfono.
+    const recent = [...new Set([...operations].sort((a, b) => b.sequence - a.sequence).map((operation) => operation.payload.vehicle_id))]
+        .map((id) => snapshot?.vehicles.find((vehicle) => vehicle.id === id)).filter(Boolean).slice(0, 5);
+    const vehicles = term ? (snapshot?.vehicles ?? []).filter((vehicle) => vehicle.plate.toUpperCase().includes(term)) : recent;
+    app.find('[data-recent-label]').toggleClass('d-none', Boolean(term) || !recent.length);
 
     app.find('[data-vehicles]').empty().append(vehicles.map((vehicle) => {
         const km = currentKm(vehicle);
@@ -586,9 +590,17 @@ $('[data-pause-form]').on('submit', async function (event) {
 
     const values = new FormData(this);
     const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+    // Un botón de motivo frecuente o el texto libre.
+    const reason = event.originalEvent?.submitter?.value || values.get('reason').trim();
+
+    if (!reason) {
+        $(this).find('[name="reason"]').trigger('focus');
+
+        return;
+    }
 
     hideModal('#pause-modal');
-    await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason: values.get('reason') }, order);
+    await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason }, order);
 });
 
 const isExpired = (stock) => Boolean(stock.expires_on) && stock.expires_on < new Date().toLocaleDateString('en-CA');
@@ -817,6 +829,8 @@ const openControlForm = (name, order) => {
 
     if (name === 'photo') {
         form.find('[name="type"]').val('AFTER');
+        form.find('[data-photo-preview]').addClass('d-none').removeAttr('src');
+        renderPendingPhotos(order.uuid);
     }
 
     if (name === 'checklist') {
@@ -850,6 +864,38 @@ const submitControl = async (form, name, type, build) => {
         $(form).find('[data-form-error]').text(error.message).removeClass('d-none');
     }
 };
+
+// Fotos aún sin enviar: se pueden descartar las que salieron mal.
+const renderPendingPhotos = (orderUuid) => $('[data-pending-photos]').empty().append(operations
+    .filter((operation) => operation.status === 'PENDING' && operation.type === 'evidence' && operation.payload.order_uuid === orderUuid)
+    .map((operation) => $('<div class="col-4">').append(
+        $('<img class="img-fluid rounded-3 border">').attr({ src: operation.payload.image, alt: texts.photos }),
+        $('<button type="button" class="btn btn-outline-danger portal-icon-btn w-100 mt-1">').attr({ 'data-discard-photo': operation.uuid, 'aria-label': texts.discard, title: texts.discard }).append('<i class="fa-solid fa-trash"></i>'),
+    )));
+
+$('[data-pending-photos]').on('click', '[data-discard-photo]', async function () {
+    // Mientras se envía no se toca la cola.
+    if (syncing) {
+        return;
+    }
+
+    const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
+    await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
+    await load();
+    renderPendingPhotos(orderUuid);
+});
+
+$('[data-photo-form]').on('change', '[name="photo"]', function () {
+    const preview = $(this.form).find('[data-photo-preview]');
+    preview.toggleClass('d-none', !this.files.length).attr('src', this.files.length ? URL.createObjectURL(this.files[0]) : '');
+});
+
+$('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
+
+$('[data-job-search]').on('input', function () {
+    const term = this.value.trim().toLowerCase();
+    $(this.form).find('[data-jobs] label').each((index, label) => $(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
+}).on('keydown', (event) => event.key === 'Enter' && event.preventDefault());
 
 $('[data-checklist-form]').on('submit', function (event) {
     event.preventDefault();

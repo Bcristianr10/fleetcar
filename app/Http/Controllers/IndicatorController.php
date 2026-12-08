@@ -25,7 +25,7 @@ class IndicatorController extends Controller
             'month' => $month,
             'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
             'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', $month)->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),
-            'pauses' => Pause::whereBetween('started_at', $range)->get()->countBy('reason')->sortDesc()->take(10),
+            'pauses' => Pause::whereBetween('started_at', $range)->get()->countBy(fn (Pause $pause): string => __($pause->reason))->sortDesc()->take(10),
             // El tiempo de la orden se reparte según la duración estimada de cada trabajo.
             'jobTimes' => ServiceOrderLabor::with(['jobType', 'serviceOrder.labors.jobType'])
                 ->whereHas('serviceOrder', fn ($query) => $query->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range))

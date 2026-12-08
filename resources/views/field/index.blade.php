@@ -16,6 +16,7 @@
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
         'expired' => __('Expired'),
+        'discard' => __('Discard photo'),
         'held' => __(':count actions are waiting for the office to resolve a conflict.'),
         'cameraFailed' => __('The camera could not be opened.'),
         'codeNotAvailable' => __('That code does not match any available record.'),
@@ -70,6 +71,7 @@
                     autocapitalize="characters" autocomplete="off" data-search>
                 <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="vehicle" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
             </div>
+            <div class="small text-body-secondary mb-1 d-none" data-recent-label>@lang('Recent vehicles')</div>
             <div class="list-group" data-vehicles></div>
         </section>
 
@@ -131,6 +133,7 @@
                     <input type="file" class="form-control mb-3" id="service-odometer-photo" name="photo" accept="image/*" capture="environment" required>
 
                     <fieldset data-internal>
+                        <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>
                         <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
                         <div class="form-label">@lang('Jobs')</div>
@@ -212,8 +215,13 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
-                    <label class="form-label" for="reason">@lang('Reason')</label>
-                    <textarea class="form-control" id="reason" name="reason" rows="3" maxlength="500" required></textarea>
+                    <div class="d-grid gap-2 mb-3">
+                        @foreach (\App\Enums\PauseReasonEnum::cases() as $reason)
+                            <button type="submit" class="btn btn-outline-warning portal-icon-btn text-body" value="{{ $reason->value }}">{{ $reason->label() }}</button>
+                        @endforeach
+                    </div>
+                    <label class="form-label" for="reason">@lang('Other reason')</label>
+                    <textarea class="form-control" id="reason" name="reason" rows="2" maxlength="500"></textarea>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-warning portal-icon-btn">@lang('Pause')</button>
@@ -256,7 +264,12 @@
                     <label class="form-label" for="quantity">@lang('Quantity')</label>
                     <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                     <label class="form-label" for="position">@lang('Position')</label>
-                    <input type="text" class="form-control" id="position" name="position" maxlength="60">
+                    <select class="form-select" id="position" name="position">
+                        <option value="">—</option>
+                        @foreach (\App\Enums\PartPositionEnum::cases() as $position)
+                            <option value="{{ $position->value }}">{{ $position->label() }}</option>
+                        @endforeach
+                    </select>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
@@ -301,6 +314,7 @@
                     <div class="alert alert-danger d-none" data-form-error></div>
                     <input type="hidden" name="order_uuid">
                     <input type="hidden" name="template_id">
+                    <button type="button" class="btn btn-outline-success portal-icon-btn w-100 mb-3" data-all-ok><i class="fa-solid fa-check-double me-1"></i>@lang('Mark everything OK')</button>
                     <div data-points></div>
                 </div>
                 <div class="modal-footer d-grid">
@@ -328,6 +342,8 @@
                     </select>
                     <label class="form-label" for="photo">@lang('Photo')</label>
                     <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment" required>
+                    <img class="img-fluid rounded-3 border mt-2 d-none" alt="@lang('Preview')" data-photo-preview>
+                    <div class="row g-2 mt-1" data-pending-photos></div>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>

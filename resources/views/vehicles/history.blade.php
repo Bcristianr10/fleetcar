@@ -44,7 +44,7 @@
                 @foreach ($partAlerts as $partAlert)
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
-                            {{ $partAlert->materialIssueLine->batch->purchaseOrderLine->item->name }} {{ $partAlert->materialIssueLine->position }}
+                            {{ $partAlert->materialIssueLine->batch->purchaseOrderLine->item->name }} {{ $partAlert->materialIssueLine->position ? __($partAlert->materialIssueLine->position) : '' }}
                             <span class="d-block small text-body-secondary">{{ $partAlert->installed_on->format('d/m/Y') }} · {{ number_format($partAlert->base_km) }} km @if ($partAlert->target_km) → {{ number_format($partAlert->target_km) }} km @endif</span>
                         </span>
                         <span class="badge bg-body-secondary text-body-secondary align-self-start">{{ $partAlert->alert->status->label() }}</span>
