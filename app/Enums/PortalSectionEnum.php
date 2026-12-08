@@ -2,6 +2,11 @@
 
 namespace App\Enums;
 
+use App\Models\OdometerReading;
+use App\Models\OfflineOperation;
+use App\Models\PurchaseOrder;
+use App\Models\ServiceOrderExternalExpense;
+use App\Models\ServiceOrderVoid;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -139,6 +144,19 @@ enum PortalSectionEnum: string
             self::JobTypes => PermissionsEnum::ManageJobTypes,
             self::Checklists => PermissionsEnum::ManageChecklists,
         };
+    }
+
+    /** Decisiones pendientes que muestra el menú (se consulta una vez por petición). */
+    public function pendingCount(): int
+    {
+        return once(fn (): int => match ($this) {
+            self::Approvals => PurchaseOrder::where('status', PurchaseOrderStatusEnum::PendingApproval)->count(),
+            self::Expenses => ServiceOrderExternalExpense::where('status', ExpenseStatusEnum::Pending)->count(),
+            self::OdometerReadings => OdometerReading::where('status', OdometerReadingStatusEnum::Suspicious)->count(),
+            self::Voids => ServiceOrderVoid::where('status', VoidStatusEnum::Requested)->count(),
+            self::SyncConflicts => OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->whereNull('payload->reading_id')->count(),
+            default => 0,
+        });
     }
 
     public function isVisibleTo(User $user): bool

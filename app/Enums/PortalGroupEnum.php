@@ -41,6 +41,11 @@ enum PortalGroupEnum: string
         return PortalSectionEnum::visibleTo($user)->filter(fn (PortalSectionEnum $section): bool => $section->group() === $this)->values();
     }
 
+    public function pendingCount(): int
+    {
+        return $this->sectionsFor(auth()->user())->sum(fn (PortalSectionEnum $section): int => $section->pendingCount());
+    }
+
     public function url(): string
     {
         return route('menu.show', $this);

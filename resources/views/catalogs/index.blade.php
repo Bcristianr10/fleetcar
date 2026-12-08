@@ -25,6 +25,12 @@
                                             {{ $record->type->label() }}
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
                                             {{ number_format($record->current_km) }} km
+                                            @if ($record->isUnderWarranty($record->current_km, now()))
+                                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>@lang('Warranty')</span>
+                                            @endif
+                                            @if ($openOrders->has($record->id))
+                                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>
+                                            @endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
                                             {{ $record->flat_rate }}
                                         @else

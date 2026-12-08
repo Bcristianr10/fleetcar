@@ -19,6 +19,7 @@
                         @if ($entry->isActive()) aria-current="page" @endif>
                         <i class="fa-solid {{ $entry->icon() }} fa-fw"></i>
                         <span class="portal-sidebar-label text-truncate">{{ $entry->label() }}</span>
+                        @include('partials.pending-badge', ['count' => $entry->pendingCount(), 'class' => 'ms-auto'])
                     </a>
                 </li>
             @endforeach

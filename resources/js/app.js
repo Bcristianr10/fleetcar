@@ -79,6 +79,11 @@ jQuery(document)
             row.remove();
         }
     })
+    .on('input', '[data-check-search]', function () {
+        const term = this.value.trim().toLowerCase();
+        jQuery(this).closest('[data-check-list]').find('label').each((index, label) => jQuery(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
+    })
+    .on('keydown', '[data-check-search]', (event) => event.key === 'Enter' && event.preventDefault())
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });

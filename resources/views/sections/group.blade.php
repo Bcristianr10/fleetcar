@@ -13,7 +13,7 @@
                                 <i class="fa-solid {{ $section->icon() }} fa-lg fa-fw"></i>
                             </span>
                             <span class="min-w-0">
-                                <span class="d-block h6 fw-semibold text-body mb-1">{{ $section->label() }}</span>
+                                <span class="d-block h6 fw-semibold text-body mb-1">{{ $section->label() }} @include('partials.pending-badge', ['count' => $section->pendingCount(), 'class' => ''])</span>
                                 <span class="d-block text-body-secondary">{{ $section->description() }}</span>
                             </span>
                         </div>

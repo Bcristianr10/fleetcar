@@ -29,9 +29,24 @@
                                 </div>
                             @else
                                 <label class="form-label" for="{{ $name }}">{{ $field['label'] }}</label>
-                                @if (in_array($field['type'], ['select', 'multiple']))
-                                    <select class="form-select @error($name) is-invalid @enderror" id="{{ $name }}"
-                                        name="{{ $field['type'] === 'multiple' ? "{$name}[]" : $name }}" @if ($field['type'] === 'multiple') multiple size="6" @endif>
+                                @if ($field['type'] === 'multiple')
+                                    <div data-check-list>
+                                        @if (count($field['options']) > 8)
+                                            <input type="search" class="form-control mb-1" placeholder="@lang('Search')" aria-label="@lang('Search')" data-check-search>
+                                        @endif
+                                        <div class="list-group overflow-auto portal-check-list border @error($name) border-danger @enderror" id="{{ $name }}">
+                                            @forelse ($field['options'] as $id => $text)
+                                                <label class="list-group-item bg-surface d-flex align-items-center gap-2 portal-icon-btn">
+                                                    <input type="checkbox" class="form-check-input m-0" name="{{ $name }}[]" value="{{ $id }}" @checked(in_array($id, (array) $value))>
+                                                    <span>{{ $text }}</span>
+                                                </label>
+                                            @empty
+                                                <span class="list-group-item bg-surface text-body-secondary">@lang('No records found.')</span>
+                                            @endforelse
+                                        </div>
+                                    </div>
+                                @elseif ($field['type'] === 'select')
+                                    <select class="form-select @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}">
                                         @foreach ($field['options'] as $id => $text)
                                             <option value="{{ $id }}" @selected(in_array($id, (array) $value))>{{ $text }}</option>
                                         @endforeach

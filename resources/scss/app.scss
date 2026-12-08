@@ -369,3 +369,8 @@ $font-family-base: 'Inter Variable', system-ui, sans-serif;
     line-height: 1;
     text-align: center;
 }
+
+// Listas de selección con casillas.
+.portal-check-list {
+    max-height: 16rem;
+}
