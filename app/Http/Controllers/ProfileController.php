@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ChannelEnum;
 use App\Enums\LocaleEnum;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,10 @@ class ProfileController extends Controller
 {
     public function edit(Request $request): View
     {
-        return view('profile.edit', ['user' => $request->user()]);
+        return view('profile.edit', [
+            'user' => $request->user(),
+            'emailAlerts' => $request->user()->channels()->where(['channel' => ChannelEnum::Email, 'active' => true])->exists(),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -23,6 +27,14 @@ class ProfileController extends Controller
         ], attributes: ['name' => __('Name'), 'locale' => __('Language')]);
 
         $request->user()->update($data);
+
+        // Siempre al correo de la cuenta.
+        $request->user()->channels()->where('channel', ChannelEnum::Email)->update(['active' => false]);
+
+        if ($request->boolean('email_alerts')) {
+            $request->user()->channels()->updateOrCreate(['channel' => ChannelEnum::Email, 'destination' => $request->user()->email], ['active' => true]);
+        }
+
         app()->setLocale($data['locale']);
 
         return to_route('profile.edit')->with('success', __('Saved successfully.'));

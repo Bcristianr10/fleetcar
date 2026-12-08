@@ -8,6 +8,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OdometerReadingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
@@ -95,6 +96,11 @@ Route::middleware('auth')->group(function (): void {
         Route::get('odometer-readings/{reading}/photo', 'photo')->name('odometer-readings.photo');
         Route::post('odometer-readings/{reading}/approve', 'approve')->name('odometer-readings.approve');
         Route::post('odometer-readings/{reading}/reject', 'reject')->name('odometer-readings.reject');
+    });
+
+    Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
+        Route::get('notifications', 'index')->name('notifications.index');
+        Route::post('notifications/{message}/handle', 'handle')->name('notifications.handle');
     });
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {

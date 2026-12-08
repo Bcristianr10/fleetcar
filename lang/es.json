@@ -389,5 +389,10 @@
     ":plate: your reading of :km km is now :status.": ":plate: su lectura de :km km quedó :status.",
     "Your action \":action\" is now :status.": "Su acción \":action\" quedó :status.",
     "Purchase order #:id is waiting for approval.": "La orden de compra #:id está pendiente de aprobación.",
-    "Purchase order #:id is now :status.": "La orden de compra #:id quedó :status."
+    "Purchase order #:id is now :status.": "La orden de compra #:id quedó :status.",
+    "Batch #:id of :item expires on :date.": "El lote #:id de :item vence el :date.",
+    "The warranty of :plate ends on :date.": "La garantía de :plate termina el :date.",
+    "Notices that need your attention.": "Avisos que requieren su atención.",
+    "Mark as handled": "Marcar como atendida",
+    "Receive alerts by email": "Recibir alertas por correo"
 }

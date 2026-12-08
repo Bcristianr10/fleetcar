@@ -27,6 +27,12 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch d-flex align-items-center gap-2 py-2">
+                                <input type="checkbox" class="form-check-input mt-0" role="switch" id="email_alerts" name="email_alerts" value="1" @checked($emailAlerts)>
+                                <label class="form-check-label" for="email_alerts">@lang('Receive alerts by email')</label>
+                            </div>
+                        </div>
                         <div class="col-12 d-grid d-md-flex justify-content-md-end">
                             <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                         </div>
