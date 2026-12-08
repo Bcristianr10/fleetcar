@@ -506,5 +506,12 @@
     "Void requested. Authorize it here.": "Anulación solicitada. Autorícela aquí.",
     "Void requested.": "Anulación solicitada.",
     "Reassign to": "Reasignar a",
-    "Invoice": "Factura"
+    "Invoice": "Factura",
+    "Adjust stock": "Ajustar existencias",
+    "Correct quantity": "Cantidad correcta",
+    "Pending balance closed.": "Saldo pendiente cerrado.",
+    "Close this order without receiving the rest?": "¿Cerrar esta orden sin recibir el resto?",
+    "Close pending balance": "Cerrar saldo pendiente",
+    "Stock depleted": "Existencias agotadas",
+    ":item (batch #:batch) is out of stock in :workshop: :quantity.": ":item (lote #:batch) se agotó en :workshop: :quantity."
 }

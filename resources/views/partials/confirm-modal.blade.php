@@ -7,6 +7,10 @@
                 </div>
                 <h2 class="h6 fw-semibold" id="confirm-modal-title">@lang('Are you sure?')</h2>
                 <p class="text-body-secondary mb-4" data-confirm-message></p>
+                <div class="text-start mb-3 d-none" data-confirm-reason-box>
+                    <label class="form-label" for="confirm-reason">@lang('Reason')</label>
+                    <textarea class="form-control" id="confirm-reason" rows="2" maxlength="500"></textarea>
+                </div>
                 <div class="d-grid gap-2">
                     <button type="button" class="btn btn-danger portal-icon-btn" data-confirm-accept></button>
                     <button type="button" class="btn btn-link portal-icon-btn" data-bs-dismiss="modal">@lang('Back')</button>

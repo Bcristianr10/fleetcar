@@ -18,6 +18,7 @@ enum AlertTypeEnum: string
     case VoidPending = 'VOID_PENDING';
     case VoidResolved = 'VOID_RESOLVED';
     case SyncConflict = 'SYNC_CONFLICT';
+    case StockDepleted = 'STOCK_DEPLETED';
     case SyncResolved = 'SYNC_RESOLVED';
     case NotificationFailed = 'NOTIFICATION_FAILED';
 
@@ -38,6 +39,7 @@ enum AlertTypeEnum: string
             self::VoidPending => 'Void request waiting for approval',
             self::VoidResolved => 'Void request resolved',
             self::SyncConflict => 'Sync conflict',
+            self::StockDepleted => 'Stock depleted',
             self::SyncResolved => 'Sync conflict resolved',
             self::NotificationFailed => 'Notification could not be sent',
         };

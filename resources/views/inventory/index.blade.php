@@ -40,6 +40,9 @@
                             <th class="d-none d-md-table-cell">@lang('Expiration date')</th>
                             <th class="d-none d-md-table-cell">@lang('Unit cost')</th>
                             <th class="text-end">@lang('Available')</th>
+                            @role(\App\Enums\RolesEnum::Admin->value)
+                                <th class="text-end no-sort">@lang('Actions')</th>
+                            @endrole
                             </tr>
                         </thead>
                         <tbody>
@@ -52,6 +55,13 @@
                                     <td class="d-none d-md-table-cell" data-order="{{ $stock->batch->expires_on?->timestamp }}">{{ $stock->batch->expires_on?->format('d/m/Y') ?? '—' }}</td>
                                     <td class="d-none d-md-table-cell">{{ $stock->batch->actual_unit_cost }}</td>
                                     <td @class(['text-end', 'text-danger fw-semibold' => $stock->available_quantity < 0]) data-order="{{ $stock->available_quantity }}">{{ $stock->available_quantity }} {{ $stock->batch->purchaseOrderLine->item->unit }}</td>
+                                    @role(\App\Enums\RolesEnum::Admin->value)
+                                        <td class="text-end">
+                                            <a href="{{ route('inventory.adjust', $stock->only(['batch_id', 'workshop_id', 'company_id'])) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Adjust stock')" title="@lang('Adjust stock')">
+                                                <i class="fa-solid fa-scale-balanced"></i>
+                                            </a>
+                                        </td>
+                                    @endrole
                                 </tr>
                             @endforeach
                         </tbody>

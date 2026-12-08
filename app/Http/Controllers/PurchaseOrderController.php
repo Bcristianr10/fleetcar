@@ -82,6 +82,13 @@ class PurchaseOrderController extends Controller
         return to_route('purchases.show', $purchase)->with('success', __('Purchase order cancelled.'));
     }
 
+    public function close(Request $request, PurchaseOrder $purchase): RedirectResponse
+    {
+        $this->actions->close($purchase, $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => __('Reason')])['reason']);
+
+        return to_route('purchases.show', $purchase)->with('success', __('Pending balance closed.'));
+    }
+
     private function list(?PurchaseOrderStatusEnum $status, string $routeName, string $title): View
     {
         return view('purchases.index', [

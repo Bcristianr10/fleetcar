@@ -153,9 +153,19 @@ class ServiceActions
         $stock = Stock::query()->where($key)->lockForUpdate()->first();
 
         $this->ensure($stock !== null, __('That batch does not belong to the workshop and company of the order.'));
-        $stock->update(['available_quantity' => bcsub($stock->available_quantity, $quantity, 3)]);
+        $previous = $stock->available_quantity;
+        $stock->update(['available_quantity' => bcsub($previous, $quantity, 3)]);
 
-        $unitCost = Batch::findOrFail($data['batch_id'])->actual_unit_cost;
+        $batch = Batch::with('purchaseOrderLine.item')->findOrFail($data['batch_id']);
+        $unitCost = $batch->actual_unit_cost;
+
+        // Avisa una vez, cuando el lote se agota o queda en negativo en ese taller.
+        if (bccomp($previous, '0', 3) === 1 && bccomp($stock->available_quantity, '0', 3) <= 0) {
+            $this->notifier->raise(AlertTypeEnum::StockDepleted, $batch, __(':item (batch #:batch) is out of stock in :workshop: :quantity.', [
+                'item' => $batch->purchaseOrderLine->item->name, 'batch' => $batch->id, 'workshop' => $order->workshop->name, 'quantity' => (float) $stock->available_quantity,
+            ]));
+        }
+
         $order->materialIssues()->create(['date' => $at])->materialIssueLines()->create([
             'batch_id' => $data['batch_id'],
             'quantity' => $quantity,

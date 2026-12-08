@@ -59,6 +59,13 @@
         <div class="d-grid d-md-flex gap-2">
             <a class="btn btn-link portal-icon-btn me-md-auto" href="{{ route('purchases.index') }}">@lang('Back')</a>
 
+            @if ($order->isReceivable() && $user->can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value))
+                <form class="d-grid" method="post" action="{{ route('purchases.close', $order) }}" data-confirm="@lang('Close this order without receiving the rest?')" data-confirm-button="@lang('Close pending balance')" data-confirm-reason>
+                    @csrf
+                    <button class="btn btn-outline-danger portal-icon-btn">@lang('Close pending balance')</button>
+                </form>
+            @endif
+
             @if ($order->isEditable() && $user->can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value))
                 <form class="d-grid" method="post" action="{{ route('purchases.cancel', $order) }}" data-confirm="@lang('Cancel this purchase order?')" data-confirm-button="@lang('Cancel order')">
                     @csrf

@@ -82,9 +82,24 @@ jQuery(document)
         const modal = jQuery('#confirm-modal');
         modal.find('[data-confirm-message]').text(this.dataset.confirm);
         modal.find('[data-confirm-accept]').text(this.dataset.confirmButton).prop('disabled', false);
+        modal.find('[data-confirm-reason-box]').toggleClass('d-none', !('confirmReason' in this.dataset)).find('textarea').val('').removeClass('is-invalid');
         bootstrap.Modal.getOrCreateInstance(modal[0]).show();
     })
     .on('click', '[data-confirm-accept]', function () {
+        // El motivo, cuando se pide, es obligatorio y viaja como `reason`.
+        if (formToConfirm && 'confirmReason' in formToConfirm.dataset) {
+            const field = jQuery('#confirm-reason');
+            const reason = field.val().trim();
+
+            if (!reason) {
+                field.addClass('is-invalid').trigger('focus');
+
+                return;
+            }
+
+            jQuery('<input type="hidden" name="reason">').val(reason).appendTo(formToConfirm);
+        }
+
         this.disabled = true;
         // submit() nativo: no vuelve a disparar la confirmación.
         formToConfirm?.submit();

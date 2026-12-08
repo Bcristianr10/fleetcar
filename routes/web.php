@@ -4,6 +4,9 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\StockAdjustmentController;
+use App\Enums\RolesEnum;
+use Spatie\Permission\Middleware\RoleMiddleware;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\VehicleHistoryController;
@@ -43,6 +46,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('purchases/{purchase}/edit', 'edit')->name('purchases.edit');
         Route::put('purchases/{purchase}', 'update')->name('purchases.update');
         Route::post('purchases/{purchase}/cancel', 'cancel')->name('purchases.cancel');
+        Route::post('purchases/{purchase}/close', 'close')->name('purchases.close');
     });
     Route::middleware($can(PermissionsEnum::ViewPurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
         Route::get('purchases', 'index')->name('purchases.index');
@@ -59,6 +63,10 @@ Route::middleware('auth')->group(function (): void {
         Route::post('receipts/{purchase}', 'store')->name('receipts.store');
     });
     Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');
+    Route::middleware(RoleMiddleware::class.':'.RolesEnum::Admin->value)->controller(StockAdjustmentController::class)->group(function (): void {
+        Route::get('inventory/adjust', 'edit')->name('inventory.adjust');
+        Route::post('inventory/adjust', 'update')->name('inventory.adjust.update');
+    });
     Route::middleware($can(PermissionsEnum::TransferStock))->controller(StockTransferController::class)->group(function (): void {
         Route::get('transfers', 'index')->name('transfers.index');
         Route::get('transfers/create', 'create')->name('transfers.create');
