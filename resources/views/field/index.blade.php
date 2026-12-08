@@ -15,6 +15,7 @@
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
+        'voidRequested' => __('Void requested'),
         'photoFailed' => __('The image is not valid.'),
         'outside' => __('You are :meters m from the workshop.'),
         'photos' => __('Photos'),
@@ -137,6 +138,54 @@
                         <label class="form-label" for="details">@lang('Detail')</label>
                         <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
                     </fieldset>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="void-modal" tabindex="-1" aria-labelledby="void-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content bg-surface" data-void-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="void-title">@lang('Request void')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="void-reason">@lang('Reason')</label>
+                    <textarea class="form-control" id="void-reason" name="reason" rows="3" maxlength="500" required></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-danger portal-icon-btn">@lang('Request void')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="return-modal" tabindex="-1" aria-labelledby="return-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down">
+            <form class="modal-content bg-surface" data-return-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="return-title">@lang('Return material')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="return-line">@lang('Material')</label>
+                    <select class="form-select mb-3" id="return-line" name="line_id" required></select>
+                    <label class="form-label" for="return-quantity">@lang('Quantity')</label>
+                    <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="return-quantity" name="quantity" required>
+                    <label class="form-label" for="return-condition">@lang('Condition')</label>
+                    <select class="form-select mb-3" id="return-condition" name="condition" required>
+                        @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)
+                            <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
+                        @endforeach
+                    </select>
+                    <label class="form-label" for="return-reason">@lang('Reason')</label>
+                    <textarea class="form-control" id="return-reason" name="reason" rows="2" maxlength="500" required></textarea>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>

@@ -15,6 +15,8 @@ enum AlertTypeEnum: string
     case ExpensePending = 'EXPENSE_PENDING';
     case OdometerPending = 'ODOMETER_PENDING';
     case OdometerResolved = 'ODOMETER_RESOLVED';
+    case VoidPending = 'VOID_PENDING';
+    case VoidResolved = 'VOID_RESOLVED';
     case SyncConflict = 'SYNC_CONFLICT';
     case SyncResolved = 'SYNC_RESOLVED';
     case NotificationFailed = 'NOTIFICATION_FAILED';
@@ -33,6 +35,8 @@ enum AlertTypeEnum: string
             self::ExpensePending => 'Expense waiting for approval',
             self::OdometerPending => 'Mileage waiting for approval',
             self::OdometerResolved => 'Mileage reading resolved',
+            self::VoidPending => 'Void request waiting for approval',
+            self::VoidResolved => 'Void request resolved',
             self::SyncConflict => 'Sync conflict',
             self::SyncResolved => 'Sync conflict resolved',
             self::NotificationFailed => 'Notification could not be sent',
@@ -42,8 +46,8 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending => RolesEnum::Approver,
-            self::OdometerResolved, self::SyncResolved => RolesEnum::Mechanic,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending => RolesEnum::Approver,
+            self::OdometerResolved, self::SyncResolved, self::VoidResolved => RolesEnum::Mechanic,
             self::NotificationFailed => RolesEnum::Admin,
             default => RolesEnum::Office,
         };

@@ -18,6 +18,9 @@ class MaterialIssueLine extends Model
 
     protected $table = 'material_issue_lines';
 
+    /** Cantidad sin devolver; se calcula al consultar, no es una columna. */
+    public ?string $outstanding = null;
+
     public $timestamps = false;
 
     protected function casts(): array

@@ -45,6 +45,7 @@ class RolesAndPermissionsSeeder extends Seeder
         Role::findOrCreate(RolesEnum::Approver->value)->givePermissionTo([
             PermissionsEnum::ApproveExpenses->value,
             PermissionsEnum::ApproveOdometerReadings->value,
+            PermissionsEnum::ApproveVoids->value,
             PermissionsEnum::AccessAdminPanel->value,
             PermissionsEnum::ViewPurchaseOrders->value,
             PermissionsEnum::ApprovePurchaseOrders->value,

@@ -59,7 +59,7 @@ const isUnderWarranty = (vehicle, km) => {
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0 }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
@@ -79,6 +79,14 @@ const openOrders = () => {
             order.signatures.push(payload.stage);
         } else if (type === 'evidence') {
             order.photos += 1;
+        } else if (type === 'request_void') {
+            order.void_requested = true;
+        } else if (type === 'return_material') {
+            const line = order.lines.find((item) => item.id === payload.line_id);
+
+            if (line) {
+                line.quantity = Math.round((line.quantity - payload.quantity) * 1000) / 1000;
+            }
         } else if (type === 'start_service') {
             Object.assign(order, { status: 'IN_PROGRESS', started_at: at });
         } else if (type === 'pause_service') {
@@ -124,7 +132,13 @@ const controlButtons = (order) => {
     ].filter(Boolean);
 };
 
+const voidButtons = (order) => [
+    order.lines?.some((line) => line.quantity > 0) ? ['return_material', 'fa-rotate-left', 'outline-primary'] : null,
+    order.void_requested ? null : ['request_void', 'fa-ban', 'outline-danger'],
+].filter(Boolean);
+
 const progress = (order) => [
+    order.void_requested ? texts.voidRequested : null,
     `${texts.photos}: ${order.photos}`,
     order.checklists.length ? `${texts.checklist} ✓${order.checklists.length}` : null,
     order.signatures.length ? `${texts.signature} ✓${order.signatures.length}` : null,
@@ -155,7 +169,7 @@ const renderOrders = () => {
             ),
             $('<div class="fs-3 fw-semibold" role="timer">').append('<i class="fa-solid fa-stopwatch fa-sm me-2 text-body-secondary"></i>', document.createTextNode(elapsed(order))),
             $('<div class="small text-body-secondary mb-3">').text(`${texts.estimated.replace(':minutes', order.estimated_minutes ?? 0)} · ${progress(order)}`),
-            $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order)].map((action) => orderButton(order, ...action))),
+            $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order), ...voidButtons(order)].map((action) => orderButton(order, ...action))),
         )));
     }));
 };
@@ -430,6 +444,22 @@ app.on('click', '[data-order-action]', async function () {
         }
     }
 
+    if (type === 'request_void' || type === 'return_material') {
+        const form = $(type === 'request_void' ? '[data-void-form]' : '[data-return-form]');
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+
+        if (type === 'return_material') {
+            form.find('[name="line_id"]').empty().append(order.lines.filter((line) => line.quantity > 0)
+                .map((line) => $('<option>').val(line.id).attr('data-max', line.quantity).text(`${line.item} · #${line.batch_id} · ${line.quantity} ${line.unit}`)))
+                .trigger('change');
+        }
+
+        showModal(type === 'request_void' ? '#void-modal' : '#return-modal');
+
+        return;
+    }
+
     if (type === 'pause_service') {
         const form = $('[data-pause-form]');
         form[0].reset();
@@ -461,6 +491,27 @@ app.on('click', '[data-order-action]', async function () {
     } else {
         await queue(type, payload, order.plate);
     }
+});
+
+// La cantidad máxima es lo que queda sin devolver de esa salida.
+$('[data-return-form]').on('change', '[name="line_id"]', function () {
+    $(this.form).find('[name="quantity"]').attr('max', $(this).find(':selected').data('max'));
+});
+
+$('[data-void-form], [data-return-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = Object.fromEntries(new FormData(this));
+    const order = openOrders().find((item) => item.uuid === values.order_uuid);
+    const isReturn = this.hasAttribute('data-return-form');
+    const payload = { ...values, vehicle_id: order.vehicle_id };
+
+    if (isReturn) {
+        Object.assign(payload, { line_id: Number(values.line_id), quantity: Number(values.quantity) });
+    }
+
+    hideModal(isReturn ? '#return-modal' : '#void-modal');
+    await queue(isReturn ? 'return_material' : 'request_void', payload, order.plate);
 });
 
 $('[data-pause-form]').on('submit', async function (event) {

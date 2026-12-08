@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -105,6 +105,8 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Close => $this->services->close($this->order($operation), $at),
+            OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
         };
 
         // La imagen ya está en disco: no se duplica en la base.

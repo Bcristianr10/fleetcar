@@ -16,6 +16,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ServiceOrderController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SyncConflictController;
+use App\Http\Controllers\VoidController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use Illuminate\Support\Facades\Route;
@@ -106,6 +107,13 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('indicators', [IndicatorController::class, 'index'])->middleware($can(PermissionsEnum::ViewIndicators))->name('indicators.index');
     Route::put('indicators/{indicator}', [IndicatorController::class, 'update'])->middleware($can(PermissionsEnum::ManageIndicators))->name('indicators.update');
+
+    Route::middleware($can(PermissionsEnum::ApproveVoids))->controller(VoidController::class)->group(function (): void {
+        Route::get('voids', 'index')->name('voids.index');
+        Route::get('voids/{void}', 'show')->name('voids.show');
+        Route::post('voids/{void}/authorize', 'authorizeVoid')->name('voids.authorize');
+        Route::post('voids/{void}/reject', 'reject')->name('voids.reject');
+    });
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {
         $sections = $group->sectionsFor(auth()->user());

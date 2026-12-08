@@ -7,6 +7,7 @@ use App\Models\Stock;
 use App\Models\MaterialIssueLine;
 use App\Models\Batch;
 use App\Enums\AlertTypeEnum;
+use App\Enums\VoidStatusEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
 use App\Enums\ItemTypeEnum;
@@ -182,6 +183,7 @@ class ServiceActions
         $this->ensure($order->finished_at !== null && $order->status === ServiceOrderStatusEnum::InProgress, __('The order status does not allow this action.'));
         $this->control->ensureChecklist($order, CheckStageEnum::CheckOut);
         $this->control->ensureEvidence($order);
+        $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
         $order->update(['status' => ServiceOrderStatusEnum::Closed]);
         $this->schedulePartAlerts($order, $at);
 
@@ -197,8 +199,10 @@ class ServiceActions
         }
 
         $request = $order->serviceRequest;
-        $lines = MaterialIssueLine::with('batch.purchaseOrderLine.item')
-            ->whereHas('materialIssue', fn ($query) => $query->where('service_order_id', $order->id))->get();
+        // Lo devuelto por completo no quedó instalado.
+        $lines = MaterialIssueLine::with(['batch.purchaseOrderLine.item', 'materialReturnLines'])
+            ->whereHas('materialIssue', fn ($query) => $query->where('service_order_id', $order->id))->get()
+            ->filter(fn (MaterialIssueLine $line): bool => (float) $line->materialReturnLines->sum('quantity') < (float) $line->quantity);
 
         foreach ($lines as $line) {
             $item = $line->batch->purchaseOrderLine->item;

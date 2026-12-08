@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SyncOfflineOperation;
+use App\Actions\VoidActions;
+use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
@@ -44,7 +46,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures'])->withCount('evidences')
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids'])->withCount('evidences')
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -60,6 +62,14 @@ class FieldController extends Controller
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
                     'photos' => $order->evidences_count,
+                    'void_requested' => $order->voids->contains('status', VoidStatusEnum::Requested),
+                    'lines' => app(VoidActions::class)->outstanding($order)->map(fn ($line): array => [
+                        'id' => $line->id,
+                        'item' => $line->batch->purchaseOrderLine->item->name,
+                        'unit' => $line->batch->purchaseOrderLine->item->unit,
+                        'batch_id' => $line->batch_id,
+                        'quantity' => $line->outstanding,
+                    ]),
                     'started_at' => $order->started_at?->toIso8601String(),
                     'pauses' => $order->pauses->map(fn ($pause): array => [
                         'started_at' => $pause->started_at->toIso8601String(),
