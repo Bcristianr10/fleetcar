@@ -13,7 +13,7 @@ class SyncConflictController extends Controller
 {
     public function index(): View
     {
-        $operations = OfflineOperation::with('user')->where('status', OfflineOperationStatusEnum::Conflict)->oldest('device_date')->get();
+        $operations = OfflineOperation::with('user')->where('status', OfflineOperationStatusEnum::Conflict)->whereNull('payload->reading_id')->oldest('device_date')->get();
 
         return view('sync-conflicts.index', [
             'operations' => $operations,

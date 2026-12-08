@@ -53,7 +53,7 @@ class FieldControlActions
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ])->validate();
 
-        $order->evidences()->create([...$data, 'file_url' => $this->storeImage($order, $payload['image'] ?? null), 'device_date' => $at]);
+        $order->evidences()->create([...$data, 'file_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'device_date' => $at]);
     }
 
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void
@@ -66,7 +66,7 @@ class FieldControlActions
 
         $this->ensure(! $order->signatures()->where('stage', $data['stage'])->exists(), __('That signature was already recorded.'));
 
-        $order->signatures()->create([...$data, 'signature_url' => $this->storeImage($order, $payload['image'] ?? null), 'date' => $at]);
+        $order->signatures()->create([...$data, 'signature_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'date' => $at]);
     }
 
     /** La ubicación nunca bloquea: solo clasifica, guarda y avisa. */
@@ -159,13 +159,13 @@ class FieldControlActions
     }
 
     /** Guarda en disco privado una imagen enviada como data URL y devuelve su ruta. */
-    private function storeImage(ServiceOrder $order, mixed $dataUrl): string
+    public function storeImage(string $directory, mixed $dataUrl): string
     {
         $this->ensure(is_string($dataUrl) && preg_match('#^data:image/(jpeg|png);base64,#', $dataUrl, $match) === 1, __('The image is not valid.'));
         $binary = base64_decode(Str::after($dataUrl, ','), true);
 
         $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024 && getimagesizefromstring($binary) !== false, __('The image is not valid.'));
-        $path = "service-orders/{$order->id}/".Str::uuid().($match[1] === 'png' ? '.png' : '.jpg');
+        $path = "{$directory}/".Str::uuid().($match[1] === 'png' ? '.png' : '.jpg');
         Storage::disk('local')->put($path, $binary);
 
         return $path;

@@ -31,3 +31,6 @@ Mecánico (PWA) · Sistema · Aprobador.
 
 ## Para el agente de implementación
 Servicio `OdometerService::validate(Vehicle, km, deviceDate): OdometerReadingStatusEnum`. Pruebas: km igual, menor, salto grande, vehículo sin lecturas previas.
+
+## Estado de implementación
+Reglas en `app/Actions/OdometerActions.php`. La foto del odómetro se pide al registrar km y al crear un servicio. Una lectura inusual no frena el servicio: queda `SUSPICIOUS` y el aprobador decide en `/odometer-readings`; mientras tanto `current_km` no cambia. `average_daily_km` se calcula con las lecturas válidas del último año y reprograma las alertas de piezas por km. Pendiente: aviso al mecánico (flujo 10; hoy ve pendientes y rechazadas en `/field`) y ajustar las alertas tras un cambio de odómetro.
