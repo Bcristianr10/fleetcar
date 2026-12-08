@@ -15,6 +15,7 @@
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
+        'expired' => __('Expired'),
         'held' => __(':count actions are waiting for the office to resolve a conflict.'),
         'cameraFailed' => __('The camera could not be opened.'),
         'codeNotAvailable' => __('That code does not match any available record.'),
@@ -251,6 +252,7 @@
                         <select class="form-select" id="batch" name="batch_id" required></select>
                         <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
                     </div>
+                    <div class="alert alert-warning py-2 small d-none" data-expired-warning>@lang('This batch is expired.')</div>
                     <label class="form-label" for="quantity">@lang('Quantity')</label>
                     <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                     <label class="form-label" for="position">@lang('Position')</label>
@@ -277,7 +279,9 @@
                     <label class="form-label" for="amount">@lang('Cost')</label>
                     <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
                     <label class="form-label" for="invoice">@lang('Invoice number')</label>
-                    <input type="text" class="form-control" id="invoice" name="invoice_number" maxlength="60">
+                    <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
+                    <label class="form-label" for="invoice-photo">@lang('Invoice photo')</label>
+                    <input type="file" class="form-control" id="invoice-photo" name="photo" accept="image/*" capture="environment">
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>

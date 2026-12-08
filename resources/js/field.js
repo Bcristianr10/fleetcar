@@ -154,7 +154,8 @@ const renderOrders = () => {
     const orders = openOrders();
 
     app.find('[data-order-section]').toggleClass('d-none', !orders.length);
-    app.find('[data-vehicle-section]').toggleClass('d-none', orders.length > 0);
+    // Con una orden abierta (o en pausa) se pueden seguir atendiendo otros vehículos.
+    app.find('[data-vehicle-section]').toggleClass('d-none', !snapshot);
 
     app.find('[data-orders]').empty().append(orders.map((order) => {
         const actions = {
@@ -590,6 +591,8 @@ $('[data-pause-form]').on('submit', async function (event) {
     await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason: values.get('reason') }, order);
 });
 
+const isExpired = (stock) => Boolean(stock.expires_on) && stock.expires_on < new Date().toLocaleDateString('en-CA');
+
 // Existencias descargadas menos lo que aún no se ha enviado; primero lo que vence antes.
 const availableStock = (order) => (snapshot?.stock ?? [])
     .filter((stock) => stock.workshop_id === order.workshop_id && stock.company_id === order.company_id)
@@ -599,7 +602,8 @@ const availableStock = (order) => (snapshot?.stock ?? [])
             .filter((operation) => operation.status === 'PENDING' && operation.type === 'issue_material' && operation.payload.batch_id === stock.batch_id)
             .reduce((total, operation) => total - operation.payload.quantity, Number(stock.quantity)),
     }))
-    .sort((a, b) => (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999'));
+    // Los vencidos se pueden usar, pero van al final y marcados.
+    .sort((a, b) => isExpired(a) - isExpired(b) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999'));
 
 const openOrderForm = (name, order) => {
     const form = $(`[data-${name}-form]`);
@@ -618,19 +622,35 @@ const openOrderForm = (name, order) => {
         }
 
         form.find('[name="batch_id"]').empty().append(stock.map((item) => $('<option>').val(item.batch_id)
-            .text(`${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+            .attr('data-expired', isExpired(item) ? 1 : null)
+            .text(`${isExpired(item) ? `⚠ ${texts.expired} · ` : ''}${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+        form.find('[name="batch_id"]').trigger('change');
     }
 
     showModal(`#${name}-modal`);
 };
 
+$('#batch').on('change', function () {
+    $('[data-expired-warning]').toggleClass('d-none', !$(this).find(':selected').data('expired'));
+});
+
 $('[data-order-form]').on('submit', async function (event) {
     event.preventDefault();
 
-    const values = Object.fromEntries(new FormData(this));
+    const { photo, ...values } = Object.fromEntries(new FormData(this));
     const order = openOrders().find((item) => item.uuid === values.order_uuid);
     const isMaterial = this.hasAttribute('data-material-form');
     const payload = { ...values, vehicle_id: order.vehicle_id };
+
+    if (photo?.size) {
+        try {
+            payload.image = await compress(photo);
+        } catch {
+            notice(texts.photoFailed);
+
+            return;
+        }
+    }
 
     if (isMaterial) {
         Object.assign(payload, { batch_id: Number(values.batch_id), quantity: Number(values.quantity) });

@@ -498,5 +498,8 @@
     "Get alerts even when the app is closed. On iPhone, first add the app to the home screen.": "Reciba avisos aunque la app esté cerrada. En iPhone, primero agregue la app a la pantalla de inicio.",
     "This browser does not support notifications.": "Este navegador no admite notificaciones.",
     "Enable notifications": "Activar notificaciones",
-    "Disable notifications": "Desactivar notificaciones"
+    "Disable notifications": "Desactivar notificaciones",
+    "Invoice photo": "Foto de la factura",
+    "This batch is expired.": "Este lote está vencido.",
+    "Expired": "Vencido"
 }

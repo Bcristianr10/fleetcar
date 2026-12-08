@@ -179,6 +179,7 @@ class ServiceActions
         $pending = (float) $data['amount'] >= (float) SystemSetting::find('expense_approval_amount')?->value;
         $expense = $order->externalExpenses()->create([
             ...$data,
+            'file_url' => isset($payload['image']) ? $this->control->storeImage("service-orders/{$order->id}", $payload['image']) : null,
             'registered_by_id' => $mechanic->id,
             'status' => $pending ? ExpenseStatusEnum::Pending : ExpenseStatusEnum::Approved,
             'registered_at' => $at,
