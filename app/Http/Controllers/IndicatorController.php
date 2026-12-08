@@ -10,6 +10,7 @@ use App\Models\Indicator;
 use App\Models\Pause;
 use App\Models\ServiceOrderLabor;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,7 +22,25 @@ class IndicatorController extends Controller
         $month = $request->date('month', 'Y-m')?->toImmutable()->startOfMonth() ?? CarbonImmutable::today()->startOfMonth();
         $range = [$month, $month->endOfMonth()];
 
+        // Últimos 6 meses: los conteos se suman; costos, tiempos y porcentajes se promedian.
+        $periods = collect(range(5, 0))->map(fn (int $back): CarbonImmutable => $month->subMonths($back));
+        $trends = Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', '>=', $periods->first())->whereDate('period', '<=', $month)])->get()
+            ->mapWithKeys(function (Indicator $indicator) use ($periods): array {
+                $isCount = in_array($indicator->code, ['PAUSES_BY_REASON', 'SERVICES_OUTSIDE_AREA', 'REPEATED_PART_FAILURES'], true);
+                $byMonth = $indicator->indicatorValues->groupBy(fn ($value): string => Carbon::parse($value->period)->format('Y-m'));
+
+                return [$indicator->id => [
+                    'label' => $isCount ? __('Total') : __('Average'),
+                    'months' => $periods->mapWithKeys(function (CarbonImmutable $period) use ($byMonth, $isCount): array {
+                        $values = $byMonth->get($period->format('Y-m'));
+
+                        return [$period->format('m/y') => $values ? round((float) ($isCount ? $values->sum('value') : $values->avg('value')), 2) : null];
+                    }),
+                ]];
+            });
+
         return view('indicators.index', [
+            'trends' => $trends,
             'month' => $month,
             'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
             'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', $month)->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),

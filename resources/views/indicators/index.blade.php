@@ -33,6 +33,21 @@
                                 <p class="text-body-secondary mb-0">@lang('No records found.')</p>
                             @endforelse
 
+                            @php($trend = $trends[$indicator->id])
+                            @php($peak = (float) $trend['months']->max())
+                            @if ($peak > 0)
+                                <div class="small text-body-secondary mt-3">@lang('Last 6 months') · {{ $trend['label'] }}</div>
+                                <div class="d-flex align-items-end gap-1 portal-trend" role="list">
+                                    @foreach ($trend['months'] as $label => $amount)
+                                        <div class="flex-fill d-flex flex-column justify-content-end h-100 text-center" role="listitem" aria-label="{{ $label }}: {{ $amount ?? '—' }}">
+                                            <span class="small text-truncate">{{ $amount === null ? '—' : \Illuminate\Support\Number::abbreviate($amount, maxPrecision: 1) }}</span>
+                                            <span class="bg-primary rounded-top" style="height: {{ round(($amount ?? 0) / $peak * 60) }}%"></span>
+                                            <span class="small text-body-secondary border-top">{{ $label }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+
                             @if ($canManage)
                                 <form method="post" action="{{ route('indicators.update', $indicator) }}" class="input-group mt-3">
                                     @csrf

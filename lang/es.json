@@ -562,5 +562,8 @@
     "The first line must have the columns of the template.": "La primera línea debe tener las columnas de la plantilla.",
     "The file must have between 1 and 2000 records.": "El archivo debe tener entre 1 y 2000 registros.",
     "Print or save as PDF": "Imprimir o guardar como PDF",
-    "Customer report": "Informe para el cliente"
+    "Customer report": "Informe para el cliente",
+    "Total": "Total",
+    "Average": "Promedio",
+    "Last 6 months": "Últimos 6 meses"
 }
