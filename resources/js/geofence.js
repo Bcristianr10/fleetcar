@@ -111,3 +111,31 @@ export const initGeofence = (box) => {
         draw(true);
     }, 200);
 };
+
+// Detalle de la orden: área del taller y dónde se registró cada paso.
+export const initOrderMap = (box) => {
+    if (box.dataset.ready) {
+        return;
+    }
+
+    box.dataset.ready = '1';
+    const { workshop, points } = JSON.parse(box.dataset.orderMap);
+    const map = L.map(box);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    const bounds = L.latLngBounds([]);
+
+    if (workshop) {
+        const center = L.latLng(workshop.latitude, workshop.longitude);
+        L.circle(center, { radius: workshop.radius, weight: 2 }).addTo(map);
+        bounds.extend(center.toBounds(Math.max(200, workshop.radius * 3)));
+    }
+
+    points.forEach((point) => {
+        const text = document.createElement('span');
+        text.textContent = point.label;
+        L.marker([point.latitude, point.longitude], { icon: pin }).addTo(map).bindPopup(text);
+        bounds.extend([point.latitude, point.longitude]);
+    });
+
+    map.fitBounds(bounds, { maxZoom: 17 });
+};

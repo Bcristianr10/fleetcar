@@ -26,6 +26,12 @@ const loadGeofence = () => {
     if (box) {
         import('./geofence').then(({ initGeofence }) => initGeofence(box));
     }
+
+    const orderMap = document.querySelector('[data-order-map]');
+
+    if (orderMap) {
+        import('./geofence').then(({ initOrderMap }) => initOrderMap(orderMap));
+    }
 };
 
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);

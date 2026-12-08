@@ -170,6 +170,13 @@
 
         @if ($order->locationEvents->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Location')</h2>
+            @php($points = $order->locationEvents->whereNotNull('latitude')->values())
+            @if ($points->isNotEmpty())
+                <div class="portal-map rounded-3 border mb-2" data-order-map="{{ json_encode([
+                    'workshop' => $order->workshop->latitude !== null ? ['latitude' => (float) $order->workshop->latitude, 'longitude' => (float) $order->workshop->longitude, 'radius' => $order->workshop->radius_meters] : null,
+                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)]),
+                ]) }}"></div>
+            @endif
             <ul class="list-group mb-3">
                 @foreach ($order->locationEvents as $event)
                     <li class="list-group-item bg-surface">
