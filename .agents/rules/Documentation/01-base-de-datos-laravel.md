@@ -4,7 +4,7 @@
 
 ## 1. Convenciones para el agente que implemente
 
-- **Motor:** MariaDB 10.11, InnoDB, `utf8mb4`. Migraciones con el Schema Builder de Laravel.
+- **Motor:** diseñado para MariaDB 10.11 (InnoDB, `utf8mb4`); la configuración actual (`.env.example`) y `backup:run` usan **SQLite**. Falta definir el motor de producción. Migraciones con el Schema Builder de Laravel.
 - **Nombres:** en inglés, snake_case; tablas en plural y pivotes según la convención de Laravel. Se usan las tablas `users` y `roles` ya existentes. Cada modelo declara `protected $table`.
 - **Autenticación:** se mantiene el modelo `App\Models\User` (tabla `users`). Los roles los maneja `spatie/laravel-permission`; no se crean tablas de roles propias.
 - **Llaves:** `id` es `BIGINT UNSIGNED` autoincremental (`$table->id()`). Las FK usan `foreignId(...)->constrained('tabla')`. Las tablas pivote y `stocks` usan llave primaria compuesta (`$table->primary([...])`) y sus modelos llevan `public $incrementing = false;`. Toda FK declara `cascadeOnUpdate()` y `restrictOnDelete()` (cascada solo en respuestas de checklist y archivos de garantía).
@@ -70,6 +70,8 @@ Crear en este orden (respeta las dependencias de FK):
 48. `service_order_voids`
 49. `service_order_checklist_answers`
 50. `service_order_external_expenses`
+
+Agregadas después: `user_workshop`, `passkeys` y `push_subscriptions`. Cambios posteriores: coordenadas opcionales en `service_order_location_events` y `rejection_reason` en `service_order_voids` y `odometer_readings`.
 
 ## 3. Detalle de tablas, modelos, relaciones e índices
 
@@ -1101,8 +1103,8 @@ Ubicación en cada inicio, pausa, reanudación y fin; resultado de la geocerca.
 | `user_id` | BIGINT UNSIGNED | no | FK → `users` |
 | `pause_id` | BIGINT UNSIGNED | sí | FK → `pauses` |
 | `action` | ENUM | no | valores: START, PAUSE, RESUME, FINISH |
-| `latitude` | DECIMAL(9,6) | no |  |
-| `longitude` | DECIMAL(9,6) | no |  |
+| `latitude` | DECIMAL(9,6) | sí | nulo sin GPS |
+| `longitude` | DECIMAL(9,6) | sí | nulo sin GPS |
 | `accuracy_meters` | DECIMAL(8,2) | sí |  |
 | `distance_meters` | DECIMAL(10,2) | sí |  |
 | `result` | ENUM | no | valores: INSIDE, TOLERANCE, OUTSIDE, NOT_VALIDATED |
@@ -1117,8 +1119,8 @@ $table->foreignId('service_order_id')->constrained('service_orders');
 $table->foreignId('user_id')->constrained('users');
 $table->foreignId('pause_id')->nullable()->constrained('pauses');
 $table->enum('action', ['START','PAUSE','RESUME','FINISH']);
-$table->decimal('latitude', 9, 6);
-$table->decimal('longitude', 9, 6);
+$table->decimal('latitude', 9, 6)->nullable();
+$table->decimal('longitude', 9, 6)->nullable();
 $table->decimal('accuracy_meters', 8, 2)->nullable();
 $table->decimal('distance_meters', 10, 2)->nullable();
 $table->enum('result', ['INSIDE','TOLERANCE','OUTSIDE','NOT_VALIDATED']);
@@ -1207,6 +1209,7 @@ Lecturas de kilometraje con foto y validación.
 | `photo_url` | VARCHAR(500) | sí |  |
 | `status` | ENUM | no | valores: VALID, SUSPICIOUS, REJECTED |
 | `justification` | VARCHAR(500) | sí |  |
+| `rejection_reason` | VARCHAR(500) | sí | motivo del rechazo |
 | `date` | DATETIME | no |  |
 
 **Migración (columnas):**
@@ -1219,6 +1222,7 @@ $table->unsignedInteger('km');
 $table->string('photo_url', 500)->nullable();
 $table->enum('status', ['VALID','SUSPICIOUS','REJECTED']);
 $table->string('justification', 500)->nullable();
+$table->string('rejection_reason', 500)->nullable();
 $table->dateTime('date');
 ```
 
@@ -1560,6 +1564,7 @@ Solicitud y resolución de anulación de una orden.
 | `status` | ENUM | no | valores: REQUESTED, AUTHORIZED, REJECTED |
 | `requested_at` | DATETIME | no |  |
 | `resolved_at` | DATETIME | sí |  |
+| `rejection_reason` | VARCHAR(500) | sí | motivo del rechazo |
 
 **Migración (columnas):**
 ```php
@@ -1571,6 +1576,7 @@ $table->string('reason', 500);
 $table->enum('status', ['REQUESTED','AUTHORIZED','REJECTED']);
 $table->dateTime('requested_at');
 $table->dateTime('resolved_at')->nullable();
+$table->string('rejection_reason', 500)->nullable();
 ```
 
 **Índices adicionales** (las FK ya crean su índice):
@@ -1637,6 +1643,19 @@ Gastos o trabajos de terceros en una orden de servicio, con aprobación.
 
 **Relaciones Eloquent:** `serviceOrder()`, `supplier()`, `registeredBy()`, `resolvedBy()`; inversas `externalExpenses()`, `registeredExpenses()`, `resolvedExpenses()`.
 
+### `push_subscriptions` — modelo `PushSubscription`
+
+Suscripciones de notificaciones push del navegador.
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | no | PK |
+| `user_id` | BIGINT UNSIGNED | no | FK → `users` (cascada) |
+| `endpoint_hash` | CHAR(64) | no | único |
+| `endpoint` | TEXT | no |  |
+| `public_key` | VARCHAR(255) | no |  |
+| `auth_token` | VARCHAR(255) | no |  |
+
 ## 4. Enums (valores)
 
 - `items.type`: SUPPLY, PART
@@ -1673,11 +1692,13 @@ Gastos o trabajos de terceros en una orden de servicio, con aprobación.
 | `notification_retries` | intentos de envío antes de marcar FALLIDA | 3 |
 | `gps_max_accuracy_m` | precisión GPS máxima para considerar válida la ubicación | 50 |
 | `checklist_required` | exigir checklist de entrada y salida | 1 |
-| `min_evidence_photos` | fotos mínimas por orden (antes y después) | 2 |
+| `min_evidence_photos` | fotos mínimas al terminar el trabajo | 2 |
+| `warranty_warning_km` | km antes del fin de la garantía para avisar | 1000 |
+| `expense_approval_amount` | gastos externos desde este monto requieren aprobación (0: todos) | 0 |
 
 ## 6. Pendientes de definición
 
-- **Gastos o trabajos externos:** resuelto con `service_order_external_expenses` (todo gasto requiere aprobación; falta confirmarlo con el negocio).
+- **Gastos o trabajos externos:** resuelto con `service_order_external_expenses` (requieren aprobación desde `expense_approval_amount`).
 - **Detalle por pieza en garantía:** resuelto en parte con `external_services.details`.
 - **Descripción de lo realizado:** resuelto con `service_orders.diagnosis`, `service_orders.notes`, `service_order_labors.note` y `material_issue_lines.position`.
 - `indicator_values` y valores NULL: la restricción única no cubre filas con NULL en MariaDB; validar en la capa de aplicación.
