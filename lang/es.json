@@ -491,5 +491,12 @@
     "QR label": "Etiqueta QR",
     "Print": "Imprimir",
     "That code does not match any available record.": "Ese código no corresponde a ningún registro disponible.",
-    ":count actions are waiting for the office to resolve a conflict.": ":count acciones esperan a que la oficina resuelva un conflicto."
+    ":count actions are waiting for the office to resolve a conflict.": ":count acciones esperan a que la oficina resuelva un conflicto.",
+    "Notifications are blocked for this site. Allow them in your browser settings.": "Las notificaciones están bloqueadas para este sitio. Permítalas en la configuración del navegador.",
+    "Could not enable notifications.": "No se pudieron activar las notificaciones.",
+    "Notifications on this device": "Notificaciones en este dispositivo",
+    "Get alerts even when the app is closed. On iPhone, first add the app to the home screen.": "Reciba avisos aunque la app esté cerrada. En iPhone, primero agregue la app a la pantalla de inicio.",
+    "This browser does not support notifications.": "Este navegador no admite notificaciones.",
+    "Enable notifications": "Activar notificaciones",
+    "Disable notifications": "Desactivar notificaciones"
 }

@@ -39,4 +39,4 @@ Sistema · Servicio de notificaciones · Usuario destinatario.
 Observers o un trait `Auditable` para la bitácora; eventos de dominio → *listener* → `NotificationService`; comando programado `indicators:calculate` y `alerts:trigger`.
 
 ## Estado de implementación
-Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación y el correo se activa en el perfil. `alerts:trigger` e `indicators:calculate` corren a diario (requiere el cron `php artisan schedule:run`). En el panel: parámetros, tipos de alerta, plantillas de correo y bitácora. Pendiente: WhatsApp y push reales (falta proveedor).
+Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación y el correo se activa en el perfil. `alerts:trigger` e `indicators:calculate` corren a diario (requiere el cron `php artisan schedule:run`). En el panel: parámetros, tipos de alerta, plantillas de correo y bitácora. Notificaciones push del navegador (se activan en el perfil; claves con `php artisan webpush:keys`, envío por la cola). Pendiente: WhatsApp (falta proveedor).

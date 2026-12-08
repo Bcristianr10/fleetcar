@@ -39,6 +39,23 @@
                     </div>
                 </form>
 
+                @if (config('services.webpush.public_key'))
+                    <section class="card bg-surface border rounded-4 mt-3" data-push data-key="{{ config('services.webpush.public_key') }}"
+                        data-url="{{ route('push-subscriptions.store', absolute: false) }}" data-token="{{ csrf_token() }}" data-user="{{ $user->id }}"
+                        data-denied="@lang('Notifications are blocked for this site. Allow them in your browser settings.')" data-failed="@lang('Could not enable notifications.')">
+                        <div class="card-body">
+                            <h2 class="h6 fw-semibold"><i class="fa-solid fa-bell me-2"></i>@lang('Notifications on this device')</h2>
+                            <p class="small text-body-secondary">@lang('Get alerts even when the app is closed. On iPhone, first add the app to the home screen.')</p>
+                            <div class="alert alert-warning py-2 px-3 small d-none" data-push-unsupported>@lang('This browser does not support notifications.')</div>
+                            <div class="alert alert-danger py-2 px-3 small d-none" role="alert" data-push-error></div>
+                            <div class="d-grid d-md-flex justify-content-md-end">
+                                <button type="button" class="btn btn-outline-primary portal-icon-btn d-none" data-push-enable>@lang('Enable notifications')</button>
+                                <button type="button" class="btn btn-outline-danger portal-icon-btn d-none" data-push-disable>@lang('Disable notifications')</button>
+                            </div>
+                        </div>
+                    </section>
+                @endif
+
                 <section class="card bg-surface border rounded-4 mt-3" data-passkey
                     data-options="{{ route('passkey.registration-options', absolute: false) }}" data-url="{{ route('passkey.store', absolute: false) }}"
                     data-token="{{ csrf_token() }}" data-default-name="@lang('My device')"

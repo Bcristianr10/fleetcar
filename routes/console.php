@@ -6,10 +6,17 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Minishlink\WebPush\VAPID;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('webpush:keys', function () {
+    $keys = VAPID::createVapidKeys();
+    $this->line("VAPID_PUBLIC_KEY={$keys['publicKey']}");
+    $this->line("VAPID_PRIVATE_KEY={$keys['privateKey']}");
+})->purpose('Generate the keys for push notifications (copy them to .env, only once)');
 
 Artisan::command('alerts:trigger', function (TriggerAlerts $triggerAlerts) {
     app()->setLocale('es');

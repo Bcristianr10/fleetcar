@@ -17,6 +17,7 @@ window.FilePond = FilePond;
 
 // Se importa después de exponer jQuery.
 import('./passkeys');
+import('./push');
 
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';

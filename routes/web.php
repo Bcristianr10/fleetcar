@@ -5,6 +5,7 @@ use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ScanController;
+use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\VehicleHistoryController;
 use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
@@ -143,5 +144,7 @@ Route::middleware('auth')->group(function (): void {
     })->name('sections.show');
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+    Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 });
