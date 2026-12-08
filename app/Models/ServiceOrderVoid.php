@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['service_order_id', 'requested_by_id', 'authorized_by_id', 'reason', 'status', 'requested_at', 'resolved_at'])]
+#[Fillable(['service_order_id', 'requested_by_id', 'authorized_by_id', 'reason', 'status', 'requested_at', 'resolved_at', 'rejection_reason'])]
 class ServiceOrderVoid extends Model
 {
     /** @use HasFactory<ServiceOrderVoidFactory> */

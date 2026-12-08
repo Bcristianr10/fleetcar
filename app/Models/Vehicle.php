@@ -55,9 +55,14 @@ class Vehicle extends Model
         return $this->hasMany(IndicatorValue::class, 'vehicle_id');
     }
 
-    /** Vigente si cumple todos los límites definidos (fecha y kilometraje). */
+    /**
+     * Vigente si cumple todos los límites definidos (fecha y kilometraje).
+     * Un kilometraje menor al ya registrado no devuelve la garantía.
+     */
     public function isUnderWarranty(int $km, CarbonInterface $at): bool
     {
+        $km = max($km, (int) $this->current_km);
+
         return ($this->warranty_until_date !== null || $this->warranty_until_km !== null)
             && ($this->warranty_until_date === null || $at->toDateString() <= $this->warranty_until_date->toDateString())
             && ($this->warranty_until_km === null || $km <= $this->warranty_until_km);

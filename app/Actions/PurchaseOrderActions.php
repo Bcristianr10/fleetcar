@@ -77,6 +77,18 @@ class PurchaseOrderActions
         ]);
     }
 
+    /** El proveedor no entregará el resto: sin recepciones se cancela; con parciales se cierra. */
+    public function close(PurchaseOrder $order, string $reason): void
+    {
+        DB::transaction(function () use ($order, $reason): void {
+            $locked = $this->lock($order, [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial]);
+            $old = ['status' => $locked->status->value];
+            $locked->update(['status' => $locked->goodsReceipts()->exists() ? PurchaseOrderStatusEnum::Closed : PurchaseOrderStatusEnum::Cancelled]);
+
+            ActivityLog::record($locked, ActivityActionEnum::Update, $old, ['status' => $locked->status->value, 'reason' => $reason]);
+        });
+    }
+
     /** @param list<PurchaseOrderStatusEnum> $from */
     private function transition(PurchaseOrder $order, array $from, ActivityActionEnum $action, array $changes): void
     {

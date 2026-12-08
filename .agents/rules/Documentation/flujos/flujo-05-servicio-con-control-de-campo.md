@@ -14,21 +14,21 @@ Mecánico (PWA) · Conductor o representante (firma en pantalla, sin login) · S
 3. **¿En garantía de fábrica?** Si sí → flujo de garantía (flujo 2, rama A). Si no, continúa.
 4. **Crea la orden de servicio**: empresa, taller y mano de obra (trabajos y tarifa). → `service_requests`, `service_orders`, `service_order_labors`.
    - El sistema calcula el **tiempo estimado** = suma de `job_types.estimated_duration_minutes` → `service_orders.estimated_minutes`.
-5. **Checklist de entrada** y **fotos de evidencia (antes)**. → `service_order_checklists`, `service_order_checklist_answers`, `service_order_evidences` (tipo BEFORE).
-6. **Firma de recepción** del conductor en la pantalla. → `service_order_signatures` (momento CHECK_IN).
+5. **Checklist de entrada** (permite marcar todo correcto). → `service_order_checklists`, `service_order_checklist_answers`.
+6. Al recibir el camión **no** se piden fotos ni firma.
 7. **Inicia el servicio.** Se **valida la ubicación** (flujo 6). Estado `IN_PROGRESS`; se guarda `started_at`. → `service_order_location_events` (START).
 8. **Cronómetro y reparación.** Si el trabajo se detiene: **pausar con motivo** y reanudar (cada acción valida ubicación). → `pauses`, `service_order_location_events` (PAUSE / RESUME).
 9. Si requiere materiales: **orden de salida**, escaneando lotes o ítems. El sistema **reserva y descuenta por lote** y carga el costo a la OS. → `material_issues`, `material_issue_lines`, `stocks`. Si sobra material: devolución (flujo 8).
 10. **Termina la reparación** y detiene el cronómetro. Se **valida la ubicación**. → `service_order_location_events` (FINISH), `service_orders.finished_at`.
-11. **Checklist de salida** y **fotos de evidencia (después)** (y de la pieza retirada si aplica). → `service_order_checklists`, `service_order_evidences`.
+11. **Checklist de salida** y **fotos de evidencia del trabajo terminado** (y de la pieza retirada si aplica). → `service_order_checklists`, `service_order_evidences`.
 12. **Firma de entrega** del conductor. → `service_order_signatures` (momento CHECK_OUT).
 13. El sistema calcula **tiempo neto vs estimado**, **costo total** y **alertas de piezas** (piezas con vida útil instaladas → `alerts`, `part_alerts`).
 14. **Cierra la orden** (`CLOSED`). Se registran bitácora, avisos e indicadores (flujo 10). Fin.
 
 ## Reglas
 - **Checklist obligatorio:** no se puede iniciar sin checklist de entrada ni cerrar sin el de salida (parámetro `checklist_required`). Los puntos `required` deben tener respuesta.
-- **Firmas:** una por momento (CHECK_IN y CHECK_OUT); se guarda nombre y documento del firmante y la imagen de la firma.
-- **Evidencias:** mínimo configurable (`min_evidence_photos`), con hora del dispositivo y coordenadas si hay.
+- **Firma:** una, de entrega (`CHECK_OUT`), **obligatoria**; se guarda nombre y documento del firmante y la imagen.
+- **Evidencias:** mínimo configurable (`min_evidence_photos`), contadas desde que termina el trabajo (`finished_at`), con hora del dispositivo y coordenadas si hay.
 - **Tiempo neto** = (fin − inicio) − Σ pausas. Se compara con `estimated_minutes` y alimenta indicadores.
 - **Costo total** = mano de obra + materiales − devoluciones.
 - La ubicación **no bloquea** (flujo 6); solo advierte y registra.
@@ -49,4 +49,4 @@ Acciones sugeridas: `CreateServiceOrder`, `RecordChecklist`, `UploadEvidence`, `
 La salida de material permite stock negativo (ver flujo 7).
 
 ## Estado de implementación
-Hecho en `/field` (sin conexión) y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`), fotos mínimas al cerrar (`min_evidence_photos`), firmas opcionales. Ubicación en inicio, pausa, reanudación y fin; fuera del área advierte y crea una alerta. Imágenes en el disco privado `local`.
+Hecho en `/field` y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`). Las fotos (mínimo `min_evidence_photos`, configurable en el panel) y la firma (obligatoria) se registran al final del trabajo. Imágenes en el disco privado `local`. La foto se previsualiza y se puede descartar antes de guardarla. El detalle de la orden muestra el mapa de las ubicaciones registradas.

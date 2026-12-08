@@ -4,6 +4,14 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ImportController;
+use App\Http\Controllers\StockAdjustmentController;
+use App\Enums\RolesEnum;
+use Spatie\Permission\Middleware\RoleMiddleware;
+use App\Http\Controllers\ScanController;
+use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\VehicleHistoryController;
+use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
@@ -16,6 +24,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ServiceOrderController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SyncConflictController;
+use App\Http\Controllers\VoidController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MicrosoftAuthController;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +38,7 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/', fn () => redirect(auth()->user()->homePath()))->name('home');
-    Route::view('requests', 'requests.index')->middleware('can:'.PermissionsEnum::ViewRequests->value)->name('requests.index');
+
     $can = fn (PermissionsEnum $permission): string => "can:{$permission->value}";
 
     Route::middleware($can(PermissionsEnum::ManagePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
@@ -38,6 +47,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('purchases/{purchase}/edit', 'edit')->name('purchases.edit');
         Route::put('purchases/{purchase}', 'update')->name('purchases.update');
         Route::post('purchases/{purchase}/cancel', 'cancel')->name('purchases.cancel');
+        Route::post('purchases/{purchase}/close', 'close')->name('purchases.close');
     });
     Route::middleware($can(PermissionsEnum::ViewPurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
         Route::get('purchases', 'index')->name('purchases.index');
@@ -50,18 +60,34 @@ Route::middleware('auth')->group(function (): void {
     });
     Route::middleware($can(PermissionsEnum::ReceiveGoods))->controller(GoodsReceiptController::class)->group(function (): void {
         Route::get('receipts', 'index')->name('receipts.index');
+        Route::get('receipt-labels/{receipt}', [ScanController::class, 'receipt'])->name('receipts.labels');
         Route::get('receipts/{purchase}', 'create')->name('receipts.create');
         Route::post('receipts/{purchase}', 'store')->name('receipts.store');
     });
     Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');
+    Route::middleware(RoleMiddleware::class.':'.RolesEnum::Admin->value)->controller(StockAdjustmentController::class)->group(function (): void {
+        Route::get('inventory/adjust', 'edit')->name('inventory.adjust');
+        Route::post('inventory/adjust', 'update')->name('inventory.adjust.update');
+    });
     Route::middleware($can(PermissionsEnum::TransferStock))->controller(StockTransferController::class)->group(function (): void {
         Route::get('transfers', 'index')->name('transfers.index');
         Route::get('transfers/create', 'create')->name('transfers.create');
         Route::post('transfers', 'store')->name('transfers.store');
     });
     Route::get('vehicles', [CatalogController::class, 'index'])->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.index');
+    Route::get('vehicles/{vehicle}/history', VehicleHistoryController::class)->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.history');
     Route::resource('vehicles', CatalogController::class)->except(['index', 'show'])
         ->parameters(['vehicles' => 'id'])->middleware($can(PermissionsEnum::ManageVehicles));
+
+    foreach ([PortalSectionEnum::Vehicles, PortalSectionEnum::Items] as $imported) {
+        Route::controller(ImportController::class)->prefix("{$imported->value}/import")->name("{$imported->value}.import")
+            ->middleware($can($imported === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $imported->permission()))
+            ->group(function (): void {
+                Route::get('/', 'create');
+                Route::post('/', 'store')->name('.store');
+                Route::get('template', 'template')->name('.template');
+            });
+    }
 
     foreach ([PortalSectionEnum::JobTypes, PortalSectionEnum::Checklists, PortalSectionEnum::Suppliers, PortalSectionEnum::Items, PortalSectionEnum::Companies, PortalSectionEnum::Workshops] as $catalog) {
         Route::resource($catalog->value, CatalogController::class)->except('show')
@@ -82,8 +108,20 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewServiceOrders))->controller(ServiceOrderController::class)->group(function (): void {
         Route::get('service-orders', 'index')->name('service-orders.index');
         Route::get('service-orders/{order}', 'show')->name('service-orders.show');
+        Route::get('service-orders/{order}/print', 'report')->name('service-orders.print');
+        Route::controller(WarrantyController::class)->group(function () {
+            Route::get('service-orders/warranty/{serviceRequest}', 'show')->name('service-orders.warranty');
+            Route::post('service-orders/warranty/{serviceRequest}/files', 'store')->name('service-orders.warranty-files');
+            Route::get('service-orders/warranty-file/{file}', 'download')->name('service-orders.warranty-file');
+            Route::delete('service-orders/warranty-file/{file}', 'destroy')->middleware('can:'.PermissionsEnum::ManageVehicles->value)->name('service-orders.warranty-file.destroy');
+        });
         Route::get('service-orders/evidence/{evidence}', 'evidence')->name('service-orders.evidence');
         Route::get('service-orders/signature/{signature}', 'signature')->name('service-orders.signature');
+        Route::get('service-orders/invoice/{expense}', 'invoice')->name('service-orders.invoice');
+        Route::middleware('can:'.PermissionsEnum::ManageServiceOrders->value)->group(function (): void {
+            Route::post('service-orders/{order}/reassign', 'reassign')->name('service-orders.reassign');
+            Route::post('service-orders/{order}/void', 'void')->name('service-orders.void');
+        });
     });
 
     Route::middleware($can(PermissionsEnum::ApproveExpenses))->controller(ExpenseController::class)->group(function (): void {
@@ -102,10 +140,18 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
         Route::get('notifications', 'index')->name('notifications.index');
         Route::post('notifications/{message}/handle', 'handle')->name('notifications.handle');
+        Route::post('notifications/{message}/read', 'read')->name('notifications.read');
     });
 
     Route::get('indicators', [IndicatorController::class, 'index'])->middleware($can(PermissionsEnum::ViewIndicators))->name('indicators.index');
     Route::put('indicators/{indicator}', [IndicatorController::class, 'update'])->middleware($can(PermissionsEnum::ManageIndicators))->name('indicators.update');
+
+    Route::middleware($can(PermissionsEnum::ApproveVoids))->controller(VoidController::class)->group(function (): void {
+        Route::get('voids', 'index')->name('voids.index');
+        Route::get('voids/{void}', 'show')->name('voids.show');
+        Route::post('voids/{void}/authorize', 'authorizeVoid')->name('voids.authorize');
+        Route::post('voids/{void}/reject', 'reject')->name('voids.reject');
+    });
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {
         $sections = $group->sectionsFor(auth()->user());
@@ -113,6 +159,9 @@ Route::middleware('auth')->group(function (): void {
 
         return view('sections.group', ['group' => $group, 'sections' => $sections]);
     })->name('menu.show');
+
+    Route::get('scan', [ScanController::class, 'index'])->middleware('can:'.PermissionsEnum::ScanCodes->value)->name('scan.index');
+    Route::get('scan/label/{type}/{id}', [ScanController::class, 'label'])->whereNumber('id')->name('scan.label');
 
     Route::get('sections/{section}', function (PortalSectionEnum $section) {
         abort_if($section->hasOwnScreen(), 404);
@@ -122,5 +171,7 @@ Route::middleware('auth')->group(function (): void {
     })->name('sections.show');
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('push-subscriptions', [PushSubscriptionController::class, 'store'])->name('push-subscriptions.store');
+    Route::delete('push-subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push-subscriptions.destroy');
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 });

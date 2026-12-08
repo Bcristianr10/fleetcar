@@ -23,6 +23,7 @@ class RolesAndPermissionsSeeder extends Seeder
         Role::findOrCreate(RolesEnum::Admin->value)->syncPermissions($permissions);
         Role::findOrCreate(RolesEnum::Office->value)->givePermissionTo([
             PermissionsEnum::ReviewSyncConflicts->value,
+            PermissionsEnum::ManageServiceOrders->value,
             PermissionsEnum::AccessAdminPanel->value,
             PermissionsEnum::ManageSuppliers->value,
             PermissionsEnum::ManageItems->value,
@@ -45,6 +46,7 @@ class RolesAndPermissionsSeeder extends Seeder
         Role::findOrCreate(RolesEnum::Approver->value)->givePermissionTo([
             PermissionsEnum::ApproveExpenses->value,
             PermissionsEnum::ApproveOdometerReadings->value,
+            PermissionsEnum::ApproveVoids->value,
             PermissionsEnum::AccessAdminPanel->value,
             PermissionsEnum::ViewPurchaseOrders->value,
             PermissionsEnum::ApprovePurchaseOrders->value,

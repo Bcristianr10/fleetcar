@@ -2,6 +2,11 @@
 
 namespace App\Enums;
 
+use App\Models\OdometerReading;
+use App\Models\OfflineOperation;
+use App\Models\PurchaseOrder;
+use App\Models\ServiceOrderExternalExpense;
+use App\Models\ServiceOrderVoid;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
@@ -9,7 +14,6 @@ use Illuminate\Support\Collection;
 enum PortalSectionEnum: string
 {
     case Field = 'field';
-    case Requests = 'requests';
     case Approvals = 'approvals';
     case Purchases = 'purchases';
     case Receipts = 'receipts';
@@ -23,6 +27,7 @@ enum PortalSectionEnum: string
     case SyncConflicts = 'sync-conflicts';
     case Expenses = 'expenses';
     case OdometerReadings = 'odometer-readings';
+    case Voids = 'voids';
     case Suppliers = 'suppliers';
     case Items = 'items';
     case Companies = 'companies';
@@ -37,7 +42,7 @@ enum PortalSectionEnum: string
             self::SyncConflicts => __('Conflicts'),
             self::Expenses => __('Expenses'),
             self::OdometerReadings => __('Mileage'),
-            self::Requests => __('Requests'),
+            self::Voids => __('Voids'),
             self::Approvals => __('Approvals'),
             self::ServiceOrders => __('Orders'),
             self::Scan => __('Scan'),
@@ -64,7 +69,7 @@ enum PortalSectionEnum: string
             self::SyncConflicts => 'fa-triangle-exclamation',
             self::Expenses => 'fa-receipt',
             self::OdometerReadings => 'fa-gauge-high',
-            self::Requests => 'fa-clipboard-list',
+            self::Voids => 'fa-ban',
             self::Approvals => 'fa-circle-check',
             self::ServiceOrders => 'fa-screwdriver-wrench',
             self::Scan => 'fa-qrcode',
@@ -121,7 +126,7 @@ enum PortalSectionEnum: string
             self::SyncConflicts => PermissionsEnum::ReviewSyncConflicts,
             self::Expenses => PermissionsEnum::ApproveExpenses,
             self::OdometerReadings => PermissionsEnum::ApproveOdometerReadings,
-            self::Requests => PermissionsEnum::ViewRequests,
+            self::Voids => PermissionsEnum::ApproveVoids,
             self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
             self::Purchases => PermissionsEnum::ViewPurchaseOrders,
             self::Receipts => PermissionsEnum::ReceiveGoods,
@@ -141,6 +146,19 @@ enum PortalSectionEnum: string
         };
     }
 
+    /** Decisiones pendientes que muestra el menú (se consulta una vez por petición). */
+    public function pendingCount(): int
+    {
+        return once(fn (): int => match ($this) {
+            self::Approvals => PurchaseOrder::where('status', PurchaseOrderStatusEnum::PendingApproval)->count(),
+            self::Expenses => ServiceOrderExternalExpense::where('status', ExpenseStatusEnum::Pending)->count(),
+            self::OdometerReadings => OdometerReading::where('status', OdometerReadingStatusEnum::Suspicious)->count(),
+            self::Voids => ServiceOrderVoid::where('status', VoidStatusEnum::Requested)->count(),
+            self::SyncConflicts => OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->whereNull('payload->reading_id')->count(),
+            default => 0,
+        });
+    }
+
     public function isVisibleTo(User $user): bool
     {
         return $user->can($this->permission()->value);
@@ -149,7 +167,7 @@ enum PortalSectionEnum: string
     /** Las demás aún muestran la pantalla "En construcción". */
     public function hasOwnScreen(): bool
     {
-        return ! in_array($this, [self::Scan], true);
+        return true;
     }
 
     public function url(): string

@@ -32,7 +32,7 @@ Mecánico · Agencia externa (sin acceso al sistema) · Sistema.
 `OPEN` → `IN_PROGRESS` ⇄ `PAUSED` → `CLOSED`. (La anulación agrega `VOIDED`, ver flujo 8.)
 
 ## Reglas
-- Garantía: vigente si `hoy ≤ warranty_until_date` **y** `km ≤ warranty_until_km` (los dos que estén definidos). Confirmar con el negocio si es "y" u "o".
+- Garantía: se pierde con **lo que venza primero**. Está vigente solo si `hoy ≤ warranty_until_date` y `km ≤ warranty_until_km` (los que estén definidos).
 - Una solicitud tiene como máximo **una** atención externa y como máximo **una** orden de servicio (no ambas).
 - Costo total = Σ `service_order_labors.applied_rate` + Σ (`material_issue_lines.quantity × unit_cost`) − devoluciones.
 - Tiempo bruto = fin − inicio. Tiempo neto = bruto − Σ pausas.
@@ -43,4 +43,4 @@ Mecánico · Agencia externa (sin acceso al sistema) · Sistema.
 `vehicles`, `service_requests`, `external_services`, `external_service_files`, `service_orders`, `service_order_labors`, `job_types`, `pauses`, `material_issues`, `material_issue_lines`, `batches`, `stocks`, `alerts`, `alert_types`, `part_alerts`.
 
 ## Estado de implementación
-Hecho (en `/field`, sin conexión): solicitud, garantía (sin adjuntos), orden con mano de obra, inicio, pausas, reanudación, fin, salida de materiales (permite stock negativo), gastos externos (aprueba `approver` en `/expenses`), cierre y alertas de piezas. La garantía exige todos los límites definidos (fecha **y** km). Una alerta solo por km queda sin `notify_on` si el vehículo no tiene `average_daily_km` (se calcula en el flujo 9). Pendiente: adjuntos de garantía; checklist, evidencias, firmas y ubicación (flujos 5 y 6).
+Hecho (en `/field`, sin conexión): solicitud, garantía, orden con mano de obra, inicio, pausas, reanudación, fin, salida de materiales (permite stock negativo), gastos externos, cierre y alertas de piezas. Los adjuntos de garantía se suben en línea desde `Órdenes`. La garantía se pierde con lo que venza primero (fecha o km) y un km menor al registrado no la devuelve. Los gastos desde `expense_approval_amount` requieren aprobación; los menores se aprueban solos. Al reemplazar una pieza (mismo artículo y posición) se atiende la alerta anterior. La oficina puede reasignar o pedir la anulación de una orden abierta. El mecánico solo ve sus órdenes. Los lotes vencidos se marcan pero se pueden usar. El gasto admite foto de factura, el rechazo exige motivo y se avisa al mecánico. La posición de la pieza y los motivos de pausa se eligen de una lista (`PartPositionEnum`, `PauseReasonEnum`; la pausa admite otro motivo). Hay un informe imprimible de la orden para el cliente. Los vehículos se importan desde CSV.

@@ -4,6 +4,12 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => $section->label()] + ($canManage ? ['actionUrl' => route("{$section->value}.create"), 'actionLabel' => __('New')] : []))
 
+        @if ($canManage && in_array($section, [\App\Enums\PortalSectionEnum::Vehicles, \App\Enums\PortalSectionEnum::Items], true))
+            <a href="{{ route("{$section->value}.import") }}" data-modal class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2">
+                <i class="fa-solid fa-file-csv"></i>@lang('Import')
+            </a>
+        @endif
+
         @if ($records->isEmpty())
             @include('partials.empty')
         @else
@@ -25,6 +31,12 @@
                                             {{ $record->type->label() }}
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
                                             {{ number_format($record->current_km) }} km
+                                            @if ($record->isUnderWarranty($record->current_km, now()))
+                                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>@lang('Warranty')</span>
+                                            @endif
+                                            @if ($openOrders->has($record->id))
+                                                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>
+                                            @endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
                                             {{ $record->flat_rate }}
                                         @else
@@ -33,6 +45,16 @@
                                             </span>
                                         @endif</td>
                                     <td class="text-end">
+                                        @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
+                                            <a href="{{ route('vehicles.history', $record->id) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Vehicle history')" title="@lang('Vehicle history')">
+                                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                            </a>
+                                        @endif
+                                        @if (in_array($section, [\App\Enums\PortalSectionEnum::Vehicles, \App\Enums\PortalSectionEnum::Items], true))
+                                            <a href="{{ route('scan.label', [$section === \App\Enums\PortalSectionEnum::Vehicles ? 'vehicle' : 'item', $record->id]) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR label')" title="@lang('QR label')">
+                                                <i class="fa-solid fa-qrcode"></i>
+                                            </a>
+                                        @endif
                                         <div @class(['d-inline-flex gap-1', 'd-none' => ! $canManage])>
                                             <a href="{{ route("{$section->value}.edit", $record->id) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Edit')" title="@lang('Edit')">
                                                 <i class="fa-solid fa-pen"></i>

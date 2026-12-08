@@ -64,17 +64,19 @@ class OdometerActions
     }
 
     /** Decisión del aprobador sobre una lectura sospechosa. */
-    public function resolve(OdometerReading $reading, bool $approve): void
+    public function resolve(OdometerReading $reading, bool $approve, ?string $reason = null): void
     {
-        DB::transaction(function () use ($reading, $approve): void {
+        DB::transaction(function () use ($reading, $approve, $reason): void {
             $reading = OdometerReading::query()->lockForUpdate()->findOrFail($reading->id);
 
             abort_unless($reading->status === OdometerReadingStatusEnum::Suspicious, 409);
 
-            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected]);
+            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected, 'rejection_reason' => $reason]);
 
             if ($approve) {
                 $this->accept(Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id), $reading);
+            } else {
+                $this->discardMileage($reading);
             }
 
             // Lecturas que antes quedaban como conflicto de sincronización.
@@ -83,10 +85,29 @@ class OdometerActions
 
             ActivityLog::record($reading, $approve ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
 
-            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, __(':plate: your reading of :km km is now :status.', [
+            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, trim(__(':plate: your reading of :km km is now :status.', [
                 'plate' => $reading->vehicle->plate, 'km' => $reading->km, 'status' => $reading->status->label(),
-            ]), $reading->user);
+            ]).' '.$reason), $reading->user);
         });
+    }
+
+    /** El servicio y sus alertas de piezas no se quedan con un kilometraje rechazado. */
+    private function discardMileage(OdometerReading $reading): void
+    {
+        if ($reading->service_request_id === null) {
+            return;
+        }
+
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id);
+        $reading->serviceRequest->update(['mileage' => $vehicle->current_km]);
+
+        PartAlert::whereHas('materialIssueLine.materialIssue.serviceOrder', fn ($query) => $query->where('service_request_id', $reading->service_request_id))->get()
+            ->each(fn (PartAlert $partAlert) => $partAlert->update([
+                'base_km' => $vehicle->current_km,
+                'target_km' => $partAlert->target_km === null ? null : $vehicle->current_km + max(0, $partAlert->target_km - $partAlert->base_km),
+            ]));
+
+        $this->reschedulePartAlerts($vehicle);
     }
 
     /** Actualiza el kilometraje (salvo que haya una lectura válida posterior) y el promedio diario. */

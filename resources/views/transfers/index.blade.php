@@ -4,6 +4,8 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Transfers'), 'actionUrl' => route('transfers.create'), 'actionLabel' => __('New transfer')])
 
+        @include('partials.since-filter')
+
         @if ($transfers->isEmpty())
             @include('partials.empty')
         @else

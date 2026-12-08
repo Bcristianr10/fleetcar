@@ -10,7 +10,10 @@
         @foreach ($primary as $section)
             <a href="{{ $section->url() }}" @class(['nav-link portal-bottombar-link', 'active fw-semibold' => $section->isActive()])
                 @if ($section->isActive()) aria-current="page" @endif>
-                <i class="fa-solid {{ $section->icon() }} fa-fw fs-5"></i>
+                <span class="position-relative">
+                    <i class="fa-solid {{ $section->icon() }} fa-fw fs-5"></i>
+                    @include('partials.pending-badge', ['count' => $section->pendingCount(), 'class' => 'position-absolute top-0 start-100 translate-middle'])
+                </span>
                 <span class="text-truncate mw-100">{{ $section->label() }}</span>
             </a>
         @endforeach
@@ -18,7 +21,10 @@
         @if ($more->isNotEmpty())
             <button type="button" @class(['nav-link portal-bottombar-link border-0 bg-transparent', 'active fw-semibold' => $more->contains->isActive()])
                 data-bs-toggle="offcanvas" data-bs-target="#portal-more" aria-controls="portal-more">
-                <i class="fa-solid fa-ellipsis fa-fw fs-5"></i>
+                <span class="position-relative">
+                    <i class="fa-solid fa-ellipsis fa-fw fs-5"></i>
+                    @include('partials.pending-badge', ['count' => $more->sum->pendingCount(), 'class' => 'position-absolute top-0 start-100 translate-middle'])
+                </span>
                 <span class="text-truncate mw-100">@lang('More')</span>
             </button>
         @endif
@@ -37,6 +43,7 @@
                         <a href="{{ $section->url() }}" @class(['nav-link py-3', 'active' => $section->isActive()])
                             @if ($section->isActive()) aria-current="page" @endif>
                             <i class="fa-solid {{ $section->icon() }} fa-fw me-2"></i>{{ $section->label() }}
+                            @include('partials.pending-badge', ['count' => $section->pendingCount(), 'class' => 'ms-2'])
                         </a>
                     @endforeach
                 </div>

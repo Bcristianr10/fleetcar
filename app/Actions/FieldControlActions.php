@@ -61,11 +61,13 @@ class FieldControlActions
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void
     {
         $data = Validator::make($payload, [
-            'stage' => ['required', Rule::enum(CheckStageEnum::class)],
+            // Solo se firma la entrega, al final del trabajo.
+            'stage' => ['required', Rule::in([CheckStageEnum::CheckOut->value])],
             'signer_name' => ['required', 'string', 'max:150'],
             'signer_document' => ['required', 'string', 'max:30'],
         ])->validate();
 
+        $this->ensure($order->finished_at !== null, __('Finish the work before signing.'));
         $this->ensure(! $order->signatures()->where('stage', $data['stage'])->exists(), __('That signature was already recorded.'));
 
         $order->signatures()->create([...$data, 'signature_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'date' => $at]);
@@ -78,18 +80,13 @@ class FieldControlActions
             'location.latitude' => ['required', 'numeric', 'between:-90,90'],
             'location.longitude' => ['required', 'numeric', 'between:-180,180'],
             'location.accuracy' => ['nullable', 'numeric', 'min:0'],
-            'comment' => ['nullable', 'string', 'max:500'],
         ]);
 
-        // Sin GPS no hay punto que guardar.
-        if ($data->fails()) {
-            return;
-        }
-
-        $point = $data->validated()['location'];
+        // Sin GPS no hay punto: el evento queda como no validado.
+        $point = $data->fails() ? null : $data->validated()['location'];
         $workshop = $order->workshop;
         $accuracy = isset($point['accuracy']) ? min((float) $point['accuracy'], 999999) : null;
-        $distance = $workshop->latitude !== null && $workshop->longitude !== null
+        $distance = $point && $workshop->latitude !== null && $workshop->longitude !== null
             ? min($this->distance($workshop, (float) $point['latitude'], (float) $point['longitude']), 99999999)
             : null;
         $maxAccuracy = (float) SystemSetting::find('gps_max_accuracy_m')?->value;
@@ -105,12 +102,12 @@ class FieldControlActions
             'user_id' => $user->id,
             'pause_id' => in_array($action, [LocationActionEnum::Pause, LocationActionEnum::Resume], true) ? $order->pauses()->latest('id')->value('id') : null,
             'action' => $action,
-            'latitude' => $point['latitude'],
-            'longitude' => $point['longitude'],
+            'latitude' => $point['latitude'] ?? null,
+            'longitude' => $point['longitude'] ?? null,
             'accuracy_meters' => $accuracy,
             'distance_meters' => $distance,
             'result' => $result,
-            'comment' => $payload['comment'] ?? null,
+            'comment' => str($payload['comment'] ?? '')->limit(497)->value() ?: null,
             'device_date' => $at,
             'server_date' => now(),
         ]);
@@ -130,11 +127,17 @@ class FieldControlActions
         $this->ensure($order->serviceOrderChecklists()->where('stage', $stage)->exists(), __('Complete the :stage checklist first.', ['stage' => $stage->label()]));
     }
 
+    /** Cuentan las fotos tomadas al final del trabajo. */
     public function ensureEvidence(ServiceOrder $order): void
     {
         $minimum = (int) SystemSetting::find('min_evidence_photos')?->value;
 
-        $this->ensure($order->evidences()->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+        $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+    }
+
+    public function ensureSignature(ServiceOrder $order): void
+    {
+        $this->ensure($order->signatures()->where('stage', CheckStageEnum::CheckOut)->exists(), __('The signature is required to close the order.'));
     }
 
     /** Distancia en metros (Haversine). */

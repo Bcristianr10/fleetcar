@@ -40,6 +40,9 @@
             @include('partials.group-tabs')
             @include('partials.alerts')
             @yield('contenido')
+            @auth
+                <div hidden data-push-sync data-url="{{ route('push-subscriptions.store', absolute: false) }}" data-token="{{ csrf_token() }}" data-user="{{ auth()->id() }}"></div>
+            @endauth
         </div>
     </div>
 

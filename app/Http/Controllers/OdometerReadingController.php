@@ -6,6 +6,7 @@ use App\Actions\OdometerActions;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Models\OdometerReading;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -33,9 +34,9 @@ class OdometerReadingController extends Controller
         return to_route('odometer-readings.index')->with('success', __('Reading approved.'));
     }
 
-    public function reject(OdometerReading $reading, OdometerActions $odometer): RedirectResponse
+    public function reject(Request $request, OdometerReading $reading, OdometerActions $odometer): RedirectResponse
     {
-        $odometer->resolve($reading, false);
+        $odometer->resolve($reading, false, $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => __('Reason')])['reason']);
 
         return to_route('odometer-readings.index')->with('success', __('Reading rejected.'));
     }

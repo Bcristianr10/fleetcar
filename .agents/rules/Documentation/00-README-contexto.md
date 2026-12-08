@@ -3,7 +3,7 @@
 Léase primero. Este paquete describe qué hace el sistema, quién lo usa y cómo se relacionan los archivos. Fuente visual: `Procesos_taller.drawio` (10 páginas).
 
 ## 1. Stack y decisiones
-- **Backend:** Laravel 13, PHP (versión que exija Laravel 13), MariaDB 10.11.
+- **Backend:** Laravel 13, PHP 8.5, Filament 5 (panel). Base de datos: SQLite en la configuración actual; el esquema se diseñó para MariaDB 10.11 (motor de producción por definir).
 - **Cliente del mecánico:** **PWA** instalable en celular o tablet, con trabajo sin conexión (ver `flujos/flujo-07-trabajo-sin-conexion.md`).
 - **Idioma:** código, tablas, columnas y valores de enums en inglés. Los textos de la aplicación se escriben en inglés y se traducen al español (`lang/es.json`). Esta documentación está en español.
 - **Esquema de datos:** `01-base-de-datos-laravel.md` (tablas, modelos, relaciones, índices, enums). Usuarios y roles usan `users` y `spatie/laravel-permission`.
@@ -55,6 +55,8 @@ La página 3 del drawio son los casos de uso (CU-01 a CU-28; CU-16 a CU-28 son l
 7. Escanear (barras o QR) es siempre una alternativa a digitar: ítems, lotes y camiones tienen `scan_codes`.
 
 ## 6. Pendientes de negocio
-- Confirmar si todo gasto externo (`service_order_external_expenses`) requiere aprobación o solo desde un monto.
+- Definir el motor de base de datos de producción.
+- Proveedor de WhatsApp.
+- Envío de operaciones sin conexión con la app cerrada, escaneo en la recepción y copia de respaldos fuera del servidor.
 - Detalle por pieza en garantía: hoy hay resumen (`external_services.details`) y adjuntos.
 - Ajustar `max_daily_km`, `gps_max_accuracy_m` y `min_evidence_photos` con datos reales.

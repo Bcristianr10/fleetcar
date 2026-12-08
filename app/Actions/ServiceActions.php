@@ -7,6 +7,7 @@ use App\Models\Stock;
 use App\Models\MaterialIssueLine;
 use App\Models\Batch;
 use App\Enums\AlertTypeEnum;
+use App\Enums\VoidStatusEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
 use App\Enums\ItemTypeEnum;
@@ -17,6 +18,9 @@ use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
 use App\Models\ActivityLog;
 use App\Models\JobType;
+use App\Models\PartAlert;
+use App\Models\SystemSetting;
+use Illuminate\Support\Collection;
 use App\Models\ServiceOrder;
 use App\Models\ServiceRequest;
 use App\Models\User;
@@ -149,9 +153,19 @@ class ServiceActions
         $stock = Stock::query()->where($key)->lockForUpdate()->first();
 
         $this->ensure($stock !== null, __('That batch does not belong to the workshop and company of the order.'));
-        $stock->update(['available_quantity' => bcsub($stock->available_quantity, $quantity, 3)]);
+        $previous = $stock->available_quantity;
+        $stock->update(['available_quantity' => bcsub($previous, $quantity, 3)]);
 
-        $unitCost = Batch::findOrFail($data['batch_id'])->actual_unit_cost;
+        $batch = Batch::with('purchaseOrderLine.item')->findOrFail($data['batch_id']);
+        $unitCost = $batch->actual_unit_cost;
+
+        // Avisa una vez, cuando el lote se agota o queda en negativo en ese taller.
+        if (bccomp($previous, '0', 3) === 1 && bccomp($stock->available_quantity, '0', 3) <= 0) {
+            $this->notifier->raise(AlertTypeEnum::StockDepleted, $batch, __(':item (batch #:batch) is out of stock in :workshop: :quantity.', [
+                'item' => $batch->purchaseOrderLine->item->name, 'batch' => $batch->id, 'workshop' => $order->workshop->name, 'quantity' => (float) $stock->available_quantity,
+            ]));
+        }
+
         $order->materialIssues()->create(['date' => $at])->materialIssueLines()->create([
             'batch_id' => $data['batch_id'],
             'quantity' => $quantity,
@@ -171,7 +185,22 @@ class ServiceActions
             'invoice_number' => ['nullable', 'string', 'max:60'],
         ])->validate();
 
-        $expense = $order->externalExpenses()->create([...$data, 'registered_by_id' => $mechanic->id, 'status' => ExpenseStatusEnum::Pending, 'registered_at' => $at]);
+        // Desde el monto configurado requiere aprobación; lo menor se aprueba solo.
+        $pending = (float) $data['amount'] >= (float) SystemSetting::find('expense_approval_amount')?->value;
+        $expense = $order->externalExpenses()->create([
+            ...$data,
+            'file_url' => isset($payload['image']) ? $this->control->storeImage("service-orders/{$order->id}", $payload['image']) : null,
+            'registered_by_id' => $mechanic->id,
+            'status' => $pending ? ExpenseStatusEnum::Pending : ExpenseStatusEnum::Approved,
+            'registered_at' => $at,
+            'resolved_at' => $pending ? null : now(),
+        ]);
+
+        if (! $pending) {
+            $order->update(['total_cost' => bcadd($order->total_cost, $expense->amount, 2)]);
+
+            return;
+        }
 
         $this->notifier->raise(AlertTypeEnum::ExpensePending, $expense, "{$mechanic->name}: {$expense->description} ({$expense->amount})");
     }
@@ -182,13 +211,42 @@ class ServiceActions
         $this->ensure($order->finished_at !== null && $order->status === ServiceOrderStatusEnum::InProgress, __('The order status does not allow this action.'));
         $this->control->ensureChecklist($order, CheckStageEnum::CheckOut);
         $this->control->ensureEvidence($order);
+        $this->control->ensureSignature($order);
+        $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
         $order->update(['status' => ServiceOrderStatusEnum::Closed]);
-        $this->schedulePartAlerts($order, $at);
+        $lines = $this->installedLines($order);
+        $this->closeReplacedPartAlerts($order, $lines);
+        $this->schedulePartAlerts($order, $lines, $at);
 
         ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
     }
 
-    private function schedulePartAlerts(ServiceOrder $order, Carbon $at): void
+    /** Lo devuelto por completo no quedó instalado. */
+    private function installedLines(ServiceOrder $order): Collection
+    {
+        return MaterialIssueLine::with(['batch.purchaseOrderLine.item', 'materialReturnLines'])
+            ->whereHas('materialIssue', fn ($query) => $query->where('service_order_id', $order->id))->get()
+            ->filter(fn (MaterialIssueLine $line): bool => (float) $line->materialReturnLines->sum('quantity') < (float) $line->quantity);
+    }
+
+    /** Al cambiar una pieza se atiende la alerta de la anterior (mismo repuesto y posición). */
+    private function closeReplacedPartAlerts(ServiceOrder $order, Collection $lines): void
+    {
+        $key = fn (MaterialIssueLine $line): string => $line->batch->purchaseOrderLine->item->id.'|'.str($line->position)->lower()->trim();
+        $installed = $lines->map($key)->all();
+
+        PartAlert::with(['alert', 'materialIssueLine.batch.purchaseOrderLine.item'])
+            ->where('vehicle_id', $order->serviceRequest->vehicle_id)
+            ->whereHas('alert', fn ($query) => $query->whereIn('status', [AlertStatusEnum::Scheduled, AlertStatusEnum::Triggered]))->get()
+            ->filter(fn (PartAlert $partAlert): bool => in_array($key($partAlert->materialIssueLine), $installed, true))
+            ->each(fn (PartAlert $partAlert) => $partAlert->alert->update([
+                'status' => AlertStatusEnum::Handled,
+                'handled_at' => now(),
+                'handled_by' => $order->serviceRequest->mechanic_id,
+            ]));
+    }
+
+    private function schedulePartAlerts(ServiceOrder $order, Collection $lines, Carbon $at): void
     {
         $type = $this->notifier->type(AlertTypeEnum::PartReplacement);
 
@@ -197,8 +255,6 @@ class ServiceActions
         }
 
         $request = $order->serviceRequest;
-        $lines = MaterialIssueLine::with('batch.purchaseOrderLine.item')
-            ->whereHas('materialIssue', fn ($query) => $query->where('service_order_id', $order->id))->get();
 
         foreach ($lines as $line) {
             $item = $line->batch->purchaseOrderLine->item;

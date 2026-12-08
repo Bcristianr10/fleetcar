@@ -3,6 +3,7 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Service orders')])
+        @include('partials.since-filter')
 
         @if ($serviceRequests->isEmpty())
             @include('partials.empty')
@@ -31,7 +32,9 @@
                                                 <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
                                             </a>
                                         @else
-                                            {{ $serviceRequest->vehicle->plate }}
+                                            <a class="d-inline-flex align-items-center gap-2 portal-icon-btn text-decoration-none" href="{{ route('service-orders.warranty', $serviceRequest) }}">
+                                                <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
+                                            </a>
                                         @endif
                                     </td>
                                     <td>

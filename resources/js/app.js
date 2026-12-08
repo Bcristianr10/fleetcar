@@ -17,6 +17,25 @@ window.FilePond = FilePond;
 
 // Se importa después de exponer jQuery.
 import('./passkeys');
+import('./push');
+
+// El mapa se descarga solo en el formulario que lo usa (página completa o modal).
+const loadGeofence = () => {
+    const box = document.querySelector('[data-geofence]');
+
+    if (box) {
+        import('./geofence').then(({ initGeofence }) => initGeofence(box));
+    }
+
+    const orderMap = document.querySelector('[data-order-map]');
+
+    if (orderMap) {
+        import('./geofence').then(({ initOrderMap }) => initOrderMap(orderMap));
+    }
+};
+
+jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
+jQuery(loadGeofence);
 
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
@@ -66,6 +85,30 @@ jQuery(document)
             row.remove();
         }
     })
+    // Orden de compra: solo los artículos del proveedor (si tiene) y el último costo como sugerencia.
+    .on('focus mousedown', 'form[data-supplier-items] select[name$="[item_id]"]', function () {
+        const form = this.closest('form');
+        const items = JSON.parse(form.dataset.supplierItems)[form.querySelector('[name="supplier_id"]').value] ?? [];
+
+        Array.from(this.options).forEach((option) => {
+            const allowed = !option.value || option.selected || !items.length || items.includes(Number(option.value));
+            option.hidden = !allowed;
+            option.disabled = !allowed;
+        });
+    })
+    .on('change', 'form[data-supplier-items] select[name$="[item_id]"]', function () {
+        const cost = jQuery(this).closest('[data-row]').find('input[name$="[estimated_cost]"]');
+        const last = JSON.parse(this.form.dataset.lastCosts)[this.value];
+
+        if (last !== undefined && (!cost.val() || cost.data('suggested'))) {
+            cost.val(last).data('suggested', true);
+        }
+    })
+    .on('input', '[data-check-search]', function () {
+        const term = this.value.trim().toLowerCase();
+        jQuery(this).closest('[data-check-list]').find('label').each((index, label) => jQuery(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
+    })
+    .on('keydown', '[data-check-search]', (event) => event.key === 'Enter' && event.preventDefault())
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });
@@ -81,9 +124,24 @@ jQuery(document)
         const modal = jQuery('#confirm-modal');
         modal.find('[data-confirm-message]').text(this.dataset.confirm);
         modal.find('[data-confirm-accept]').text(this.dataset.confirmButton).prop('disabled', false);
+        modal.find('[data-confirm-reason-box]').toggleClass('d-none', !('confirmReason' in this.dataset)).find('textarea').val('').removeClass('is-invalid');
         bootstrap.Modal.getOrCreateInstance(modal[0]).show();
     })
     .on('click', '[data-confirm-accept]', function () {
+        // El motivo, cuando se pide, es obligatorio y viaja como `reason`.
+        if (formToConfirm && 'confirmReason' in formToConfirm.dataset) {
+            const field = jQuery('#confirm-reason');
+            const reason = field.val().trim();
+
+            if (!reason) {
+                field.addClass('is-invalid').trigger('focus');
+
+                return;
+            }
+
+            jQuery('<input type="hidden" name="reason">').val(reason).appendTo(formToConfirm);
+        }
+
         this.disabled = true;
         // submit() nativo: no vuelve a disparar la confirmación.
         formToConfirm?.submit();
@@ -170,3 +228,14 @@ jQuery(document)
         buttons.prop('disabled', false);
         showModalErrors(this, data?.errors ? Object.values(data.errors).flat() : [formModal().dataset.error]);
     });
+
+// Pantalla de escaneo: lo leído se busca de inmediato.
+$(document).on('click', '[data-scan-camera]', async function () {
+    const form = this.closest('[data-scan-form]');
+    const { startScanner } = await import('./scanner');
+
+    startScanner(form.querySelector('[data-scan-area]'), form.dataset.scanError, (code) => {
+        form.querySelector('[name="code"]').value = code;
+        form.submit();
+    });
+});

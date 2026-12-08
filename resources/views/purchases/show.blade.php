@@ -51,13 +51,29 @@
             <h2 class="h6 fw-semibold">@lang('Receipts')</h2>
             <ul class="list-group mb-3">
                 @foreach ($order->goodsReceipts as $receipt)
-                    <li class="list-group-item bg-surface">#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }}</li>
+                    <li class="list-group-item bg-surface d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <span>#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }}</span>
+                        @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
+                            <a class="btn btn-sm btn-outline-primary portal-icon-btn d-inline-flex align-items-center gap-2" href="{{ route('receipts.labels', $receipt) }}"><i class="fa-solid fa-qrcode"></i>@lang('QR labels')</a>
+                        @endcan
+                    </li>
                 @endforeach
             </ul>
         @endif
 
         <div class="d-grid d-md-flex gap-2">
             <a class="btn btn-link portal-icon-btn me-md-auto" href="{{ route('purchases.index') }}">@lang('Back')</a>
+
+            @can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value)
+                <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('purchases.create', ['from' => $order->id]) }}" data-modal>@lang('Duplicate')</a>
+            @endcan
+
+            @if ($order->isReceivable() && $user->can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value))
+                <form class="d-grid" method="post" action="{{ route('purchases.close', $order) }}" data-confirm="@lang('Close this order without receiving the rest?')" data-confirm-button="@lang('Close pending balance')" data-confirm-reason>
+                    @csrf
+                    <button class="btn btn-outline-danger portal-icon-btn">@lang('Close pending balance')</button>
+                </form>
+            @endif
 
             @if ($order->isEditable() && $user->can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value))
                 <form class="d-grid" method="post" action="{{ route('purchases.cancel', $order) }}" data-confirm="@lang('Cancel this purchase order?')" data-confirm-button="@lang('Cancel order')">

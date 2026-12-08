@@ -22,7 +22,16 @@ class NotificationController extends Controller
         ]);
     }
 
-    /** Marca el aviso como leído y la alerta como atendida. */
+    /** Leer un aviso es personal: la alerta sigue pendiente. */
+    public function read(Request $request, NotificationMessage $message): RedirectResponse
+    {
+        abort_unless($message->user_id === $request->user()->id, 403);
+        $message->update(['status' => NotificationStatusEnum::Read, 'read_at' => now()]);
+
+        return to_route('notifications.index');
+    }
+
+    /** Atender cierra la alerta para todos. */
     public function handle(Request $request, NotificationMessage $message): RedirectResponse
     {
         abort_unless($message->user_id === $request->user()->id, 403);

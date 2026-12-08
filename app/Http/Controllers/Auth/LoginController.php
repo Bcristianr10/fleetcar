@@ -44,6 +44,11 @@ class LoginController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        // Un teléfono compartido no sigue recibiendo los avisos de quien salió.
+        if ($endpoint = $request->session()->get('push_endpoint')) {
+            $request->user()?->pushSubscriptions()->where('endpoint_hash', $endpoint)->delete();
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

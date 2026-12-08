@@ -1,4 +1,6 @@
 // Módulo del mecánico: lee datos guardados en el teléfono y encola las acciones hasta tener señal.
+import { parseCode, startScanner, stopScanner } from './scanner';
+
 const $ = window.jQuery;
 const app = $('#field-app');
 const config = app[0].dataset;
@@ -54,12 +56,12 @@ const isUnderWarranty = (vehicle, km) => {
 
     return Boolean(until || vehicle.warranty_until_km)
         && (!until || today <= until)
-        && (!vehicle.warranty_until_km || km <= vehicle.warranty_until_km);
+        && (!vehicle.warranty_until_km || Math.max(km, currentKm(vehicle)) <= vehicle.warranty_until_km);
 };
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0 }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
@@ -79,6 +81,14 @@ const openOrders = () => {
             order.signatures.push(payload.stage);
         } else if (type === 'evidence') {
             order.photos += 1;
+        } else if (type === 'request_void') {
+            order.void_requested = true;
+        } else if (type === 'return_material') {
+            const line = order.lines.find((item) => item.id === payload.line_id);
+
+            if (line) {
+                line.quantity = Math.round((line.quantity - payload.quantity) * 1000) / 1000;
+            }
         } else if (type === 'start_service') {
             Object.assign(order, { status: 'IN_PROGRESS', started_at: at });
         } else if (type === 'pause_service') {
@@ -119,12 +129,18 @@ const controlButtons = (order) => {
 
     return [
         stage && templateFor(stage) && !order.checklists.includes(stage) ? ['checklist', 'fa-list-check', 'outline-primary'] : null,
-        ['evidence', 'fa-camera', 'outline-primary'],
-        stage && !order.signatures.includes(stage) ? ['signature', 'fa-signature', 'outline-primary'] : null,
+        order.status === 'FINISHED' ? ['evidence', 'fa-camera', 'outline-primary'] : null,
+        order.status === 'FINISHED' && !order.signatures.includes('CHECK_OUT') ? ['signature', 'fa-signature', 'outline-primary'] : null,
     ].filter(Boolean);
 };
 
+const voidButtons = (order) => [
+    order.lines?.some((line) => line.quantity > 0) ? ['return_material', 'fa-rotate-left', 'outline-primary'] : null,
+    order.void_requested ? null : ['request_void', 'fa-ban', 'outline-danger'],
+].filter(Boolean);
+
 const progress = (order) => [
+    order.void_requested ? texts.voidRequested : null,
     `${texts.photos}: ${order.photos}`,
     order.checklists.length ? `${texts.checklist} ✓${order.checklists.length}` : null,
     order.signatures.length ? `${texts.signature} ✓${order.signatures.length}` : null,
@@ -138,7 +154,8 @@ const renderOrders = () => {
     const orders = openOrders();
 
     app.find('[data-order-section]').toggleClass('d-none', !orders.length);
-    app.find('[data-vehicle-section]').toggleClass('d-none', orders.length > 0);
+    // Con una orden abierta (o en pausa) se pueden seguir atendiendo otros vehículos.
+    app.find('[data-vehicle-section]').toggleClass('d-none', !snapshot);
 
     app.find('[data-orders]').empty().append(orders.map((order) => {
         const actions = {
@@ -155,7 +172,7 @@ const renderOrders = () => {
             ),
             $('<div class="fs-3 fw-semibold" role="timer">').append('<i class="fa-solid fa-stopwatch fa-sm me-2 text-body-secondary"></i>', document.createTextNode(elapsed(order))),
             $('<div class="small text-body-secondary mb-3">').text(`${texts.estimated.replace(':minutes', order.estimated_minutes ?? 0)} · ${progress(order)}`),
-            $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order)].map((action) => orderButton(order, ...action))),
+            $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order), ...voidButtons(order)].map((action) => orderButton(order, ...action))),
         )));
     }));
 };
@@ -180,7 +197,11 @@ const render = () => {
     app.find('[data-updated]').text(snapshot ? texts.updated.replace(':date', formatDate(snapshot.downloaded_at)) : texts.never);
 
     const term = app.find('[data-search]').val().trim().toUpperCase();
-    const vehicles = term ? (snapshot?.vehicles ?? []).filter((vehicle) => vehicle.plate.toUpperCase().includes(term)) : [];
+    // Sin texto se ofrecen los últimos vehículos atendidos en este teléfono.
+    const recent = [...new Set([...operations].sort((a, b) => b.sequence - a.sequence).map((operation) => operation.payload.vehicle_id))]
+        .map((id) => snapshot?.vehicles.find((vehicle) => vehicle.id === id)).filter(Boolean).slice(0, 5);
+    const vehicles = term ? (snapshot?.vehicles ?? []).filter((vehicle) => vehicle.plate.toUpperCase().includes(term)) : recent;
+    app.find('[data-recent-label]').toggleClass('d-none', Boolean(term) || !recent.length);
 
     app.find('[data-vehicles]').empty().append(vehicles.map((vehicle) => {
         const km = currentKm(vehicle);
@@ -244,6 +265,23 @@ const cacheShell = async () => {
     await Promise.allSettled([config.url, ...new Set(assets)].map((url) => cache.add(url)));
 };
 
+const orderOf = ({ uuid, type, payload }) => payload.order_uuid ?? (type === 'create_service' ? uuid : null);
+
+// Si falló un paso de la orden se retiene todo lo suyo; si falló una evidencia, solo el cierre.
+const isHeld = (operation, blockers) => blockers.some((blocker) => blocker.order_uuid
+    && blocker.order_uuid === orderOf(operation)
+    && (['create_service', 'start_service', 'pause_service', 'resume_service', 'finish_service'].includes(blocker.type) || operation.type === 'close_service'));
+
+// Las fotos van en su propia cola, al final, para no demorar lo demás; antes de un cierre se envían las suyas.
+const sendOrder = (pending) => {
+    const photos = pending.filter((operation) => operation.type === 'evidence');
+    const queued = pending.filter((operation) => operation.type !== 'evidence').flatMap((operation) => (operation.type === 'close_service'
+        ? [...photos.filter((photo) => orderOf(photo) === orderOf(operation)), operation]
+        : [operation]));
+
+    return [...new Set([...queued, ...photos])];
+};
+
 const sync = async () => {
     if (syncing || !navigator.onLine) {
         return;
@@ -256,9 +294,17 @@ const sync = async () => {
         // La descarga trae el token vigente para enviar.
         let data = await download();
         const pending = operations.filter((operation) => operation.status === 'PENDING');
+        // Lo que depende de un conflicto sin resolver espera a la oficina.
+        const blockers = [...(data.conflicts ?? [])];
+        let held = 0;
 
-        // De a una y en orden: las fotos hacen pesado un envío conjunto.
-        for (const operation of pending) {
+        // De a una: las fotos hacen pesado un envío conjunto.
+        for (const operation of sendOrder(pending)) {
+            if (isHeld(operation, blockers)) {
+                held += 1;
+                continue;
+            }
+
             const { uuid, type, payload, device_date } = operation;
             const { results: [result] } = await request(config.syncUrl, {
                 method: 'POST',
@@ -267,13 +313,17 @@ const sync = async () => {
             });
             const { image, ...sent } = payload;
             await store('operations', 'readwrite', (queue) => queue.put({ ...operation, payload: sent, status: result.status, details: result.details }));
+
+            if (result.status === 'CONFLICT') {
+                blockers.push({ type, order_uuid: orderOf(operation) });
+            }
         }
 
         if (pending.length) {
             data = await download();
         }
 
-        notice(data.workshops.length ? null : texts.noWorkshop);
+        notice(held ? texts.held.replace(':count', held) : (data.workshops.length ? null : texts.noWorkshop));
         await cacheShell();
     } catch (error) {
         notice(error instanceof TypeError ? null : error.message);
@@ -286,6 +336,35 @@ const sync = async () => {
 
 app.on('click', '[data-sync]', sync);
 app.on('input', '[data-search]', render);
+
+// Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
+$(document).on('click', '[data-field-scan]', function () {
+    const target = this.dataset.fieldScan;
+    const area = $(this).closest('.input-group').prev('[data-scan-area]')[0];
+
+    startScanner(area, texts.cameraFailed, (code) => {
+        const parsed = parseCode(code);
+
+        if (target === 'vehicle') {
+            const vehicle = parsed?.type === 'V' ? findVehicle(parsed.id) : null;
+            app.find('[data-search]').val(vehicle?.plate ?? code);
+            render();
+
+            return;
+        }
+
+        const select = $('#batch');
+        const option = select.find('option').filter((index, item) => parsed?.type === 'B' && Number(item.value) === parsed.id);
+
+        if (option.length) {
+            select.val(option.val());
+        } else {
+            notice(texts.codeNotAvailable);
+            hideModal('#material-modal');
+        }
+    });
+});
+$(document).on('hidden.bs.modal', stopScanner);
 const findVehicle = (id) => snapshot.vehicles.find((vehicle) => vehicle.id === Number(id));
 const showModal = (selector) => window.bootstrap.Modal.getOrCreateInstance(selector).show();
 const hideModal = (selector) => window.bootstrap.Modal.getInstance(selector).hide();
@@ -423,11 +502,33 @@ app.on('click', '[data-order-action]', async function () {
     if (type === 'close_service') {
         const minimum = Number(snapshot?.settings?.min_evidence_photos ?? 0);
 
-        if (missingChecklist(order, 'CHECK_OUT') || order.photos < minimum) {
-            notice(missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : texts.needPhotos.replace(':count', minimum));
+        const missing = [
+            missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
+            order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
+            order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
+        ].filter(Boolean);
+
+        if (missing.length) {
+            notice(missing[0]);
 
             return;
         }
+    }
+
+    if (type === 'request_void' || type === 'return_material') {
+        const form = $(type === 'request_void' ? '[data-void-form]' : '[data-return-form]');
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+
+        if (type === 'return_material') {
+            form.find('[name="line_id"]').empty().append(order.lines.filter((line) => line.quantity > 0)
+                .map((line) => $('<option>').val(line.id).attr('data-max', line.quantity).text(`${line.item} · #${line.batch_id} · ${line.quantity} ${line.unit}`)))
+                .trigger('change');
+        }
+
+        showModal(type === 'request_void' ? '#void-modal' : '#return-modal');
+
+        return;
     }
 
     if (type === 'pause_service') {
@@ -463,15 +564,46 @@ app.on('click', '[data-order-action]', async function () {
     }
 });
 
+// La cantidad máxima es lo que queda sin devolver de esa salida.
+$('[data-return-form]').on('change', '[name="line_id"]', function () {
+    $(this.form).find('[name="quantity"]').attr('max', $(this).find(':selected').data('max'));
+});
+
+$('[data-void-form], [data-return-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = Object.fromEntries(new FormData(this));
+    const order = openOrders().find((item) => item.uuid === values.order_uuid);
+    const isReturn = this.hasAttribute('data-return-form');
+    const payload = { ...values, vehicle_id: order.vehicle_id };
+
+    if (isReturn) {
+        Object.assign(payload, { line_id: Number(values.line_id), quantity: Number(values.quantity) });
+    }
+
+    hideModal(isReturn ? '#return-modal' : '#void-modal');
+    await queue(isReturn ? 'return_material' : 'request_void', payload, order.plate);
+});
+
 $('[data-pause-form]').on('submit', async function (event) {
     event.preventDefault();
 
     const values = new FormData(this);
     const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+    // Un botón de motivo frecuente o el texto libre.
+    const reason = event.originalEvent?.submitter?.value || values.get('reason').trim();
+
+    if (!reason) {
+        $(this).find('[name="reason"]').trigger('focus');
+
+        return;
+    }
 
     hideModal('#pause-modal');
-    await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason: values.get('reason') }, order);
+    await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason }, order);
 });
+
+const isExpired = (stock) => Boolean(stock.expires_on) && stock.expires_on < new Date().toLocaleDateString('en-CA');
 
 // Existencias descargadas menos lo que aún no se ha enviado; primero lo que vence antes.
 const availableStock = (order) => (snapshot?.stock ?? [])
@@ -482,7 +614,8 @@ const availableStock = (order) => (snapshot?.stock ?? [])
             .filter((operation) => operation.status === 'PENDING' && operation.type === 'issue_material' && operation.payload.batch_id === stock.batch_id)
             .reduce((total, operation) => total - operation.payload.quantity, Number(stock.quantity)),
     }))
-    .sort((a, b) => (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999'));
+    // Los vencidos se pueden usar, pero van al final y marcados.
+    .sort((a, b) => isExpired(a) - isExpired(b) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999'));
 
 const openOrderForm = (name, order) => {
     const form = $(`[data-${name}-form]`);
@@ -501,19 +634,35 @@ const openOrderForm = (name, order) => {
         }
 
         form.find('[name="batch_id"]').empty().append(stock.map((item) => $('<option>').val(item.batch_id)
-            .text(`${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+            .attr('data-expired', isExpired(item) ? 1 : null)
+            .text(`${isExpired(item) ? `⚠ ${texts.expired} · ` : ''}${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+        form.find('[name="batch_id"]').trigger('change');
     }
 
     showModal(`#${name}-modal`);
 };
 
+$('#batch').on('change', function () {
+    $('[data-expired-warning]').toggleClass('d-none', !$(this).find(':selected').data('expired'));
+});
+
 $('[data-order-form]').on('submit', async function (event) {
     event.preventDefault();
 
-    const values = Object.fromEntries(new FormData(this));
+    const { photo, ...values } = Object.fromEntries(new FormData(this));
     const order = openOrders().find((item) => item.uuid === values.order_uuid);
     const isMaterial = this.hasAttribute('data-material-form');
     const payload = { ...values, vehicle_id: order.vehicle_id };
+
+    if (photo?.size) {
+        try {
+            payload.image = await compress(photo);
+        } catch {
+            notice(texts.photoFailed);
+
+            return;
+        }
+    }
 
     if (isMaterial) {
         Object.assign(payload, { batch_id: Number(values.batch_id), quantity: Number(values.quantity) });
@@ -679,7 +828,9 @@ const openControlForm = (name, order) => {
     }
 
     if (name === 'photo') {
-        form.find('[name="type"]').val(order.status === 'FINISHED' ? 'AFTER' : 'BEFORE');
+        form.find('[name="type"]').val('AFTER');
+        form.find('[data-photo-preview]').addClass('d-none').removeAttr('src');
+        renderPendingPhotos(order.uuid);
     }
 
     if (name === 'checklist') {
@@ -713,6 +864,38 @@ const submitControl = async (form, name, type, build) => {
         $(form).find('[data-form-error]').text(error.message).removeClass('d-none');
     }
 };
+
+// Fotos aún sin enviar: se pueden descartar las que salieron mal.
+const renderPendingPhotos = (orderUuid) => $('[data-pending-photos]').empty().append(operations
+    .filter((operation) => operation.status === 'PENDING' && operation.type === 'evidence' && operation.payload.order_uuid === orderUuid)
+    .map((operation) => $('<div class="col-4">').append(
+        $('<img class="img-fluid rounded-3 border">').attr({ src: operation.payload.image, alt: texts.photos }),
+        $('<button type="button" class="btn btn-outline-danger portal-icon-btn w-100 mt-1">').attr({ 'data-discard-photo': operation.uuid, 'aria-label': texts.discard, title: texts.discard }).append('<i class="fa-solid fa-trash"></i>'),
+    )));
+
+$('[data-pending-photos]').on('click', '[data-discard-photo]', async function () {
+    // Mientras se envía no se toca la cola.
+    if (syncing) {
+        return;
+    }
+
+    const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
+    await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
+    await load();
+    renderPendingPhotos(orderUuid);
+});
+
+$('[data-photo-form]').on('change', '[name="photo"]', function () {
+    const preview = $(this.form).find('[data-photo-preview]');
+    preview.toggleClass('d-none', !this.files.length).attr('src', this.files.length ? URL.createObjectURL(this.files[0]) : '');
+});
+
+$('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
+
+$('[data-job-search]').on('input', function () {
+    const term = this.value.trim().toLowerCase();
+    $(this.form).find('[data-jobs] label').each((index, label) => $(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
+}).on('keydown', (event) => event.key === 'Enter' && event.preventDefault());
 
 $('[data-checklist-form]').on('submit', function (event) {
     event.preventDefault();
@@ -751,5 +934,8 @@ $('[data-signature-form]').on('submit', function (event) {
 // El cronómetro avanza mientras la pantalla está abierta.
 setInterval(renderOrders, 30000);
 window.addEventListener('online', sync);
+// Reintenta al volver a la app y cada minuto mientras haya pendientes.
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync());
+setInterval(() => operations.some((operation) => operation.status === 'PENDING') && sync(), 60000);
 window.addEventListener('offline', render);
 load().then(sync);

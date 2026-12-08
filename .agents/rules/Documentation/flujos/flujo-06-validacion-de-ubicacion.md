@@ -25,7 +25,7 @@ Mecánico (PWA) · Sistema · Responsable que recibe el aviso (usuario administr
 ## Reglas
 - **Nunca se bloquea** la acción por ubicación.
 - **NOT_VALIDATED:** si `requires_location = 0`, el taller no tiene coordenadas, o no hay GPS, se guarda el punto (si existe) con resultado `NOT_VALIDATED`.
-- Si `accuracy_meters` supera `gps_max_accuracy_m`, se registra pero se marca para revisión (definir).
+- Si `accuracy_meters` supera `gps_max_accuracy_m`, se registra como `NOT_VALIDATED`.
 - En modo sin conexión la ubicación se captura en el momento y se valida al sincronizar contra el taller; la hora usada es `device_date`.
 - Servicios en carretera: se explican con el comentario.
 - Un evento puede ligarse a una `pauses` (`pause_id`).
@@ -37,4 +37,4 @@ Mecánico (PWA) · Sistema · Responsable que recibe el aviso (usuario administr
 Servicio `GeofenceService::evaluate(Workshop, lat, lng, accuracy): LocationResultEnum`. Cubrirlo con pruebas de borde (exactamente en el radio y en radio+tolerancia). Coordenadas con `decimal(9,6)`.
 
 ## Estado de implementación
-Hecho en `/field` (sin conexión) y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`), fotos mínimas al cerrar (`min_evidence_photos`), firmas opcionales. Ubicación en inicio, pausa, reanudación y fin; fuera del área advierte y crea una alerta. Imágenes en el disco privado `local`.
+Ubicación en inicio, pausa, reanudación y fin. Sin GPS o con baja precisión el evento queda `NOT_VALIDATED`; fuera del área advierte y crea una alerta. Nunca bloquea. La ubicación y el radio del taller se eligen en un mapa (Leaflet con OpenStreetMap y búsqueda de direcciones). El detalle de la orden muestra los eventos en el mapa.

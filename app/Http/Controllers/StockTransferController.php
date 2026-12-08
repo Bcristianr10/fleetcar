@@ -20,7 +20,8 @@ class StockTransferController extends Controller
         return view('transfers.index', [
             'transfers' => StockTransfer::query()
                 ->with(['sourceWorkshop', 'destinationWorkshop', 'user', 'stockTransferLines.batch.purchaseOrderLine.item'])
-                ->latest('id')->get(),
+                ->where('date', '>=', $this->since())->latest('id')->get(),
+            'since' => $this->since(),
         ]);
     }
 

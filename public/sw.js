@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "offline-cache-v14";
+const CACHE_NAME = "offline-cache-v15";
 const OFFLINE_URL = '/offline.html';
 
 const filesToCache = [
@@ -46,6 +46,21 @@ self.addEventListener("fetch", (event) => {
                 })
         );
     }
+});
+
+self.addEventListener('push', (event) => {
+    const data = event.data?.json() ?? {};
+
+    event.waitUntil(self.registration.showNotification(data.title ?? 'FleetCar', {
+        body: data.body,
+        icon: '/images/icons/icon-192.png',
+        data: { url: data.url ?? '/' },
+    }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    event.waitUntil(self.clients.openWindow(event.notification.data.url));
 });
 
 self.addEventListener('activate', (event) => {

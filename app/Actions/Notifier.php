@@ -8,6 +8,7 @@ use App\Enums\ChannelEnum;
 use App\Enums\NotificationStatusEnum;
 use App\Enums\RolesEnum;
 use App\Jobs\SendNotification;
+use App\Jobs\SendWebPush;
 use App\Models\Alert;
 use App\Models\AlertType;
 use App\Models\User;
@@ -57,6 +58,10 @@ class Notifier
 
         foreach ($recipients as $user) {
             $this->message($alert, $user, ChannelEnum::Push, NotificationStatusEnum::Sent);
+
+            if (config('services.webpush.private_key') && $user->pushSubscriptions()->exists()) {
+                SendWebPush::dispatch($user, $alert)->afterCommit();
+            }
 
             // El aviso de un envío fallido no se vuelve a enviar por correo.
             if ($type->code !== AlertTypeEnum::NotificationFailed->value && $user->channels()->where(['channel' => ChannelEnum::Email, 'active' => true])->exists()) {

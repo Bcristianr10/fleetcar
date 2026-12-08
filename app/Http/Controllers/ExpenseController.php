@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Notifier;
 use App\Enums\ActivityActionEnum;
+use App\Enums\AlertTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\ServiceOrder;
@@ -31,21 +33,25 @@ class ExpenseController extends Controller
 
     public function reject(Request $request, ServiceOrderExternalExpense $expense): RedirectResponse
     {
-        $this->resolve($request, $expense, ExpenseStatusEnum::Rejected);
+        $this->resolve($request, $expense, ExpenseStatusEnum::Rejected, $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => __('Reason')])['reason']);
 
         return to_route('expenses.index')->with('success', __('Expense rejected.'));
     }
 
     /** Solo lo aprobado suma al costo de la orden. */
-    private function resolve(Request $request, ServiceOrderExternalExpense $expense, ExpenseStatusEnum $status): void
+    private function resolve(Request $request, ServiceOrderExternalExpense $expense, ExpenseStatusEnum $status, ?string $reason = null): void
     {
-        DB::transaction(function () use ($request, $expense, $status): void {
+        DB::transaction(function () use ($request, $expense, $status, $reason): void {
             $order = ServiceOrder::query()->lockForUpdate()->findOrFail($expense->service_order_id);
             $expense->refresh();
 
             abort_unless($expense->status === ExpenseStatusEnum::Pending, 409);
 
-            $expense->update(['status' => $status, 'resolved_by_id' => $request->user()->id, 'resolved_at' => now()]);
+            $expense->update(['status' => $status, 'resolved_by_id' => $request->user()->id, 'resolved_at' => now(), 'rejection_reason' => $reason]);
+
+            app(Notifier::class)->raise(AlertTypeEnum::ExpenseResolved, $expense, trim(__('Your expense ":description" is now :status.', [
+                'description' => $expense->description, 'status' => $status->label(),
+            ]).' '.$reason), $expense->registeredBy);
 
             if ($status === ExpenseStatusEnum::Approved) {
                 $order->update(['total_cost' => bcadd($order->total_cost, $expense->amount, 2)]);

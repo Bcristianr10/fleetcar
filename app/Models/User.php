@@ -123,6 +123,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->hasMany(ActivityLog::class, 'user_id');
     }
 
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class, 'user_id');
+    }
+
     public function channels(): HasMany
     {
         return $this->hasMany(UserChannel::class, 'user_id');
@@ -151,6 +156,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function isAdmin(): bool
     {
         return $this->hasRole(RolesEnum::Admin->value);
+    }
+
+    public function seesAllServiceOrders(): bool
+    {
+        return $this->hasAnyRole([RolesEnum::Admin->value, RolesEnum::Office->value, RolesEnum::Approver->value]);
     }
 
     public function preferredLocale(): ?string

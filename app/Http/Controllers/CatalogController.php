@@ -18,6 +18,8 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\Workshop;
+use App\Models\ServiceRequest;
+use App\Enums\ServiceOrderStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +39,10 @@ class CatalogController extends Controller
         return view('catalogs.index', [
             'section' => $section,
             'records' => $model::query()->orderBy($section === PortalSectionEnum::Vehicles ? 'plate' : 'name')->get(),
+            // Vehículos con una orden sin cerrar.
+            'openOrders' => $section === PortalSectionEnum::Vehicles
+                ? ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->pluck('vehicle_id')->flip()
+                : collect(),
             'canManage' => $request->user()->can(($section === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $section->permission())->value),
         ]);
     }
@@ -208,7 +214,8 @@ class CatalogController extends Controller
             PortalSectionEnum::Vehicles => [
                 'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
-                'current_km' => $integer(__('Current km'), true),
+                // Después del alta solo cambia con lecturas de odómetro.
+                ...($record->exists ? [] : ['current_km' => $integer(__('Current km'), true)]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
                 'warranty_until_km' => $integer(__('Warranty until (km)')),
             ],

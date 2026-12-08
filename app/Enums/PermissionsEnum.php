@@ -13,8 +13,10 @@ enum PermissionsEnum: string
     case ReviewSyncConflicts = 'review-sync-conflicts';
     case ApproveExpenses = 'approve-expenses';
     case ApproveOdometerReadings = 'approve-odometer-readings';
+    case ApproveVoids = 'approve-voids';
     case ViewRequests = 'view-requests';
     case ViewServiceOrders = 'view-service-orders';
+    case ManageServiceOrders = 'manage-service-orders';
     case ScanCodes = 'scan-codes';
     case ViewVehicles = 'view-vehicles';
     case ManageVehicles = 'manage-vehicles';
@@ -47,8 +49,10 @@ enum PermissionsEnum: string
             self::ReviewSyncConflicts => __('Review sync conflicts'),
             self::ApproveExpenses => __('Approve expenses'),
             self::ApproveOdometerReadings => __('Approve odometer readings'),
+            self::ApproveVoids => __('Approve order voids'),
             self::ViewRequests => __('View requests'),
             self::ViewServiceOrders => __('View service orders'),
+            self::ManageServiceOrders => __('Reassign and void service orders'),
             self::ScanCodes => __('Scan codes'),
             self::ViewVehicles => __('View vehicles'),
             self::ManageVehicles => __('Manage vehicles'),

@@ -18,6 +18,8 @@ enum OfflineOperationTypeEnum: string
     case Checklist = 'checklist';
     case Evidence = 'evidence';
     case Signature = 'signature';
+    case RequestVoid = 'request_void';
+    case ReturnMaterial = 'return_material';
 
     public function label(): string
     {
@@ -35,6 +37,8 @@ enum OfflineOperationTypeEnum: string
             self::Checklist => __('Checklist'),
             self::Evidence => __('Photo'),
             self::Signature => __('Signature'),
+            self::RequestVoid => __('Request void'),
+            self::ReturnMaterial => __('Return material'),
         };
     }
 }

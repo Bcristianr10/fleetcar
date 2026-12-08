@@ -17,10 +17,11 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -44,10 +45,20 @@ class SyncOfflineOperation
                 return $operation;
             }
 
+            $payload = $operation->payload;
+
             try {
                 [$status, $details] = DB::transaction(fn (): array => $this->apply($operation));
-            } catch (ValidationException $exception) {
-                [$status, $details] = [OfflineOperationStatusEnum::Conflict, str($exception->getMessage())->limit(497)->value()];
+            } catch (Throwable $exception) {
+                // Un error inesperado tampoco detiene la cola: la oficina decide si se reintenta.
+                if (! $exception instanceof ValidationException) {
+                    report($exception);
+                }
+
+                $operation->payload = $payload;
+                [$status, $details] = [OfflineOperationStatusEnum::Conflict, $exception instanceof ValidationException
+                    ? str($exception->getMessage())->limit(497)->value()
+                    : __('The server could not process this action.')];
             }
 
             $operation->update(['status' => $status, 'details' => $details, 'synced_at' => now()]);
@@ -105,6 +116,8 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Close => $this->services->close($this->order($operation), $at),
+            OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
         };
 
         // La imagen ya está en disco: no se duplica en la base.

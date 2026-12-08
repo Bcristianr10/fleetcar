@@ -20,7 +20,9 @@
         "filepond": "^4.32.12",
         "filepond-plugin-file-validate-size": "^2.2.8",
         "filepond-plugin-file-validate-type": "^1.2.9",
+        "html5-qrcode": "^2.3.9",
         "jquery": "^4.0.0",
+        "leaflet": "^1.9.4",
         "sass-embedded": "^1.99.0"
     }
 }

@@ -5,6 +5,10 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
 
+        @if ($order->finished_at)
+            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
+        @endif
+
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Status') => $order->status->label(), __('Mechanics') => $order->serviceRequest->mechanic->name, __('Start') => $local($order->started_at),
@@ -16,6 +20,115 @@
                 @endforeach
             </dl>
         </div>
+
+        @if ($mechanics !== null)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body row g-3">
+                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.reassign', $order) }}">
+                        @csrf
+                        <label class="form-label" for="mechanic_id">@lang('Reassign to')</label>
+                        <div class="input-group">
+                            <select class="form-select" id="mechanic_id" name="mechanic_id" required>
+                                @foreach ($mechanics as $id => $name)
+                                    <option value="{{ $id }}" @selected($id === $order->serviceRequest->mechanic_id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
+                        </div>
+                    </form>
+                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.void', $order) }}">
+                        @csrf
+                        <label class="form-label" for="void-reason">@lang('Void order')</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="void-reason" name="reason" maxlength="500" placeholder="@lang('Reason')" required>
+                            <button type="submit" class="btn btn-outline-danger portal-icon-btn">@lang('Request void')</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @foreach ($order->voids as $void)
+            <div class="alert alert-warning">
+                <strong>@lang('Void requests'): {{ $void->status->label() }}</strong>
+                <div>{{ $void->reason }}</div>
+                @if ($void->rejection_reason)
+                    <div>@lang('Rejection reason'): {{ $void->rejection_reason }}</div>
+                @endif
+                <div class="small">{{ $void->requestedBy->name }} · {{ $local($void->requested_at) }} @if ($void->authorizedBy) → {{ $void->authorizedBy->name }} · {{ $local($void->resolved_at) }} @endif</div>
+            </div>
+        @endforeach
+
+        @if ($order->labors->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Labor')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->labors as $labor)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>{{ $labor->jobType->name }} <span class="small text-body-secondary">{{ $labor->note }}</span></span>
+                        <span class="text-nowrap">{{ $labor->applied_rate }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->materialIssues->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Materials')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->materialIssues->flatMap->materialIssueLines as $line)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>
+                            {{ $line->batch->purchaseOrderLine->item->name }}
+                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position ? __($line->position) : '' }}</span>
+                        </span>
+                        <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ $line->unit_cost }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->materialReturns->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Returned material')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->materialReturns as $return)
+                    <li class="list-group-item bg-surface">
+                        @foreach ($return->materialReturnLines as $returnLine)
+                            <div>{{ $returnLine->materialIssueLine->batch->purchaseOrderLine->item->name }} · {{ (float) $returnLine->quantity }} · {{ $returnLine->status->label() }}</div>
+                        @endforeach
+                        <div class="small text-body-secondary">{{ $local($return->date) }} · {{ $return->user->name }} · {{ $return->reason }}</div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->pauses->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Pauses')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->pauses as $pause)
+                    <li class="list-group-item bg-surface">
+                        {{ __($pause->reason) }}
+                        <div class="small text-body-secondary">{{ $local($pause->started_at) }} → {{ $local($pause->finished_at) }} @if ($pause->finished_at) ({{ (int) round($pause->started_at->diffInMinutes($pause->finished_at)) }} min) @endif</div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->externalExpenses->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('External expenses')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->externalExpenses as $expense)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>
+                            {{ $expense->description }} {{ $expense->invoice_number }}
+                            @if ($expense->file_url)
+                                <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('service-orders.invoice', $expense) }}" target="_blank"><i class="fa-solid fa-image"></i>@lang('Invoice')</a>
+                            @endif
+                            <span class="d-block small text-body-secondary">{{ $expense->registeredBy->name }} · {{ $local($expense->registered_at) }} @if ($expense->resolvedBy) → {{ $expense->resolvedBy->name }} @endif</span>
+                        </span>
+                        <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span><span class="d-block small text-wrap">{{ $expense->rejection_reason }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
 
         @foreach ($order->serviceOrderChecklists as $checklist)
             <h2 class="h6 fw-semibold">@lang('Checklist') · {{ $checklist->stage->label() }}</h2>
@@ -57,6 +170,13 @@
 
         @if ($order->locationEvents->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Location')</h2>
+            @php($points = $order->locationEvents->whereNotNull('latitude')->values())
+            @if ($points->isNotEmpty())
+                <div class="portal-map rounded-3 border mb-2" data-order-map="{{ json_encode([
+                    'workshop' => $order->workshop->latitude !== null ? ['latitude' => (float) $order->workshop->latitude, 'longitude' => (float) $order->workshop->longitude, 'radius' => $order->workshop->radius_meters] : null,
+                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)]),
+                ]) }}"></div>
+            @endif
             <ul class="list-group mb-3">
                 @foreach ($order->locationEvents as $event)
                     <li class="list-group-item bg-surface">
@@ -64,7 +184,9 @@
                         @if ($event->distance_meters !== null)
                             · {{ round((float) $event->distance_meters) }} m
                         @endif
-                        · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
+                        @if ($event->latitude !== null)
+                            · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
+                        @endif
                         <div class="small text-body-secondary">{{ $local($event->device_date) }} {{ $event->comment }}</div>
                     </li>
                 @endforeach
@@ -72,5 +194,6 @@
         @endif
 
         <a class="btn btn-link portal-icon-btn" href="{{ route('service-orders.index') }}">@lang('Back')</a>
+        <a class="btn btn-link portal-icon-btn" href="{{ route('vehicles.history', $order->serviceRequest->vehicle) }}">@lang('Vehicle history')</a>
     </div>
 @endsection
