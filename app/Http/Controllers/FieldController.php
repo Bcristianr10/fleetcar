@@ -119,7 +119,7 @@ class FieldController extends Controller
             ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
                 'type' => OfflineOperationTypeEnum::OdometerReading->value,
                 'vehicle_id' => $reading->vehicle_id,
-                'details' => "{$reading->km} km · {$reading->status->label()}",
+                'details' => trim("{$reading->km} km · {$reading->status->label()} {$reading->rejection_reason}"),
                 'device_date' => $reading->date->toIso8601String(),
             ]);
     }

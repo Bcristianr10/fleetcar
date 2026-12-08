@@ -127,6 +127,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
         Route::get('notifications', 'index')->name('notifications.index');
         Route::post('notifications/{message}/handle', 'handle')->name('notifications.handle');
+        Route::post('notifications/{message}/read', 'read')->name('notifications.read');
     });
 
     Route::get('indicators', [IndicatorController::class, 'index'])->middleware($can(PermissionsEnum::ViewIndicators))->name('indicators.index');

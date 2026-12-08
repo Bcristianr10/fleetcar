@@ -7,6 +7,7 @@ use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\Batch;
 use App\Models\Vehicle;
+use App\Models\SystemSetting;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -54,13 +55,29 @@ class TriggerAlerts
                 'id' => $batch->id, 'item' => $batch->purchaseOrderLine->item->name, 'date' => $batch->expires_on->format('d/m/Y'),
             ])));
 
+        $this->scheduleMileageWarranties($warranties);
+
         Vehicle::whereBetween('warranty_until_date', [today()->toDateString(), today()->addDays((int) $warranties->lead_days)->endOfDay()])->get()
             ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, $vehicle->warranty_until_date, __('The warranty of :plate ends on :date.', [
                 'plate' => $vehicle->plate, 'date' => $vehicle->warranty_until_date->format('d/m/Y'),
             ])));
     }
 
-    private function schedule(Model $type, Model $entity, Carbon $dueOn, string $message): void
+    /** Garantías a punto de agotarse por kilometraje. */
+    private function scheduleMileageWarranties(Model $warranties): void
+    {
+        $margin = (int) (SystemSetting::find('warranty_warning_km')?->value ?? 1000);
+
+        Vehicle::whereNotNull('warranty_until_km')
+            ->whereColumn('current_km', '<=', 'warranty_until_km')
+            ->whereRaw('warranty_until_km - current_km <= ?', [$margin])
+            ->where(fn ($query) => $query->whereNull('warranty_until_date')->orWhereDate('warranty_until_date', '>=', today()))->get()
+            ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, null, __('The warranty of :plate ends at :km km.', [
+                'plate' => $vehicle->plate, 'km' => $vehicle->warranty_until_km,
+            ])));
+    }
+
+    private function schedule(Model $type, Model $entity, ?Carbon $dueOn, string $message): void
     {
         if ($type->active === false) {
             return;

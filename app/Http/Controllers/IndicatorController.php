@@ -26,9 +26,17 @@ class IndicatorController extends Controller
             'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
             'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', $month)->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),
             'pauses' => Pause::whereBetween('started_at', $range)->get()->countBy('reason')->sortDesc()->take(10),
-            'jobTimes' => ServiceOrderLabor::with(['jobType', 'serviceOrder'])
+            // El tiempo de la orden se reparte según la duración estimada de cada trabajo.
+            'jobTimes' => ServiceOrderLabor::with(['jobType', 'serviceOrder.labors.jobType'])
                 ->whereHas('serviceOrder', fn ($query) => $query->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range))
-                ->get()->groupBy('jobType.name')->map(fn ($labors): int => (int) round($labors->avg('serviceOrder.net_minutes'))),
+                ->get()->groupBy('jobType.name')->map(fn ($labors): int => (int) round($labors->avg(function (ServiceOrderLabor $labor): float {
+                    $order = $labor->serviceOrder;
+                    $estimated = $order->labors->sum(fn (ServiceOrderLabor $other): int => (int) $other->jobType->estimated_duration_minutes);
+
+                    return $estimated > 0
+                        ? $order->net_minutes * (int) $labor->jobType->estimated_duration_minutes / $estimated
+                        : $order->net_minutes / $order->labors->count();
+                }))),
         ]);
     }
 

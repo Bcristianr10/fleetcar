@@ -48,6 +48,9 @@
             <div class="alert alert-warning">
                 <strong>@lang('Void requests'): {{ $void->status->label() }}</strong>
                 <div>{{ $void->reason }}</div>
+                @if ($void->rejection_reason)
+                    <div>@lang('Rejection reason'): {{ $void->rejection_reason }}</div>
+                @endif
                 <div class="small">{{ $void->requestedBy->name }} · {{ $local($void->requested_at) }} @if ($void->authorizedBy) → {{ $void->authorizedBy->name }} · {{ $local($void->resolved_at) }} @endif</div>
             </div>
         @endforeach
@@ -117,7 +120,7 @@
                             @endif
                             <span class="d-block small text-body-secondary">{{ $expense->registeredBy->name }} · {{ $local($expense->registered_at) }} @if ($expense->resolvedBy) → {{ $expense->resolvedBy->name }} @endif</span>
                         </span>
-                        <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span></span>
+                        <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span><span class="d-block small text-wrap">{{ $expense->rejection_reason }}</span></span>
                     </li>
                 @endforeach
             </ul>

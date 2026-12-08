@@ -32,7 +32,7 @@
                                             <a href="{{ route('voids.show', $void) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Authorize')" title="@lang('Authorize')">
                                                 <i class="fa-solid fa-check"></i>
                                             </a>
-                                            <form method="post" action="{{ route('voids.reject', $void) }}" data-confirm="{{ __('Reject') }}: {{ $void->reason }}" data-confirm-button="@lang('Reject')">
+                                            <form method="post" action="{{ route('voids.reject', $void) }}" data-confirm="{{ __('Reject') }}: {{ $void->reason }}" data-confirm-button="@lang('Reject')" data-confirm-reason>
                                                 @csrf
                                                 <button type="submit" class="btn btn-sm portal-action portal-action-danger" aria-label="@lang('Reject')" title="@lang('Reject')">
                                                     <i class="fa-solid fa-xmark"></i>

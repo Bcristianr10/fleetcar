@@ -36,7 +36,7 @@ class VoidController extends Controller
 
     public function reject(Request $request, ServiceOrderVoid $void, VoidActions $voids): RedirectResponse
     {
-        $voids->reject($void, $request->user());
+        $voids->reject($void, $request->user(), $request->validate(['reason' => ['required', 'string', 'max:500']], attributes: ['reason' => __('Reason')])['reason']);
 
         return to_route('voids.index')->with('success', __('Request rejected.'));
     }

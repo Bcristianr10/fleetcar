@@ -16,6 +16,7 @@ class SystemSettingSeeder extends Seeder
             'gps_max_accuracy_m' => ['50', 'Maximum GPS accuracy to consider a location valid'],
             'checklist_required' => ['1', 'Require check-in and check-out checklists'],
             'min_evidence_photos' => ['2', 'Minimum photos at the end of a service order'],
+            'warranty_warning_km' => ['1000', 'Kilometers before the end of a warranty to raise the alert'],
             'expense_approval_amount' => ['0', 'External expenses from this amount require approval (0: all of them)'],
         ];
 

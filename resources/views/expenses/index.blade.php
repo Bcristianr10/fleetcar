@@ -37,7 +37,7 @@
                                     <td class="text-end">
                                         <div class="d-inline-flex gap-1">
                                             @foreach (['approve' => [__('Approve'), 'fa-check', 'primary'], 'reject' => [__('Reject'), 'fa-xmark', 'danger']] as $action => [$label, $icon, $color])
-                                                <form method="post" action="{{ route("expenses.{$action}", $expense) }}" data-confirm="{{ $label }}: {{ $expense->description }} ({{ $expense->amount }})" data-confirm-button="{{ $label }}">
+                                                <form method="post" action="{{ route("expenses.{$action}", $expense) }}" data-confirm="{{ $label }}: {{ $expense->description }} ({{ $expense->amount }})" data-confirm-button="{{ $label }}" @if ($action === 'reject') data-confirm-reason @endif>
                                                     @csrf
                                                     <button type="submit" class="btn btn-sm portal-action portal-action-{{ $color }}" aria-label="{{ $label }}" title="{{ $label }}">
                                                         <i class="fa-solid {{ $icon }}"></i>

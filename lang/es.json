@@ -513,5 +513,11 @@
     "Close this order without receiving the rest?": "¿Cerrar esta orden sin recibir el resto?",
     "Close pending balance": "Cerrar saldo pendiente",
     "Stock depleted": "Existencias agotadas",
-    ":item (batch #:batch) is out of stock in :workshop: :quantity.": ":item (lote #:batch) se agotó en :workshop: :quantity."
+    ":item (batch #:batch) is out of stock in :workshop: :quantity.": ":item (lote #:batch) se agotó en :workshop: :quantity.",
+    "Expense resolved": "Gasto resuelto",
+    "Your expense \":description\" is now :status.": "Su gasto \":description\" quedó :status.",
+    "Mark as read": "Marcar como leído",
+    "Mark as handled for everyone?": "¿Marcar como atendida para todos?",
+    "The warranty of :plate ends at :km km.": "La garantía de :plate termina a los :km km.",
+    "Warranty warning (km before the limit)": "Aviso de garantía (km antes del límite)"
 }

@@ -19,24 +19,35 @@
                         </thead>
                         <tbody>
                             @foreach ($messages as $message)
-                                @php($pending = $message->read_at === null && $message->alert?->status === \App\Enums\AlertStatusEnum::Triggered)
+                                @php($unread = $message->read_at === null)
+                                @php($open = $message->alert?->status === \App\Enums\AlertStatusEnum::Triggered)
                                 <tr>
                                     <td>
-                                        <div @class(['fw-semibold' => $pending])>{{ __($message->alert?->alertType->name) }}</div>
+                                        <div @class(['fw-semibold' => $unread])>{{ __($message->alert?->alertType->name) }}</div>
                                         <div class="small text-body-secondary">{{ $message->alert?->message }}</div>
                                     </td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $message->sent_at?->timestamp }}">{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</td>
                                     <td class="text-end">
-                                        @if ($pending)
-                                            <form method="post" action="{{ route('notifications.handle', $message) }}">
-                                                @csrf
-                                                <button type="submit" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Mark as handled')" title="@lang('Mark as handled')">
-                                                    <i class="fa-solid fa-check"></i>
-                                                </button>
-                                            </form>
-                                        @else
-                                            <span class="badge rounded-pill bg-success-subtle text-success-emphasis"><i class="fa-solid fa-check me-1"></i>@lang('Handled')</span>
-                                        @endif
+                                        <div class="d-inline-flex gap-1">
+                                            @if ($unread)
+                                                <form method="post" action="{{ route('notifications.read', $message) }}">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Mark as read')" title="@lang('Mark as read')">
+                                                        <i class="fa-solid fa-envelope-open"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            @if ($open)
+                                                <form method="post" action="{{ route('notifications.handle', $message) }}" data-confirm="{{ __('Mark as handled for everyone?') }} {{ $message->alert->message }}" data-confirm-button="@lang('Mark as handled')">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Mark as handled')" title="@lang('Mark as handled')">
+                                                        <i class="fa-solid fa-check"></i>
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-self-center"><i class="fa-solid fa-check me-1"></i>@lang('Handled')</span>
+                                            @endif
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

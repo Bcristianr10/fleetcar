@@ -97,11 +97,11 @@ class VoidActions
         });
     }
 
-    public function reject(ServiceOrderVoid $void, User $approver): void
+    public function reject(ServiceOrderVoid $void, User $approver, string $reason): void
     {
-        DB::transaction(function () use ($void, $approver): void {
+        DB::transaction(function () use ($void, $approver, $reason): void {
             [$void, $order] = $this->lockPending($void);
-            $void->update(['status' => VoidStatusEnum::Rejected, 'authorized_by_id' => $approver->id, 'resolved_at' => now()]);
+            $void->update(['status' => VoidStatusEnum::Rejected, 'authorized_by_id' => $approver->id, 'resolved_at' => now(), 'rejection_reason' => $reason]);
 
             ActivityLog::record($void, ActivityActionEnum::Reject);
             $this->notifyResolution($void, $order);
@@ -166,7 +166,7 @@ class VoidActions
 
     private function notifyResolution(ServiceOrderVoid $void, ServiceOrder $order): void
     {
-        $this->notifier->raise(AlertTypeEnum::VoidResolved, $void, __('The void request of order #:id is now :status.', ['id' => $order->id, 'status' => $void->status->label()]), $void->requestedBy);
+        $this->notifier->raise(AlertTypeEnum::VoidResolved, $void, trim(__('The void request of order #:id is now :status.', ['id' => $order->id, 'status' => $void->status->label()]).' '.$void->rejection_reason), $void->requestedBy);
     }
 
     private function ensureNotFinal(ServiceOrder $order): void

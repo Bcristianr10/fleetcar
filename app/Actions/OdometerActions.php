@@ -64,14 +64,14 @@ class OdometerActions
     }
 
     /** Decisión del aprobador sobre una lectura sospechosa. */
-    public function resolve(OdometerReading $reading, bool $approve): void
+    public function resolve(OdometerReading $reading, bool $approve, ?string $reason = null): void
     {
-        DB::transaction(function () use ($reading, $approve): void {
+        DB::transaction(function () use ($reading, $approve, $reason): void {
             $reading = OdometerReading::query()->lockForUpdate()->findOrFail($reading->id);
 
             abort_unless($reading->status === OdometerReadingStatusEnum::Suspicious, 409);
 
-            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected]);
+            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected, 'rejection_reason' => $reason]);
 
             if ($approve) {
                 $this->accept(Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id), $reading);
@@ -85,9 +85,9 @@ class OdometerActions
 
             ActivityLog::record($reading, $approve ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
 
-            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, __(':plate: your reading of :km km is now :status.', [
+            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, trim(__(':plate: your reading of :km km is now :status.', [
                 'plate' => $reading->vehicle->plate, 'km' => $reading->km, 'status' => $reading->status->label(),
-            ]), $reading->user);
+            ]).' '.$reason), $reading->user);
         });
     }
 

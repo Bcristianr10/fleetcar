@@ -45,6 +45,7 @@ class SystemSettingResource extends Resource
     {
         return match ($key) {
             'max_daily_km' => __('Maximum km per day'),
+            'warranty_warning_km' => __('Warranty warning (km before the limit)'),
             'notification_retries' => __('Notification retries'),
             'gps_max_accuracy_m' => __('Maximum GPS accuracy (meters)'),
             'checklist_required' => __('Checklists required'),
