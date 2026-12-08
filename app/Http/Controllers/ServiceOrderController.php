@@ -53,6 +53,15 @@ class ServiceOrderController extends Controller
         ]);
     }
 
+    /** Informe para el cliente, sin costos internos; el navegador lo guarda como PDF. */
+    public function report(Request $request, ServiceOrder $order): View
+    {
+        $this->authorizeOrder($request, $order);
+
+        return view('service-orders.print', ['order' => $order->load(['company', 'workshop', 'serviceRequest.vehicle', 'serviceRequest.mechanic', 'labors.jobType',
+            'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialIssues.materialIssueLines.materialReturnLines', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures'])]);
+    }
+
     /** Si el mecánico no puede seguir, la oficina pasa la orden a otro del mismo taller. */
     public function reassign(Request $request, ServiceOrder $order): RedirectResponse
     {

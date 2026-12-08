@@ -5,6 +5,10 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
 
+        @if ($order->finished_at)
+            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
+        @endif
+
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Status') => $order->status->label(), __('Mechanics') => $order->serviceRequest->mechanic->name, __('Start') => $local($order->started_at),

@@ -108,6 +108,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewServiceOrders))->controller(ServiceOrderController::class)->group(function (): void {
         Route::get('service-orders', 'index')->name('service-orders.index');
         Route::get('service-orders/{order}', 'show')->name('service-orders.show');
+        Route::get('service-orders/{order}/print', 'report')->name('service-orders.print');
         Route::controller(WarrantyController::class)->group(function () {
             Route::get('service-orders/warranty/{serviceRequest}', 'show')->name('service-orders.warranty');
             Route::post('service-orders/warranty/{serviceRequest}/files', 'store')->name('service-orders.warranty-files');
