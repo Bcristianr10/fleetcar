@@ -15,9 +15,10 @@ class SendWebPush implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public User $user, public Alert $alert) {}
+    public function __construct(public User $user, public Alert $alert, public ?string $title = null) {}
 
-    public function handle(): void
+    /** @return int Dispositivos que aceptaron el envío. */
+    public function handle(): int
     {
         $webPush = new WebPush(['VAPID' => [
             'subject' => config('services.webpush.subject'),
@@ -25,7 +26,7 @@ class SendWebPush implements ShouldQueue
             'privateKey' => config('services.webpush.private_key'),
         ]]);
         $payload = json_encode([
-            'title' => __($this->alert->alertType->name, locale: $this->user->locale),
+            'title' => $this->title ?? __($this->alert->alertType->name, locale: $this->user->locale),
             'body' => $this->alert->message,
             'url' => route('notifications.index', absolute: false),
         ]);
@@ -36,11 +37,17 @@ class SendWebPush implements ShouldQueue
             'contentEncoding' => 'aes128gcm',
         ]), $payload));
 
+        $delivered = 0;
+
         foreach ($webPush->flush() as $report) {
+            $delivered += (int) $report->isSuccess();
+
             // El navegador retiró el permiso o desinstaló la app.
             if ($report->isSubscriptionExpired()) {
                 PushSubscription::where('endpoint_hash', hash('sha256', $report->getEndpoint()))->delete();
             }
         }
+
+        return $delivered;
     }
 }

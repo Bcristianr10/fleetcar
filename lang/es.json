@@ -565,5 +565,18 @@
     "Customer report": "Informe para el cliente",
     "Total": "Total",
     "Average": "Promedio",
-    "Last 6 months": "Últimos 6 meses"
+    "Last 6 months": "Últimos 6 meses",
+    "Test notification": "Notificación de prueba",
+    "Send test notification": "Enviar notificación de prueba",
+    "Send": "Enviar",
+    "Recipient": "Destinatario",
+    "Title": "Título",
+    "Channels": "Canales",
+    "In the application": "En la aplicación",
+    "Device notification": "Notificación en el dispositivo",
+    "Saved in the application notifications.": "Guardada en las notificaciones de la aplicación.",
+    "The push keys are not configured.": "Las claves de notificaciones push no están configuradas.",
+    "This user has not enabled notifications on any device.": "Este usuario no ha activado las notificaciones en ningún dispositivo.",
+    "Device notification sent to :count devices.": "Notificación enviada a :count dispositivos.",
+    "Email sent to :email (mailer: :mailer).": "Correo enviado a :email (envío: :mailer)."
 }

@@ -22,6 +22,7 @@ enum AlertTypeEnum: string
     case StockDepleted = 'STOCK_DEPLETED';
     case SyncResolved = 'SYNC_RESOLVED';
     case NotificationFailed = 'NOTIFICATION_FAILED';
+    case Test = 'TEST';
 
     /** Nombre guardado en la base (en inglés; se traduce al mostrar). */
     public function title(): string
@@ -44,6 +45,7 @@ enum AlertTypeEnum: string
             self::StockDepleted => 'Stock depleted',
             self::SyncResolved => 'Sync conflict resolved',
             self::NotificationFailed => 'Notification could not be sent',
+            self::Test => 'Test notification',
         };
     }
 
@@ -52,7 +54,7 @@ enum AlertTypeEnum: string
         return match ($this) {
             self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending => RolesEnum::Approver,
             self::OdometerResolved, self::SyncResolved, self::VoidResolved, self::ExpenseResolved => RolesEnum::Mechanic,
-            self::NotificationFailed => RolesEnum::Admin,
+            self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,
         };
     }
