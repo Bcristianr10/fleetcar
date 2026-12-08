@@ -29,7 +29,11 @@ class ServiceOrderController extends Controller
     {
         return view('service-orders.index', [
             'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])
-                ->visibleTo($request->user())->latest('id')->get(),
+                ->visibleTo($request->user())
+                ->where(fn ($query) => $query->where('date', '>=', $this->since())
+                    ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
+                ->latest('id')->get(),
+            'since' => $this->since(),
         ]);
     }
 

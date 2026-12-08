@@ -94,8 +94,11 @@ class PurchaseOrderController extends Controller
         return view('purchases.index', [
             'orders' => PurchaseOrder::query()->with(['supplier', 'company', 'workshop'])
                 ->when($status, fn ($query) => $query->where('status', $status))
+                ->where(fn ($query) => $query->where('date', '>=', $this->since())
+                    ->orWhereNotIn('status', [PurchaseOrderStatusEnum::Closed, PurchaseOrderStatusEnum::Cancelled]))
                 ->latest('id')->get(),
             'status' => $status,
+            'since' => $this->since(),
             'routeName' => $routeName,
             'title' => $title,
         ]);

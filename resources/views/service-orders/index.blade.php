@@ -3,6 +3,7 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Service orders')])
+        @include('partials.since-filter')
 
         @if ($serviceRequests->isEmpty())
             @include('partials.empty')
