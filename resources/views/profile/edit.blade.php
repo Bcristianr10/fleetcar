@@ -27,11 +27,47 @@
                                 @endforeach
                             </select>
                         </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch d-flex align-items-center gap-2 py-2">
+                                <input type="checkbox" class="form-check-input mt-0" role="switch" id="email_alerts" name="email_alerts" value="1" @checked($emailAlerts)>
+                                <label class="form-check-label" for="email_alerts">@lang('Receive alerts by email')</label>
+                            </div>
+                        </div>
                         <div class="col-12 d-grid d-md-flex justify-content-md-end">
                             <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                         </div>
                     </div>
                 </form>
+
+                <section class="card bg-surface border rounded-4 mt-3" data-passkey
+                    data-options="{{ route('passkey.registration-options', absolute: false) }}" data-url="{{ route('passkey.store', absolute: false) }}"
+                    data-token="{{ csrf_token() }}" data-default-name="@lang('My device')"
+                    data-failed="@lang('Could not create the access key.')" data-exists="@lang('This device already has an access key.')">
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold"><i class="fa-solid fa-fingerprint me-2"></i>@lang('Access keys')</h2>
+                        <p class="small text-body-secondary">@lang('Sign in with Face ID or fingerprint, without Microsoft. Create one on each device you use.')</p>
+
+                        @foreach ($passkeys as $passkey)
+                            <div class="d-flex align-items-center gap-2 border-bottom py-2">
+                                <div class="me-auto min-w-0">
+                                    <div class="fw-semibold text-break">{{ $passkey->name }}</div>
+                                    <div class="small text-body-secondary">@lang('Last used: :date', ['date' => $passkey->last_used_at?->diffForHumans() ?? __('Never')])</div>
+                                </div>
+                                <button type="button" class="btn portal-action portal-action-danger" data-passkey-delete="{{ route('passkey.destroy', $passkey, false) }}"
+                                    aria-label="@lang('Delete') {{ $passkey->name }}" title="@lang('Delete')">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        @endforeach
+
+                        <label class="form-label mt-3" for="passkey-name">@lang('Device name')</label>
+                        <input type="text" class="form-control mb-2" id="passkey-name" maxlength="255" data-passkey-name placeholder="@lang('My device')">
+                        <div class="alert alert-danger py-2 px-3 small d-none" role="alert" data-passkey-error></div>
+                        <div class="d-grid d-md-flex justify-content-md-end">
+                            <button type="button" class="btn btn-outline-primary portal-icon-btn" data-passkey-register>@lang('Create access key')</button>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>

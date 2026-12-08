@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Enums;
+
+/** Tipos de alerta del sistema. Se crean en `alert_types` al usarse por primera vez. */
+enum AlertTypeEnum: string
+{
+    case PartReplacement = 'PART_REPLACEMENT';
+    case BatchExpiration = 'BATCH_EXPIRATION';
+    case WarrantyExpiration = 'WARRANTY_EXPIRATION';
+    case IndicatorThreshold = 'INDICATOR_THRESHOLD';
+    case OutsideGeofence = 'OUTSIDE_GEOFENCE';
+    case PurchasePending = 'PURCHASE_PENDING';
+    case PurchaseResolved = 'PURCHASE_RESOLVED';
+    case ExpensePending = 'EXPENSE_PENDING';
+    case OdometerPending = 'ODOMETER_PENDING';
+    case OdometerResolved = 'ODOMETER_RESOLVED';
+    case SyncConflict = 'SYNC_CONFLICT';
+    case SyncResolved = 'SYNC_RESOLVED';
+    case NotificationFailed = 'NOTIFICATION_FAILED';
+
+    /** Nombre guardado en la base (en inglés; se traduce al mostrar). */
+    public function title(): string
+    {
+        return match ($this) {
+            self::PartReplacement => 'Part replacement due',
+            self::BatchExpiration => 'Batch about to expire',
+            self::WarrantyExpiration => 'Vehicle warranty about to expire',
+            self::IndicatorThreshold => 'Indicator above threshold',
+            self::OutsideGeofence => 'Service outside the workshop area',
+            self::PurchasePending => 'Purchase order waiting for approval',
+            self::PurchaseResolved => 'Purchase order resolved',
+            self::ExpensePending => 'Expense waiting for approval',
+            self::OdometerPending => 'Mileage waiting for approval',
+            self::OdometerResolved => 'Mileage reading resolved',
+            self::SyncConflict => 'Sync conflict',
+            self::SyncResolved => 'Sync conflict resolved',
+            self::NotificationFailed => 'Notification could not be sent',
+        };
+    }
+
+    public function targetRole(): RolesEnum
+    {
+        return match ($this) {
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending => RolesEnum::Approver,
+            self::OdometerResolved, self::SyncResolved => RolesEnum::Mechanic,
+            self::NotificationFailed => RolesEnum::Admin,
+            default => RolesEnum::Office,
+        };
+    }
+
+    public function leadDays(): int
+    {
+        return match ($this) {
+            self::PartReplacement => 15,
+            self::BatchExpiration, self::WarrantyExpiration => 30,
+            default => 0,
+        };
+    }
+}

@@ -27,9 +27,13 @@
 
         <div class="d-flex align-items-center gap-2 ms-auto">
             @if (\App\Enums\PortalSectionEnum::Notifications->isVisibleTo($user))
-                <a class="portal-desktop-only btn border-0 portal-icon-btn" href="{{ \App\Enums\PortalSectionEnum::Notifications->url() }}"
+                @php($unread = \App\Models\NotificationMessage::where(['user_id' => $user->id, 'channel' => \App\Enums\ChannelEnum::Push])->whereNull('read_at')->whereHas('alert', fn ($query) => $query->where('status', \App\Enums\AlertStatusEnum::Triggered))->count())
+                <a class="btn border-0 portal-icon-btn position-relative d-inline-flex align-items-center justify-content-center" href="{{ \App\Enums\PortalSectionEnum::Notifications->url() }}"
                     aria-label="@lang('Alerts')" title="@lang('Alerts')">
                     <i class="fa-solid fa-bell"></i>
+                    @if ($unread)
+                        <span class="position-absolute top-0 end-0 badge rounded-pill text-bg-danger">{{ min($unread, 99) }}</span>
+                    @endif
                 </a>
             @endif
 

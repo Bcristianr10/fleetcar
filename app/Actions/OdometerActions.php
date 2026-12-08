@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
+use App\Enums\AlertTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Models\ActivityLog;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Validator;
 /** Reglas de kilometraje (flujo 9). */
 class OdometerActions
 {
-    public function __construct(private FieldControlActions $control) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier) {}
 
     /** Sospechosa si baja el kilometraje o el salto supera el máximo diario. */
     public function validate(Vehicle $vehicle, int $km, CarbonInterface $at): OdometerReadingStatusEnum
@@ -55,6 +56,8 @@ class OdometerActions
 
         if ($reading->status === OdometerReadingStatusEnum::Valid) {
             $this->accept($vehicle, $reading);
+        } else {
+            $this->notifier->raise(AlertTypeEnum::OdometerPending, $reading, __(':plate: :km km is waiting for approval.', ['plate' => $vehicle->plate, 'km' => $reading->km]));
         }
 
         return $reading;
@@ -79,6 +82,10 @@ class OdometerActions
                 ->update(['status' => $approve ? OfflineOperationStatusEnum::Applied : OfflineOperationStatusEnum::Rejected]);
 
             ActivityLog::record($reading, $approve ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
+
+            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, __(':plate: your reading of :km km is now :status.', [
+                'plate' => $reading->vehicle->plate, 'km' => $reading->km, 'status' => $reading->status->label(),
+            ]), $reading->user);
         });
     }
 
@@ -86,6 +93,11 @@ class OdometerActions
     private function accept(Vehicle $vehicle, OdometerReading $reading): void
     {
         if (! $this->validReadings($vehicle)->where('date', '>', $reading->date)->exists()) {
+            // Una lectura aprobada menor que la actual es un cambio de odómetro.
+            if ($reading->km < $vehicle->current_km) {
+                $this->moveAlertsToNewOdometer($vehicle, $reading->km);
+            }
+
             $vehicle->update(['current_km' => $reading->km]);
         }
 
@@ -112,6 +124,17 @@ class OdometerActions
 
         $vehicle->update(['average_daily_km' => round($totalKm / $totalDays, 2)]);
         $this->reschedulePartAlerts($vehicle);
+    }
+
+    /** Conserva la vida útil que le quedaba a cada pieza, medida con el odómetro nuevo. */
+    private function moveAlertsToNewOdometer(Vehicle $vehicle, int $newKm): void
+    {
+        PartAlert::where('vehicle_id', $vehicle->id)->whereNotNull('target_km')
+            ->whereHas('alert', fn ($query) => $query->whereIn('status', [AlertStatusEnum::Scheduled, AlertStatusEnum::Triggered]))->get()
+            ->each(fn (PartAlert $partAlert) => $partAlert->update([
+                'base_km' => $newKm,
+                'target_km' => $newKm + max(0, $partAlert->target_km - $vehicle->current_km),
+            ]));
     }
 
     /** Recalcula la fecha de las alertas pendientes que dependen del kilometraje. */

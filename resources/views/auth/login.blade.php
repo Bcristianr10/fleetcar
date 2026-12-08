@@ -40,6 +40,17 @@
                         </a>
                         <span class="login-muted d-block mt-2">@lang('Exclusive access for company employees')</span>
                     </div>
+
+                    <div class="text-center d-none" data-passkey data-options="{{ route('passkey.login-options', absolute: false) }}"
+                        data-url="{{ route('passkey.login', absolute: false) }}" data-token="{{ csrf_token() }}"
+                        data-failed="@lang('Could not sign in with your device.')">
+                        <button type="button" class="btn btn-passkey" data-passkey-login
+                            aria-label="@lang('Sign in with Face ID or fingerprint')" title="@lang('Sign in with Face ID or fingerprint')">
+                            <i class="fa-solid fa-fingerprint"></i>
+                        </button>
+                        <span class="login-muted d-block mt-2">@lang('Face ID or fingerprint')</span>
+                        <div class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none" role="alert" data-passkey-error></div>
+                    </div>
                 </div>
             </div>
         </div>

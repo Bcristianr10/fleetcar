@@ -141,6 +141,9 @@ class CatalogController extends Controller
             attributes: $fields->map(fn (array $field): string => $field['label'])->all());
 
         DB::transaction(function () use ($request, $record, $fields, $data): void {
+            $isNew = ! $record->exists;
+            $old = $isNew ? null : $record->attributesToArray();
+
             $record->fill($fields->whereNotIn('type', ['multiple', 'rows'])->map(fn (array $field, string $name) => $field['type'] === 'checkbox' ? $request->boolean($name) : ($data[$name] ?? null))->all())->save();
 
             $fields->where('type', 'multiple')->each(fn (array $field, string $name) => $record->{$name}()->sync($data[$name] ?? []));
@@ -148,6 +151,8 @@ class CatalogController extends Controller
             if ($record instanceof ChecklistTemplate) {
                 $this->syncPoints($record, $data['points']);
             }
+
+            ActivityLog::record($record, $isNew ? ActivityActionEnum::Create : ActivityActionEnum::Update, $old, $record->attributesToArray());
         });
 
         return to_route("{$section->value}.index")->with('success', __('Saved successfully.'));

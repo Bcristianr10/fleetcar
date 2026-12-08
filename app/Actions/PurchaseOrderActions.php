@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\AlertTypeEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Models\ActivityLog;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderActions
 {
+    public function __construct(private Notifier $notifier) {}
+
     /**
      * Crea una orden, o ajusta una pendiente o rechazada (que vuelve a aprobación).
      *
@@ -39,6 +42,7 @@ class PurchaseOrderActions
             $order->purchaseOrderLines()->createMany($data['lines']);
 
             ActivityLog::record($order, $isNew ? ActivityActionEnum::Create : ActivityActionEnum::Update, $old, $this->snapshot($order));
+            $this->notifier->raise(AlertTypeEnum::PurchasePending, $order, __('Purchase order #:id is waiting for approval.', ['id' => $order->id]));
 
             return $order;
         });
@@ -82,6 +86,10 @@ class PurchaseOrderActions
             $locked->update($changes);
 
             ActivityLog::record($locked, $action, $old, ['status' => $locked->status->value]);
+
+            if (in_array($action, [ActivityActionEnum::Approve, ActivityActionEnum::Reject], true)) {
+                $this->notifier->raise(AlertTypeEnum::PurchaseResolved, $locked, __('Purchase order #:id is now :status.', ['id' => $locked->id, 'status' => $locked->status->label()]), User::find($locked->created_by));
+            }
         });
     }
 

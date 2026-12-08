@@ -7,7 +7,9 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
+use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OdometerReadingController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
@@ -96,6 +98,14 @@ Route::middleware('auth')->group(function (): void {
         Route::post('odometer-readings/{reading}/approve', 'approve')->name('odometer-readings.approve');
         Route::post('odometer-readings/{reading}/reject', 'reject')->name('odometer-readings.reject');
     });
+
+    Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
+        Route::get('notifications', 'index')->name('notifications.index');
+        Route::post('notifications/{message}/handle', 'handle')->name('notifications.handle');
+    });
+
+    Route::get('indicators', [IndicatorController::class, 'index'])->middleware($can(PermissionsEnum::ViewIndicators))->name('indicators.index');
+    Route::put('indicators/{indicator}', [IndicatorController::class, 'update'])->middleware($can(PermissionsEnum::ManageIndicators))->name('indicators.update');
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {
         $sections = $group->sectionsFor(auth()->user());
