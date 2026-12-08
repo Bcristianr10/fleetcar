@@ -82,7 +82,7 @@
     </div>
 
     <div class="modal fade" id="mileage-modal" tabindex="-1" aria-labelledby="mileage-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-mileage-form>
                 <div class="modal-header">
                     <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record mileage') <span data-plate></span></h2>
@@ -178,7 +178,7 @@
     </div>
 
     <div class="modal fade" id="return-modal" tabindex="-1" aria-labelledby="return-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-return-form>
                 <div class="modal-header">
                     <h2 class="modal-title h6 fw-semibold" id="return-title">@lang('Return material')</h2>
@@ -246,7 +246,7 @@
     </div>
 
     <div class="modal fade" id="material-modal" tabindex="-1" aria-labelledby="material-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-material-form data-order-form>
                 <div class="modal-header">
                     <h2 class="modal-title h6 fw-semibold" id="material-title">@lang('Material')</h2>
@@ -279,7 +279,7 @@
     </div>
 
     <div class="modal fade" id="expense-modal" tabindex="-1" aria-labelledby="expense-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-expense-form data-order-form>
                 <div class="modal-header">
                     <h2 class="modal-title h6 fw-semibold" id="expense-title">@lang('External expense')</h2>
