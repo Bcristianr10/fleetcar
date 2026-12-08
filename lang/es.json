@@ -442,5 +442,17 @@
     "Condition": "Estado",
     "The server could not process this action.": "El servidor no pudo procesar esta acción.",
     "Finish the work before signing.": "Finalice el trabajo antes de firmar.",
-    "The signature is required to close the order.": "La firma es obligatoria para cerrar la orden."
+    "The signature is required to close the order.": "La firma es obligatoria para cerrar la orden.",
+    "Vehicle history": "Hoja de vida",
+    "Average km per day": "Promedio de km por día",
+    "Services": "Servicios",
+    "Installed parts": "Piezas instaladas",
+    "Attachments": "Adjuntos",
+    "No attachments yet.": "Aún no hay adjuntos.",
+    "File": "Archivo",
+    "Upload": "Subir",
+    "Labor": "Mano de obra",
+    "Materials": "Materiales",
+    "Returned material": "Material devuelto",
+    "Pauses": "Pausas"
 }

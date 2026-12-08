@@ -17,6 +17,82 @@
             </dl>
         </div>
 
+        @foreach ($order->voids as $void)
+            <div class="alert alert-warning">
+                <strong>@lang('Void requests'): {{ $void->status->label() }}</strong>
+                <div>{{ $void->reason }}</div>
+                <div class="small">{{ $void->requestedBy->name }} · {{ $local($void->requested_at) }} @if ($void->authorizedBy) → {{ $void->authorizedBy->name }} · {{ $local($void->resolved_at) }} @endif</div>
+            </div>
+        @endforeach
+
+        @if ($order->labors->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Labor')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->labors as $labor)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>{{ $labor->jobType->name }} <span class="small text-body-secondary">{{ $labor->note }}</span></span>
+                        <span class="text-nowrap">{{ $labor->applied_rate }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->materialIssues->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Materials')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->materialIssues->flatMap->materialIssueLines as $line)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>
+                            {{ $line->batch->purchaseOrderLine->item->name }}
+                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position }}</span>
+                        </span>
+                        <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ $line->unit_cost }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->materialReturns->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Returned material')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->materialReturns as $return)
+                    <li class="list-group-item bg-surface">
+                        @foreach ($return->materialReturnLines as $returnLine)
+                            <div>{{ $returnLine->materialIssueLine->batch->purchaseOrderLine->item->name }} · {{ (float) $returnLine->quantity }} · {{ $returnLine->status->label() }}</div>
+                        @endforeach
+                        <div class="small text-body-secondary">{{ $local($return->date) }} · {{ $return->user->name }} · {{ $return->reason }}</div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->pauses->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Pauses')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->pauses as $pause)
+                    <li class="list-group-item bg-surface">
+                        {{ $pause->reason }}
+                        <div class="small text-body-secondary">{{ $local($pause->started_at) }} → {{ $local($pause->finished_at) }} @if ($pause->finished_at) ({{ (int) round($pause->started_at->diffInMinutes($pause->finished_at)) }} min) @endif</div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->externalExpenses->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('External expenses')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->externalExpenses as $expense)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>
+                            {{ $expense->description }} {{ $expense->invoice_number }}
+                            <span class="d-block small text-body-secondary">{{ $expense->registeredBy->name }} · {{ $local($expense->registered_at) }} @if ($expense->resolvedBy) → {{ $expense->resolvedBy->name }} @endif</span>
+                        </span>
+                        <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
         @foreach ($order->serviceOrderChecklists as $checklist)
             <h2 class="h6 fw-semibold">@lang('Checklist') · {{ $checklist->stage->label() }}</h2>
             <ul class="list-group mb-3">
@@ -74,5 +150,6 @@
         @endif
 
         <a class="btn btn-link portal-icon-btn" href="{{ route('service-orders.index') }}">@lang('Back')</a>
+        <a class="btn btn-link portal-icon-btn" href="{{ route('vehicles.history', $order->serviceRequest->vehicle) }}">@lang('Vehicle history')</a>
     </div>
 @endsection

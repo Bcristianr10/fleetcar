@@ -9,7 +9,6 @@ use Illuminate\Support\Collection;
 enum PortalSectionEnum: string
 {
     case Field = 'field';
-    case Requests = 'requests';
     case Approvals = 'approvals';
     case Purchases = 'purchases';
     case Receipts = 'receipts';
@@ -39,7 +38,6 @@ enum PortalSectionEnum: string
             self::Expenses => __('Expenses'),
             self::OdometerReadings => __('Mileage'),
             self::Voids => __('Voids'),
-            self::Requests => __('Requests'),
             self::Approvals => __('Approvals'),
             self::ServiceOrders => __('Orders'),
             self::Scan => __('Scan'),
@@ -67,7 +65,6 @@ enum PortalSectionEnum: string
             self::Expenses => 'fa-receipt',
             self::OdometerReadings => 'fa-gauge-high',
             self::Voids => 'fa-ban',
-            self::Requests => 'fa-clipboard-list',
             self::Approvals => 'fa-circle-check',
             self::ServiceOrders => 'fa-screwdriver-wrench',
             self::Scan => 'fa-qrcode',
@@ -125,7 +122,6 @@ enum PortalSectionEnum: string
             self::Expenses => PermissionsEnum::ApproveExpenses,
             self::OdometerReadings => PermissionsEnum::ApproveOdometerReadings,
             self::Voids => PermissionsEnum::ApproveVoids,
-            self::Requests => PermissionsEnum::ViewRequests,
             self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
             self::Purchases => PermissionsEnum::ViewPurchaseOrders,
             self::Receipts => PermissionsEnum::ReceiveGoods,

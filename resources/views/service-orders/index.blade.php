@@ -31,7 +31,9 @@
                                                 <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
                                             </a>
                                         @else
-                                            {{ $serviceRequest->vehicle->plate }}
+                                            <a class="d-inline-flex align-items-center gap-2 portal-icon-btn text-decoration-none" href="{{ route('service-orders.warranty', $serviceRequest) }}">
+                                                <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
+                                            </a>
                                         @endif
                                     </td>
                                     <td>

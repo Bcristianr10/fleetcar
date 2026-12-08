@@ -4,6 +4,8 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\VehicleHistoryController;
+use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
 use App\Http\Controllers\GoodsReceiptController;
@@ -30,7 +32,7 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/', fn () => redirect(auth()->user()->homePath()))->name('home');
-    Route::view('requests', 'requests.index')->middleware('can:'.PermissionsEnum::ViewRequests->value)->name('requests.index');
+
     $can = fn (PermissionsEnum $permission): string => "can:{$permission->value}";
 
     Route::middleware($can(PermissionsEnum::ManagePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
@@ -61,6 +63,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('transfers', 'store')->name('transfers.store');
     });
     Route::get('vehicles', [CatalogController::class, 'index'])->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.index');
+    Route::get('vehicles/{vehicle}/history', VehicleHistoryController::class)->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.history');
     Route::resource('vehicles', CatalogController::class)->except(['index', 'show'])
         ->parameters(['vehicles' => 'id'])->middleware($can(PermissionsEnum::ManageVehicles));
 
@@ -83,6 +86,12 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewServiceOrders))->controller(ServiceOrderController::class)->group(function (): void {
         Route::get('service-orders', 'index')->name('service-orders.index');
         Route::get('service-orders/{order}', 'show')->name('service-orders.show');
+        Route::controller(WarrantyController::class)->group(function () {
+            Route::get('service-orders/warranty/{serviceRequest}', 'show')->name('service-orders.warranty');
+            Route::post('service-orders/warranty/{serviceRequest}/files', 'store')->name('service-orders.warranty-files');
+            Route::get('service-orders/warranty-file/{file}', 'download')->name('service-orders.warranty-file');
+            Route::delete('service-orders/warranty-file/{file}', 'destroy')->middleware('can:'.PermissionsEnum::ManageVehicles->value)->name('service-orders.warranty-file.destroy');
+        });
         Route::get('service-orders/evidence/{evidence}', 'evidence')->name('service-orders.evidence');
         Route::get('service-orders/signature/{signature}', 'signature')->name('service-orders.signature');
     });
