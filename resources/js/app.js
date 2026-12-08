@@ -79,6 +79,25 @@ jQuery(document)
             row.remove();
         }
     })
+    // Orden de compra: solo los artículos del proveedor (si tiene) y el último costo como sugerencia.
+    .on('focus mousedown', 'form[data-supplier-items] select[name$="[item_id]"]', function () {
+        const form = this.closest('form');
+        const items = JSON.parse(form.dataset.supplierItems)[form.querySelector('[name="supplier_id"]').value] ?? [];
+
+        Array.from(this.options).forEach((option) => {
+            const allowed = !option.value || option.selected || !items.length || items.includes(Number(option.value));
+            option.hidden = !allowed;
+            option.disabled = !allowed;
+        });
+    })
+    .on('change', 'form[data-supplier-items] select[name$="[item_id]"]', function () {
+        const cost = jQuery(this).closest('[data-row]').find('input[name$="[estimated_cost]"]');
+        const last = JSON.parse(this.form.dataset.lastCosts)[this.value];
+
+        if (last !== undefined && (!cost.val() || cost.data('suggested'))) {
+            cost.val(last).data('suggested', true);
+        }
+    })
     .on('input', '[data-check-search]', function () {
         const term = this.value.trim().toLowerCase();
         jQuery(this).closest('[data-check-list]').find('label').each((index, label) => jQuery(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));

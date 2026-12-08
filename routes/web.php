@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function (): void {
     });
     Route::middleware($can(PermissionsEnum::ReceiveGoods))->controller(GoodsReceiptController::class)->group(function (): void {
         Route::get('receipts', 'index')->name('receipts.index');
+        Route::get('receipt-labels/{receipt}', [ScanController::class, 'receipt'])->name('receipts.labels');
         Route::get('receipts/{purchase}', 'create')->name('receipts.create');
         Route::post('receipts/{purchase}', 'store')->name('receipts.store');
     });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\PurchaseOrderActions;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Http\Requests\PurchaseOrderRequest;
+use App\Models\Batch;
 use App\Models\Company;
 use App\Models\Item;
 use App\Models\PurchaseOrder;
@@ -28,9 +29,16 @@ class PurchaseOrderController extends Controller
         return $this->list(PurchaseOrderStatusEnum::PendingApproval, 'approvals.index', __('Approvals'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return $this->form(new PurchaseOrder);
+        $order = new PurchaseOrder;
+
+        // Duplicar: copia proveedor, destino y líneas de una orden anterior.
+        if ($source = PurchaseOrder::with('purchaseOrderLines')->find($request->integer('from'))) {
+            $order->fill($source->only(['supplier_id', 'company_id', 'workshop_id']))->setRelation('purchaseOrderLines', $source->purchaseOrderLines);
+        }
+
+        return $this->form($order);
     }
 
     public function edit(PurchaseOrder $purchase): View
@@ -108,6 +116,10 @@ class PurchaseOrderController extends Controller
     {
         return view('purchases.form', [
             'order' => $order,
+            'supplierItems' => Supplier::with('items:id')->where('active', true)->get()->mapWithKeys(fn (Supplier $supplier): array => [$supplier->id => $supplier->items->modelKeys()]),
+            // Costo real de la última recepción de cada artículo.
+            'lastCosts' => Batch::with('purchaseOrderLine:id,item_id')->latest('id')->get()->unique('purchaseOrderLine.item_id')
+                ->mapWithKeys(fn (Batch $batch): array => [$batch->purchaseOrderLine->item_id => $batch->actual_unit_cost]),
             'suppliers' => Supplier::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'companies' => Company::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'workshops' => Workshop::where('active', true)->orderBy('name')->pluck('name', 'id'),

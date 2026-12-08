@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PermissionsEnum;
 use App\Enums\ScanCodeTypeEnum;
 use App\Models\Batch;
+use App\Models\GoodsReceipt;
 use App\Models\Item;
 use App\Models\ScanCode;
 use App\Models\Stock;
@@ -48,14 +49,25 @@ class ScanController extends Controller
             || ($type === ScanCodeTypeEnum::Item && $user->can(PermissionsEnum::ManageItems->value)), 403);
 
         $record = $this->find($type, $id) ?? abort(404);
-        $scan = ScanCode::firstOrCreate(['type' => $type, 'code' => "FC-{$type->value[0]}-{$id}"], ['reference_id' => $id, 'active' => true]);
 
-        return view('scan.label', [
-            'type' => $type,
-            'title' => $this->title($type, $record),
-            'code' => $scan->code,
-            'qr' => QrCode::format('svg')->size(240)->margin(1)->generate($scan->code),
+        return view('scan.label', ['type' => $type, ...$this->makeLabel($type, $record)]);
+    }
+
+    /** Todas las etiquetas de los lotes de una recepción, para imprimirlas juntas. */
+    public function receipt(GoodsReceipt $receipt): View
+    {
+        return view('scan.labels', [
+            'receipt' => $receipt,
+            'labels' => $receipt->batches()->with('purchaseOrderLine.item')->get()->map(fn (Batch $batch): array => $this->makeLabel(ScanCodeTypeEnum::Batch, $batch)),
         ]);
+    }
+
+    /** @return array{title: string, code: string, qr: mixed} */
+    private function makeLabel(ScanCodeTypeEnum $type, Model $record): array
+    {
+        $scan = ScanCode::firstOrCreate(['type' => $type, 'code' => "FC-{$type->value[0]}-{$record->getKey()}"], ['reference_id' => $record->getKey(), 'active' => true]);
+
+        return ['title' => $this->title($type, $record), 'code' => $scan->code, 'qr' => QrCode::format('svg')->size(240)->margin(1)->generate($scan->code)];
     }
 
     private function find(ScanCodeTypeEnum $type, int $id): ?Model
