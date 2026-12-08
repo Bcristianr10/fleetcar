@@ -42,8 +42,10 @@ class SendNotification implements ShouldQueue
             return;
         }
 
-        Mail::raw($message->alert->message, fn ($mail) => $mail->to($destination)
-            ->subject(__($message->template->subject, locale: $message->user->locale)));
+        $locale = $message->user->locale;
+
+        Mail::raw(__($message->template->body, locale: $locale)."\n\n".$message->alert->message, fn ($mail) => $mail->to($destination)
+            ->subject(__($message->template->subject, locale: $locale)));
 
         $message->update(['status' => NotificationStatusEnum::Sent, 'sent_at' => now()]);
     }
