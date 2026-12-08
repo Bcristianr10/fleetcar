@@ -68,6 +68,11 @@ $font-family-base: 'Inter Variable', system-ui, sans-serif;
     --brand-surface: #{$white};
 }
 
+// "only" evita que el navegador del teléfono oscurezca el tema claro por su cuenta.
+[data-bs-theme='light'] {
+    color-scheme: only light;
+}
+
 .bg-surface {
     background-color: var(--brand-surface);
 }
