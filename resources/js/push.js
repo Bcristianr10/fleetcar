@@ -5,6 +5,12 @@ const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'No
 const toBytes = (value) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), (char) => char.charCodeAt(0));
 const current = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
 
+// Algunos teléfonos dejan estos pasos esperando sin responder ni fallar.
+const within = (promise, milliseconds = 20000) => Promise.race([
+    promise,
+    new Promise((resolve, reject) => setTimeout(() => reject(new DOMException('', 'TimeoutError')), milliseconds)),
+]);
+
 const send = async (data, method, body) => {
     const response = await fetch(data.url, {
         method,
@@ -36,6 +42,9 @@ $(document)
         const data = $(this).closest('[data-push]')[0].dataset;
         const error = $(this).closest('[data-push]').find('[data-push-error]').addClass('d-none');
 
+        const button = $(this).prop('disabled', true).prepend('<span class="spinner-border spinner-border-sm me-2" data-push-busy></span>');
+        let step = 'permission';
+
         try {
             if (await Notification.requestPermission() !== 'granted') {
                 error.text(data.denied).removeClass('d-none');
@@ -43,12 +52,19 @@ $(document)
                 return;
             }
 
-            const registration = await navigator.serviceWorker.ready;
-            const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(data.key) });
-            await send(data, 'POST', subscription.toJSON());
+            step = 'service worker';
+            await within(navigator.serviceWorker.register('/sw.js'));
+            const registration = await within(navigator.serviceWorker.ready);
+            step = 'subscribe';
+            const subscription = await within(registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(data.key) }));
+            step = 'server';
+            await within(send(data, 'POST', subscription.toJSON()));
             localStorage.setItem('push-user', data.user);
-        } catch {
-            error.text(data.failed).removeClass('d-none');
+        } catch (exception) {
+            // El paso y el error permiten saber qué falló sin conectar el teléfono a un computador.
+            error.text(`${data.failed} (${step}: ${exception.name} ${exception.message})`).removeClass('d-none');
+        } finally {
+            button.prop('disabled', false).find('[data-push-busy]').remove();
         }
 
         paint();
