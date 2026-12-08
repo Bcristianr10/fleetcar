@@ -394,5 +394,17 @@
     "The warranty of :plate ends on :date.": "La garantía de :plate termina el :date.",
     "Notices that need your attention.": "Avisos que requieren su atención.",
     "Mark as handled": "Marcar como atendida",
-    "Receive alerts by email": "Recibir alertas por correo"
+    "Receive alerts by email": "Recibir alertas por correo",
+    ":indicator of :subject is :value (:month).": ":indicator de :subject es :value (:month).",
+    "Monthly results, updated every day.": "Resultados mensuales, actualizados cada día.",
+    "Month": "Mes",
+    "Threshold": "Umbral",
+    "Manage indicator thresholds": "Gestionar umbrales de indicadores",
+    "Estimated vs actual time": "Tiempo estimado vs real",
+    "Net time by job type": "Tiempo neto por tipo de trabajo",
+    "Cost per vehicle": "Costo por vehículo",
+    "Cost per kilometer": "Costo por kilómetro",
+    "Repeated part failures": "Fallas repetidas de piezas",
+    "Pauses by reason": "Pausas por motivo",
+    "Services outside the workshop area": "Servicios fuera del área del taller"
 }

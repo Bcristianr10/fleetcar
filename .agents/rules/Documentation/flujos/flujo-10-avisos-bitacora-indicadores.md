@@ -37,3 +37,6 @@ Sistema · Servicio de notificaciones · Usuario destinatario.
 
 ## Para el agente de implementación
 Observers o un trait `Auditable` para la bitácora; eventos de dominio → *listener* → `NotificationService`; comando programado `indicators:calculate` y `alerts:trigger`.
+
+## Estado de implementación
+Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación (`/notifications`) y el correo se activa en el perfil. `alerts:trigger` (diario) dispara alertas de piezas, lotes y garantías; `indicators:calculate` (diario) recalcula el mes y el tablero está en `/indicators`. Requiere el cron `php artisan schedule:run`. Pendiente: WhatsApp y push reales (falta proveedor), editar plantillas y pantalla para consultar la bitácora.

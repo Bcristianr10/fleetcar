@@ -39,6 +39,7 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ViewServiceOrders->value,
             PermissionsEnum::ViewVehicles->value,
             PermissionsEnum::ViewIndicators->value,
+            PermissionsEnum::ManageIndicators->value,
             PermissionsEnum::ViewAlerts->value,
         ]);
         Role::findOrCreate(RolesEnum::Approver->value)->givePermissionTo([

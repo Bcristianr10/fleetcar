@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ActivityActionEnum;
+use App\Enums\PermissionsEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Models\ActivityLog;
+use App\Models\Indicator;
+use App\Models\Pause;
+use App\Models\ServiceOrderLabor;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class IndicatorController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $month = $request->date('month', 'Y-m')?->toImmutable()->startOfMonth() ?? CarbonImmutable::today()->startOfMonth();
+        $range = [$month, $month->endOfMonth()];
+
+        return view('indicators.index', [
+            'month' => $month,
+            'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
+            'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', $month)->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),
+            'pauses' => Pause::whereBetween('started_at', $range)->get()->countBy('reason')->sortDesc()->take(10),
+            'jobTimes' => ServiceOrderLabor::with(['jobType', 'serviceOrder'])
+                ->whereHas('serviceOrder', fn ($query) => $query->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range))
+                ->get()->groupBy('jobType.name')->map(fn ($labors): int => (int) round($labors->avg('serviceOrder.net_minutes'))),
+        ]);
+    }
+
+    public function update(Request $request, Indicator $indicator): RedirectResponse
+    {
+        $data = $request->validate(['threshold' => ['nullable', 'numeric', 'min:0', 'max:999999999999']], attributes: ['threshold' => __('Threshold')]);
+        $old = $indicator->only('threshold');
+        $indicator->update($data);
+
+        ActivityLog::record($indicator, ActivityActionEnum::Update, $old, $indicator->only('threshold'));
+
+        return to_route('indicators.index')->with('success', __('Saved successfully.'));
+    }
+}
