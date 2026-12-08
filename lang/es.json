@@ -578,5 +578,6 @@
     "The push keys are not configured.": "Las claves de notificaciones push no están configuradas.",
     "This user has not enabled notifications on any device.": "Este usuario no ha activado las notificaciones en ningún dispositivo.",
     "Device notification sent to :count devices.": "Notificación enviada a :count dispositivos.",
-    "Email sent to :email (mailer: :mailer).": "Correo enviado a :email (envío: :mailer)."
+    "Email sent to :email (mailer: :mailer).": "Correo enviado a :email (envío: :mailer).",
+    "The browser did not show the permission request. Tap the icon next to the address, open Permissions, allow Notifications and reload.": "El navegador no mostró la solicitud de permiso. Toca el icono junto a la dirección, abre Permisos, permite las Notificaciones y recarga."
 }

@@ -42,7 +42,8 @@
                 @if (config('services.webpush.public_key'))
                     <section class="card bg-surface border rounded-4 mt-3" data-push data-key="{{ config('services.webpush.public_key') }}"
                         data-url="{{ route('push-subscriptions.store', absolute: false) }}" data-token="{{ csrf_token() }}" data-user="{{ $user->id }}"
-                        data-denied="@lang('Notifications are blocked for this site. Allow them in your browser settings.')" data-failed="@lang('Could not enable notifications.')">
+                        data-denied="@lang('Notifications are blocked for this site. Allow them in your browser settings.')" data-failed="@lang('Could not enable notifications.')"
+                        data-unanswered="@lang('The browser did not show the permission request. Tap the icon next to the address, open Permissions, allow Notifications and reload.')">
                         <div class="card-body">
                             <h2 class="h6 fw-semibold"><i class="fa-solid fa-bell me-2"></i>@lang('Notifications on this device')</h2>
                             <p class="small text-body-secondary">@lang('Get alerts even when the app is closed. On iPhone, first add the app to the home screen.')</p>

@@ -379,3 +379,9 @@ $font-family-base: 'Inter Variable', system-ui, sans-serif;
 .portal-trend {
     height: 8rem;
 }
+
+// El formulario cargado se desplaza dentro del modal; sin esto se sale del fondo en pantalla completa.
+#form-modal [data-modal-body] {
+    min-height: 0;
+    overflow-y: auto;
+}

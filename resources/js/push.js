@@ -46,7 +46,7 @@ $(document)
         let step = 'permission';
 
         try {
-            if (await Notification.requestPermission() !== 'granted') {
+            if (await within(Notification.requestPermission()) !== 'granted') {
                 error.text(data.denied).removeClass('d-none');
 
                 return;
@@ -62,7 +62,8 @@ $(document)
             localStorage.setItem('push-user', data.user);
         } catch (exception) {
             // El paso y el error permiten saber qué falló sin conectar el teléfono a un computador.
-            error.text(`${data.failed} (${step}: ${exception.name} ${exception.message})`).removeClass('d-none');
+            const unanswered = step === 'permission' && exception.name === 'TimeoutError';
+            error.text(unanswered ? data.unanswered : `${data.failed} (${step}: ${exception.name} ${exception.message})`).removeClass('d-none');
         } finally {
             button.prop('disabled', false).find('[data-push-busy]').remove();
         }
