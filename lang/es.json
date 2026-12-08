@@ -553,5 +553,12 @@
     "Open order": "Orden abierta",
     "QR labels": "Etiquetas QR",
     "Receipt #:id": "Recepción #:id",
-    "Duplicate": "Duplicar"
+    "Duplicate": "Duplicar",
+    "Import": "Importar",
+    "Save your Excel sheet as CSV with these columns.": "Guarde su hoja de Excel como CSV con estas columnas.",
+    "Download template": "Descargar plantilla",
+    "Line :number: :error": "Línea :number: :error",
+    ":count records imported, :skipped already existed.": ":count registros importados, :skipped ya existían.",
+    "The first line must have the columns of the template.": "La primera línea debe tener las columnas de la plantilla.",
+    "The file must have between 1 and 2000 records.": "El archivo debe tener entre 1 y 2000 registros."
 }

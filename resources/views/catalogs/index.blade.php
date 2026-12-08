@@ -4,6 +4,12 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => $section->label()] + ($canManage ? ['actionUrl' => route("{$section->value}.create"), 'actionLabel' => __('New')] : []))
 
+        @if ($canManage && in_array($section, [\App\Enums\PortalSectionEnum::Vehicles, \App\Enums\PortalSectionEnum::Items], true))
+            <a href="{{ route("{$section->value}.import") }}" data-modal class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2">
+                <i class="fa-solid fa-file-csv"></i>@lang('Import')
+            </a>
+        @endif
+
         @if ($records->isEmpty())
             @include('partials.empty')
         @else

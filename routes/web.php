@@ -4,6 +4,7 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Enums\RolesEnum;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -77,6 +78,16 @@ Route::middleware('auth')->group(function (): void {
     Route::get('vehicles/{vehicle}/history', VehicleHistoryController::class)->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.history');
     Route::resource('vehicles', CatalogController::class)->except(['index', 'show'])
         ->parameters(['vehicles' => 'id'])->middleware($can(PermissionsEnum::ManageVehicles));
+
+    foreach ([PortalSectionEnum::Vehicles, PortalSectionEnum::Items] as $imported) {
+        Route::controller(ImportController::class)->prefix("{$imported->value}/import")->name("{$imported->value}.import")
+            ->middleware($can($imported === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $imported->permission()))
+            ->group(function (): void {
+                Route::get('/', 'create');
+                Route::post('/', 'store')->name('.store');
+                Route::get('template', 'template')->name('.template');
+            });
+    }
 
     foreach ([PortalSectionEnum::JobTypes, PortalSectionEnum::Checklists, PortalSectionEnum::Suppliers, PortalSectionEnum::Items, PortalSectionEnum::Companies, PortalSectionEnum::Workshops] as $catalog) {
         Route::resource($catalog->value, CatalogController::class)->except('show')
