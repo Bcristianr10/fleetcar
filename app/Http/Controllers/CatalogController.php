@@ -208,7 +208,8 @@ class CatalogController extends Controller
             PortalSectionEnum::Vehicles => [
                 'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
-                'current_km' => $integer(__('Current km'), true),
+                // Después del alta solo cambia con lecturas de odómetro.
+                ...($record->exists ? [] : ['current_km' => $integer(__('Current km'), true)]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
                 'warranty_until_km' => $integer(__('Warranty until (km)')),
             ],

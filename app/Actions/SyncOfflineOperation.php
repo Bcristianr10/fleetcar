@@ -17,6 +17,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class SyncOfflineOperation
 {
@@ -44,10 +45,20 @@ class SyncOfflineOperation
                 return $operation;
             }
 
+            $payload = $operation->payload;
+
             try {
                 [$status, $details] = DB::transaction(fn (): array => $this->apply($operation));
-            } catch (ValidationException $exception) {
-                [$status, $details] = [OfflineOperationStatusEnum::Conflict, str($exception->getMessage())->limit(497)->value()];
+            } catch (Throwable $exception) {
+                // Un error inesperado tampoco detiene la cola: la oficina decide si se reintenta.
+                if (! $exception instanceof ValidationException) {
+                    report($exception);
+                }
+
+                $operation->payload = $payload;
+                [$status, $details] = [OfflineOperationStatusEnum::Conflict, $exception instanceof ValidationException
+                    ? str($exception->getMessage())->limit(497)->value()
+                    : __('The server could not process this action.')];
             }
 
             $operation->update(['status' => $status, 'details' => $details, 'synced_at' => now()]);

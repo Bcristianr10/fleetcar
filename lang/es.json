@@ -439,5 +439,6 @@
     "Approve order voids": "Aprobar anulaciones de órdenes",
     "Voids": "Anulaciones",
     "Void requested": "Anulación solicitada",
-    "Condition": "Estado"
+    "Condition": "Estado",
+    "The server could not process this action.": "El servidor no pudo procesar esta acción."
 }

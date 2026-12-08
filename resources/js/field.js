@@ -54,7 +54,7 @@ const isUnderWarranty = (vehicle, km) => {
 
     return Boolean(until || vehicle.warranty_until_km)
         && (!until || today <= until)
-        && (!vehicle.warranty_until_km || km <= vehicle.warranty_until_km);
+        && (!vehicle.warranty_until_km || Math.max(km, currentKm(vehicle)) <= vehicle.warranty_until_km);
 };
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.

@@ -101,9 +101,11 @@ class CalculateIndicators
     /** Piezas instaladas este mes que ya se habían instalado en el mismo camión en los 90 días anteriores. */
     private function repeatedParts(CarbonImmutable $period): Collection
     {
-        $lines = MaterialIssueLine::with(['materialIssue.serviceOrder.serviceRequest', 'batch.purchaseOrderLine.item'])
+        $lines = MaterialIssueLine::with(['materialIssue.serviceOrder.serviceRequest', 'batch.purchaseOrderLine.item', 'materialReturnLines'])
             ->whereHas('materialIssue', fn ($query) => $query->whereBetween('date', [$period->subDays(90), $period->endOfMonth()]))->get()
-            ->filter(fn (MaterialIssueLine $line): bool => $line->batch->purchaseOrderLine->item->type === ItemTypeEnum::Part);
+            // Lo devuelto por completo no quedó instalado.
+            ->filter(fn (MaterialIssueLine $line): bool => $line->batch->purchaseOrderLine->item->type === ItemTypeEnum::Part
+                && (float) $line->materialReturnLines->sum('quantity') < (float) $line->quantity);
 
         return $lines->groupBy(fn (MaterialIssueLine $line): int => $line->materialIssue->serviceOrder->serviceRequest->vehicle_id)
             ->map(function (Collection $group, int $vehicleId) use ($period): array {
