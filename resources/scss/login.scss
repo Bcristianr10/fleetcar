@@ -96,6 +96,26 @@ body {
     }
 }
 
+.login-card .btn-passkey {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    font-size: 2rem;
+    --bs-btn-color: var(--login-focus);
+    --bs-btn-bg: var(--login-surface);
+    --bs-btn-border-color: var(--login-line);
+    --bs-btn-hover-color: var(--login-focus);
+    --bs-btn-hover-bg: var(--login-hover);
+    --bs-btn-hover-border-color: var(--login-focus);
+    --bs-btn-active-color: var(--login-focus);
+    --bs-btn-active-bg: var(--login-hover);
+    --bs-btn-active-border-color: var(--login-focus);
+    --bs-btn-disabled-color: var(--login-muted);
+    --bs-btn-disabled-bg: var(--login-surface);
+    --bs-btn-disabled-border-color: var(--login-line);
+    box-shadow: 0 10px 24px -12px rgba($brand-navy, .45);
+}
+
 .login-symbol .brand-logos img {
     height: 72px;
 }

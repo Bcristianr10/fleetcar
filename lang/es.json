@@ -406,5 +406,18 @@
     "Cost per kilometer": "Costo por kilómetro",
     "Repeated part failures": "Fallas repetidas de piezas",
     "Pauses by reason": "Pausas por motivo",
-    "Services outside the workshop area": "Servicios fuera del área del taller"
+    "Services outside the workshop area": "Servicios fuera del área del taller",
+    "Could not sign in with your device.": "No se pudo ingresar con su dispositivo.",
+    "Sign in with Face ID or fingerprint": "Ingresar con Face ID o huella",
+    "Face ID or fingerprint": "Face ID o huella",
+    "My device": "Mi dispositivo",
+    "Could not create the access key.": "No se pudo crear la llave de acceso.",
+    "This device already has an access key.": "Este dispositivo ya tiene una llave de acceso.",
+    "Access keys": "Llaves de acceso",
+    "Sign in with Face ID or fingerprint, without Microsoft. Create one on each device you use.": "Ingrese con Face ID o huella, sin Microsoft. Cree una en cada dispositivo que use.",
+    "Last used: :date": "Último uso: :date",
+    "Never": "Nunca",
+    "Device name": "Nombre del dispositivo",
+    "Create access key": "Crear llave de acceso",
+    "Unable to sign in with this account.": "No es posible ingresar con esta cuenta."
 }

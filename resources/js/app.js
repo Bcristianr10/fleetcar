@@ -15,6 +15,9 @@ FilePond.registerPlugin(FilePondPluginFileValidateSize, FilePondPluginFileValida
 
 window.FilePond = FilePond;
 
+// Se importa después de exponer jQuery.
+import('./passkeys');
+
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');

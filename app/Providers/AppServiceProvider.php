@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Policies\RolePolicy;
+use App\Helpers\Audit;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Laravel\Passkeys\Passkeys;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Head\Enums\ImageType;
@@ -28,6 +32,13 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
 
         Gate::policy(Role::class, RolePolicy::class);
+
+        // Un usuario desactivado no entra, aunque su llave sea válida.
+        Passkeys::authorizeLoginUsing(function (Request $request, User $user): bool {
+            Audit::log($user->active ? 'login_passkey' : 'login_failed', 'auth', "Ingreso con llave de acceso: {$user->email}");
+
+            return $user->active;
+        });
 
         Head::viewport(content: 'width=device-width, initial-scale=1, viewport-fit=cover')
             ->title(config('app.name'))

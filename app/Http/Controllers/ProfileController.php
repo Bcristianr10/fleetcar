@@ -15,6 +15,7 @@ class ProfileController extends Controller
     {
         return view('profile.edit', [
             'user' => $request->user(),
+            'passkeys' => $request->user()->passkeys()->latest()->get(),
             'emailAlerts' => $request->user()->channels()->where(['channel' => ChannelEnum::Email, 'active' => true])->exists(),
         ]);
     }
