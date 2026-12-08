@@ -27,7 +27,7 @@ Mecánico (PWA) · Aprobador · Sistema.
 
 ## Reglas
 - La anulación **nunca borra**: la orden queda en `VOIDED`.
-- Una OS `CLOSED` solo se anula con autorización del aprobador (definir si se permite).
+- Una OS `CLOSED` **no se puede anular**.
 - Devolución máxima por línea = `material_issue_lines.quantity` − devoluciones previas.
 - El reingreso conserva costo y fechas del lote original.
 - Costo total de la OS = mano de obra + materiales − devoluciones en buen estado.
@@ -41,4 +41,4 @@ Mecánico (PWA) · Aprobador · Sistema.
 Acciones: `RequestVoid`, `ResolveVoid`, `RegisterMaterialReturn`. La devolución y el reingreso van en una sola transacción con `lockForUpdate()` sobre `stocks`.
 
 ## Estado de implementación
-Lógica en `app/Actions/VoidActions.php`. El mecánico solicita la anulación y devuelve material desde `/field`; el aprobador decide en `/voids`. Mientras hay una solicitud pendiente la orden no se puede cerrar. Al anular se rechazan los gastos pendientes. Las órdenes cerradas no se anulan (decisión del negocio).
+Lógica en `app/Actions/VoidActions.php`. El mecánico solicita la anulación y devuelve material desde `/field`; el aprobador decide en `/voids`. Mientras hay una solicitud pendiente la orden no se puede cerrar. Al anular se rechazan los gastos pendientes. Las órdenes cerradas no se anulan (decisión del negocio). La oficina también puede pedir la anulación desde el detalle de la orden. El rechazo exige un motivo.
