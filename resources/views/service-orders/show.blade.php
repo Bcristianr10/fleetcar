@@ -17,6 +17,33 @@
             </dl>
         </div>
 
+        @if ($mechanics !== null)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body row g-3">
+                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.reassign', $order) }}">
+                        @csrf
+                        <label class="form-label" for="mechanic_id">@lang('Reassign to')</label>
+                        <div class="input-group">
+                            <select class="form-select" id="mechanic_id" name="mechanic_id" required>
+                                @foreach ($mechanics as $id => $name)
+                                    <option value="{{ $id }}" @selected($id === $order->serviceRequest->mechanic_id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
+                        </div>
+                    </form>
+                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.void', $order) }}">
+                        @csrf
+                        <label class="form-label" for="void-reason">@lang('Void order')</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="void-reason" name="reason" maxlength="500" placeholder="@lang('Reason')" required>
+                            <button type="submit" class="btn btn-outline-danger portal-icon-btn">@lang('Request void')</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
         @foreach ($order->voids as $void)
             <div class="alert alert-warning">
                 <strong>@lang('Void requests'): {{ $void->status->label() }}</strong>
@@ -85,6 +112,9 @@
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
                             {{ $expense->description }} {{ $expense->invoice_number }}
+                            @if ($expense->file_url)
+                                <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('service-orders.invoice', $expense) }}" target="_blank"><i class="fa-solid fa-image"></i>@lang('Invoice')</a>
+                            @endif
                             <span class="d-block small text-body-secondary">{{ $expense->registeredBy->name }} · {{ $local($expense->registered_at) }} @if ($expense->resolvedBy) → {{ $expense->resolvedBy->name }} @endif</span>
                         </span>
                         <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span></span>

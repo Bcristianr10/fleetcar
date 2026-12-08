@@ -25,6 +25,9 @@
                                     <td>{{ $expense->serviceOrder->serviceRequest->vehicle->plate }}</td>
                                     <td>
                                         {{ $expense->description }}
+                                        @if ($expense->file_url)
+                                            <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('service-orders.invoice', $expense) }}" target="_blank"><i class="fa-solid fa-image"></i>@lang('Invoice')</a>
+                                        @endif
                                         @if ($expense->invoice_number)
                                             <div class="small text-body-secondary">{{ $expense->invoice_number }}</div>
                                         @endif

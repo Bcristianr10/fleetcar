@@ -13,9 +13,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Servicio externo por garantía y sus adjuntos. */
 class WarrantyController extends Controller
 {
-    public function show(ServiceRequest $serviceRequest): View
+    public function show(Request $request, ServiceRequest $serviceRequest): View
     {
         abort_unless($serviceRequest->externalService !== null, 404);
+        abort_unless($serviceRequest->isVisibleTo($request->user()), 403);
 
         return view('service-orders.warranty', ['serviceRequest' => $serviceRequest->load(['vehicle', 'mechanic', 'externalService.files'])]);
     }
@@ -23,6 +24,7 @@ class WarrantyController extends Controller
     public function store(Request $request, ServiceRequest $serviceRequest): RedirectResponse
     {
         abort_unless($serviceRequest->externalService !== null, 404);
+        abort_unless($serviceRequest->isVisibleTo($request->user()), 403);
         $file = $request->validate(['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240']], attributes: ['file' => __('File')])['file'];
 
         $serviceRequest->externalService->files()->create([
@@ -34,8 +36,10 @@ class WarrantyController extends Controller
         return back()->with('success', __('Saved successfully.'));
     }
 
-    public function download(ExternalServiceFile $file): StreamedResponse
+    public function download(Request $request, ExternalServiceFile $file): StreamedResponse
     {
+        abort_unless($file->externalService->serviceRequest->isVisibleTo($request->user()), 403);
+
         return Storage::disk('local')->response($file->file_url, str($file->name)->ascii()->replace(['/', '\\', '%'], '-')->value());
     }
 

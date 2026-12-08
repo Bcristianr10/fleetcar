@@ -96,6 +96,11 @@ Route::middleware('auth')->group(function (): void {
         });
         Route::get('service-orders/evidence/{evidence}', 'evidence')->name('service-orders.evidence');
         Route::get('service-orders/signature/{signature}', 'signature')->name('service-orders.signature');
+        Route::get('service-orders/invoice/{expense}', 'invoice')->name('service-orders.invoice');
+        Route::middleware('can:'.PermissionsEnum::ManageServiceOrders->value)->group(function (): void {
+            Route::post('service-orders/{order}/reassign', 'reassign')->name('service-orders.reassign');
+            Route::post('service-orders/{order}/void', 'void')->name('service-orders.void');
+        });
     });
 
     Route::middleware($can(PermissionsEnum::ApproveExpenses))->controller(ExpenseController::class)->group(function (): void {

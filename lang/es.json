@@ -501,5 +501,10 @@
     "Disable notifications": "Desactivar notificaciones",
     "Invoice photo": "Foto de la factura",
     "This batch is expired.": "Este lote está vencido.",
-    "Expired": "Vencido"
+    "Expired": "Vencido",
+    "Reassign and void service orders": "Reasignar y anular órdenes de servicio",
+    "Void requested. Authorize it here.": "Anulación solicitada. Autorícela aquí.",
+    "Void requested.": "Anulación solicitada.",
+    "Reassign to": "Reasignar a",
+    "Invoice": "Factura"
 }

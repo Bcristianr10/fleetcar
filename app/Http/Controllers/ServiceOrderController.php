@@ -2,6 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\VoidActions;
+use App\Enums\ActivityActionEnum;
+use App\Enums\PermissionsEnum;
+use App\Enums\RolesEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Models\ActivityLog;
+use App\Models\ServiceOrderExternalExpense;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderEvidence;
 use App\Models\ServiceOrderSignature;
@@ -12,29 +25,88 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ServiceOrderController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('service-orders.index', [
-            'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])->latest('id')->get(),
+            'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])
+                ->visibleTo($request->user())->latest('id')->get(),
         ]);
     }
 
-    public function show(ServiceOrder $order): View
+    public function show(Request $request, ServiceOrder $order): View
     {
+        $this->authorizeOrder($request, $order);
+
         $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
             'labors.jobType', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
             'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'voids.requestedBy', 'voids.authorizedBy']);
 
-        return view('service-orders.show', ['order' => $order]);
+        $isOpen = ! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true);
+
+        return view('service-orders.show', [
+            'order' => $order,
+            'mechanics' => $isOpen && $request->user()->can(PermissionsEnum::ManageServiceOrders->value) ? $this->mechanics($order) : null,
+        ]);
     }
 
-    public function evidence(ServiceOrderEvidence $evidence): StreamedResponse
+    /** Si el mecánico no puede seguir, la oficina pasa la orden a otro del mismo taller. */
+    public function reassign(Request $request, ServiceOrder $order): RedirectResponse
     {
+        abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
+        $data = $request->validate(['mechanic_id' => ['required', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_id' => __('Mechanics')]);
+
+        DB::transaction(function () use ($order, $data): void {
+            $old = ['mechanic_id' => $order->serviceRequest->mechanic_id];
+            $order->serviceRequest->update($data);
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, $data);
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    /** Anulación iniciada desde la oficina; la autoriza quien tenga el permiso. */
+    public function void(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
+    {
+        DB::transaction(fn () => $voids->request($order, $request->user(), now(), $request->only('reason')));
+
+        return $request->user()->can(PermissionsEnum::ApproveVoids->value)
+            ? to_route('voids.index')->with('success', __('Void requested. Authorize it here.'))
+            : back()->with('success', __('Void requested.'));
+    }
+
+    public function evidence(Request $request, ServiceOrderEvidence $evidence): StreamedResponse
+    {
+        $this->authorizeOrder($request, $evidence->serviceOrder);
+
         return Storage::disk('local')->response($evidence->file_url);
     }
 
-    public function signature(ServiceOrderSignature $signature): StreamedResponse
+    public function signature(Request $request, ServiceOrderSignature $signature): StreamedResponse
     {
+        $this->authorizeOrder($request, $signature->serviceOrder);
+
         return Storage::disk('local')->response($signature->signature_url);
+    }
+
+    public function invoice(Request $request, ServiceOrderExternalExpense $expense): StreamedResponse
+    {
+        $this->authorizeOrder($request, $expense->serviceOrder);
+        abort_unless($expense->file_url !== null, 404);
+
+        return Storage::disk('local')->response($expense->file_url);
+    }
+
+    private function authorizeOrder(Request $request, ServiceOrder $order): void
+    {
+        abort_unless($order->serviceRequest->isVisibleTo($request->user()), 403);
+    }
+
+    /** @return Collection<int, string> */
+    private function mechanics(ServiceOrder $order): Collection
+    {
+        return User::role(RolesEnum::Mechanic->value)->where('active', true)
+            ->whereHas('workshops', fn ($query) => $query->whereKey($order->workshop_id))
+            ->orderBy('name')->pluck('name', 'id');
     }
 }

@@ -158,6 +158,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->hasRole(RolesEnum::Admin->value);
     }
 
+    public function seesAllServiceOrders(): bool
+    {
+        return $this->hasAnyRole([RolesEnum::Admin->value, RolesEnum::Office->value, RolesEnum::Approver->value]);
+    }
+
     public function preferredLocale(): ?string
     {
         return $this->locale;
