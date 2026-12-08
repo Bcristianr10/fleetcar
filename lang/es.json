@@ -520,5 +520,12 @@
     "Mark as handled for everyone?": "¿Marcar como atendida para todos?",
     "The warranty of :plate ends at :km km.": "La garantía de :plate termina a los :km km.",
     "Warranty warning (km before the limit)": "Aviso de garantía (km antes del límite)",
-    "Show since": "Mostrar desde"
+    "Show since": "Mostrar desde",
+    "No place matches that search.": "Ningún lugar coincide con la búsqueda.",
+    "The search is not available right now.": "La búsqueda no está disponible en este momento.",
+    "Could not get your location.": "No se pudo obtener su ubicación.",
+    "Location on the map": "Ubicación en el mapa",
+    "Tap the map or drag the pin. The solid circle is the radius and the dashed one adds the tolerance.": "Toque el mapa o arrastre el pin. El círculo continuo es el radio y el punteado suma la tolerancia.",
+    "Search address or place": "Buscar dirección o lugar",
+    "Use my location": "Usar mi ubicación"
 }

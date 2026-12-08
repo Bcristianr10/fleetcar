@@ -50,6 +50,10 @@
                 </div>
             </div>
 
+            @if ($section === \App\Enums\PortalSectionEnum::Workshops)
+                @include('catalogs.geofence')
+            @endif
+
             @if ($section === \App\Enums\PortalSectionEnum::Checklists)
                 <h2 class="h6 fw-semibold">@lang('Checklist points')</h2>
                 <div data-rows>

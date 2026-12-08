@@ -19,6 +19,18 @@ window.FilePond = FilePond;
 import('./passkeys');
 import('./push');
 
+// El mapa se descarga solo en el formulario que lo usa (página completa o modal).
+const loadGeofence = () => {
+    const box = document.querySelector('[data-geofence]');
+
+    if (box) {
+        import('./geofence').then(({ initGeofence }) => initGeofence(box));
+    }
+};
+
+jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
+jQuery(loadGeofence);
+
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
