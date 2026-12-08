@@ -15,6 +15,7 @@
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
+        'held' => __(':count actions are waiting for the office to resolve a conflict.'),
         'cameraFailed' => __('The camera could not be opened.'),
         'codeNotAvailable' => __('That code does not match any available record.'),
         'signatureRequired' => __('The signature is required to close the order.'),

@@ -91,6 +91,7 @@ class FieldController extends Controller
             'conflicts' => OfflineOperation::where(['user_id' => $request->user()->id, 'status' => OfflineOperationStatusEnum::Conflict])
                 ->whereNull('payload->reading_id')->oldest('device_date')->get()->map(fn (OfflineOperation $operation): array => [
                     'type' => $operation->type,
+                    'order_uuid' => $operation->payload['order_uuid'] ?? ($operation->type === OfflineOperationTypeEnum::CreateService->value ? $operation->uuid : null),
                     'vehicle_id' => $operation->payload['vehicle_id'] ?? null,
                     'details' => $operation->details,
                     'device_date' => $operation->device_date->toIso8601String(),

@@ -37,4 +37,4 @@ Mecánico (PWA) · Sistema · Responsable que recibe el aviso (usuario administr
 Servicio `GeofenceService::evaluate(Workshop, lat, lng, accuracy): LocationResultEnum`. Cubrirlo con pruebas de borde (exactamente en el radio y en radio+tolerancia). Coordenadas con `decimal(9,6)`.
 
 ## Estado de implementación
-Hecho en `/field` (sin conexión) y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`), fotos mínimas al cerrar (`min_evidence_photos`), firmas opcionales. Ubicación en inicio, pausa, reanudación y fin; fuera del área advierte y crea una alerta. Imágenes en el disco privado `local`.
+Ubicación en inicio, pausa, reanudación y fin. Sin GPS o con baja precisión el evento queda `NOT_VALIDATED`; fuera del área advierte y crea una alerta. Nunca bloquea.

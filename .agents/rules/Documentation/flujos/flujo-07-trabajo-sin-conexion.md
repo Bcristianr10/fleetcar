@@ -50,3 +50,6 @@ Endpoint `POST /api/sync` que recibe un lote de operaciones `{uuid, type, payloa
 - `GET /field/data` descarga el snapshot; `POST /field/sync` aplica las operaciones (`SyncOfflineOperation`). No se usa `/api/sync`: va con la sesión web.
 - Cada acción nueva es un caso de `OfflineOperationTypeEnum` y se aplica en `SyncOfflineOperation`.
 - Conflictos: `/sync-conflicts` (rol `office`).
+
+## Estado de implementación
+Cola en IndexedDB (`resources/js/field.js`). Un error del servidor deja la operación en conflicto sin detener la cola; lo que depende de un conflicto se retiene en el teléfono; las fotos se envían al final. Reintenta al recuperar señal, al volver a la app y cada minuto. Pendiente: envío con la app cerrada (Background Sync, no disponible en iOS).

@@ -49,4 +49,4 @@ Acciones sugeridas: `CreateServiceOrder`, `RecordChecklist`, `UploadEvidence`, `
 La salida de material permite stock negativo (ver flujo 7).
 
 ## Estado de implementación
-Hecho en `/field` (sin conexión) y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`), fotos mínimas al cerrar (`min_evidence_photos`), firmas opcionales. Ubicación en inicio, pausa, reanudación y fin; fuera del área advierte y crea una alerta. Imágenes en el disco privado `local`.
+Hecho en `/field` y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`). Las fotos (mínimo `min_evidence_photos`, configurable en el panel) y la firma (obligatoria) se registran al final del trabajo. Imágenes en el disco privado `local`.

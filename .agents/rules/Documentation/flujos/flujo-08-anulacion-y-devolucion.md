@@ -41,4 +41,4 @@ Mecánico (PWA) · Aprobador · Sistema.
 Acciones: `RequestVoid`, `ResolveVoid`, `RegisterMaterialReturn`. La devolución y el reingreso van en una sola transacción con `lockForUpdate()` sobre `stocks`.
 
 ## Estado de implementación
-Lógica en `app/Actions/VoidActions.php`. El mecánico solicita la anulación y devuelve material desde `/field` (sin conexión); el aprobador decide en `/voids` y, al autorizar, indica el destino del material pendiente. Mientras hay una solicitud pendiente la orden no se puede cerrar. Al anular se rechazan los gastos pendientes. Pendiente: escaneo de códigos y anular órdenes ya cerradas (falta decisión del negocio).
+Lógica en `app/Actions/VoidActions.php`. El mecánico solicita la anulación y devuelve material desde `/field`; el aprobador decide en `/voids`. Mientras hay una solicitud pendiente la orden no se puede cerrar. Al anular se rechazan los gastos pendientes. Las órdenes cerradas no se anulan (decisión del negocio).

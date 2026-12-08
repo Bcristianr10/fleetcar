@@ -260,6 +260,23 @@ const cacheShell = async () => {
     await Promise.allSettled([config.url, ...new Set(assets)].map((url) => cache.add(url)));
 };
 
+const orderOf = ({ uuid, type, payload }) => payload.order_uuid ?? (type === 'create_service' ? uuid : null);
+
+// Si falló un paso de la orden se retiene todo lo suyo; si falló una evidencia, solo el cierre.
+const isHeld = (operation, blockers) => blockers.some((blocker) => blocker.order_uuid
+    && blocker.order_uuid === orderOf(operation)
+    && (['create_service', 'start_service', 'pause_service', 'resume_service', 'finish_service'].includes(blocker.type) || operation.type === 'close_service'));
+
+// Las fotos van en su propia cola, al final, para no demorar lo demás; antes de un cierre se envían las suyas.
+const sendOrder = (pending) => {
+    const photos = pending.filter((operation) => operation.type === 'evidence');
+    const queued = pending.filter((operation) => operation.type !== 'evidence').flatMap((operation) => (operation.type === 'close_service'
+        ? [...photos.filter((photo) => orderOf(photo) === orderOf(operation)), operation]
+        : [operation]));
+
+    return [...new Set([...queued, ...photos])];
+};
+
 const sync = async () => {
     if (syncing || !navigator.onLine) {
         return;
@@ -272,9 +289,17 @@ const sync = async () => {
         // La descarga trae el token vigente para enviar.
         let data = await download();
         const pending = operations.filter((operation) => operation.status === 'PENDING');
+        // Lo que depende de un conflicto sin resolver espera a la oficina.
+        const blockers = [...(data.conflicts ?? [])];
+        let held = 0;
 
-        // De a una y en orden: las fotos hacen pesado un envío conjunto.
-        for (const operation of pending) {
+        // De a una: las fotos hacen pesado un envío conjunto.
+        for (const operation of sendOrder(pending)) {
+            if (isHeld(operation, blockers)) {
+                held += 1;
+                continue;
+            }
+
             const { uuid, type, payload, device_date } = operation;
             const { results: [result] } = await request(config.syncUrl, {
                 method: 'POST',
@@ -283,13 +308,17 @@ const sync = async () => {
             });
             const { image, ...sent } = payload;
             await store('operations', 'readwrite', (queue) => queue.put({ ...operation, payload: sent, status: result.status, details: result.details }));
+
+            if (result.status === 'CONFLICT') {
+                blockers.push({ type, order_uuid: orderOf(operation) });
+            }
         }
 
         if (pending.length) {
             data = await download();
         }
 
-        notice(data.workshops.length ? null : texts.noWorkshop);
+        notice(held ? texts.held.replace(':count', held) : (data.workshops.length ? null : texts.noWorkshop));
         await cacheShell();
     } catch (error) {
         notice(error instanceof TypeError ? null : error.message);
@@ -839,5 +868,8 @@ $('[data-signature-form]').on('submit', function (event) {
 // El cronómetro avanza mientras la pantalla está abierta.
 setInterval(renderOrders, 30000);
 window.addEventListener('online', sync);
+// Reintenta al volver a la app y cada minuto mientras haya pendientes.
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync());
+setInterval(() => operations.some((operation) => operation.status === 'PENDING') && sync(), 60000);
 window.addEventListener('offline', render);
 load().then(sync);

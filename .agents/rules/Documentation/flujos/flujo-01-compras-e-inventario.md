@@ -45,4 +45,4 @@ Aviso al aprobador cuando hay una OC pendiente; aviso al creador cuando se aprue
 Acciones sugeridas: `CreatePurchaseOrder`, `ApprovePurchaseOrder`, `RejectPurchaseOrder`, `RegisterGoodsReceipt`, `CreateStockTransfer`. Políticas por rol: Usuario administrativo y Aprobador.
 
 ## Estado de implementación
-Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Pendiente: notificaciones (flujo 10) y escaneo de códigos.
+Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR de artículos y lotes (`/scan`). Pendiente: escanear en la recepción.
