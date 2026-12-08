@@ -6,7 +6,7 @@ use App\Enums\ActivityActionEnum;
 use App\Models\Stock;
 use App\Models\MaterialIssueLine;
 use App\Models\Batch;
-use App\Models\AlertType;
+use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
 use App\Enums\ItemTypeEnum;
@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier) {}
 
     /** Orden interna para un vehículo sin garantía. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
@@ -171,7 +171,9 @@ class ServiceActions
             'invoice_number' => ['nullable', 'string', 'max:60'],
         ])->validate();
 
-        $order->externalExpenses()->create([...$data, 'registered_by_id' => $mechanic->id, 'status' => ExpenseStatusEnum::Pending, 'registered_at' => $at]);
+        $expense = $order->externalExpenses()->create([...$data, 'registered_by_id' => $mechanic->id, 'status' => ExpenseStatusEnum::Pending, 'registered_at' => $at]);
+
+        $this->notifier->raise(AlertTypeEnum::ExpensePending, $expense, "{$mechanic->name}: {$expense->description} ({$expense->amount})");
     }
 
     /** Cierre formal: programa las alertas de las piezas instaladas. */
@@ -188,9 +190,9 @@ class ServiceActions
 
     private function schedulePartAlerts(ServiceOrder $order, Carbon $at): void
     {
-        $type = AlertType::where(['code' => 'PART_REPLACEMENT', 'active' => true])->first();
+        $type = $this->notifier->type(AlertTypeEnum::PartReplacement);
 
-        if (! $type) {
+        if ($type->active === false) {
             return;
         }
 

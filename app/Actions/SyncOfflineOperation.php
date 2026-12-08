@@ -2,7 +2,10 @@
 
 namespace App\Actions;
 
+use App\Enums\ActivityActionEnum;
+use App\Enums\AlertTypeEnum;
 use App\Enums\LocationActionEnum;
+use App\Models\ActivityLog;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
@@ -17,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -49,6 +52,10 @@ class SyncOfflineOperation
 
             $operation->update(['status' => $status, 'details' => $details, 'synced_at' => now()]);
 
+            if ($status === OfflineOperationStatusEnum::Conflict) {
+                $this->notifier->raise(AlertTypeEnum::SyncConflict, $operation, "{$user->name}: {$details}");
+            }
+
             return $operation;
         });
     }
@@ -69,6 +76,11 @@ class SyncOfflineOperation
             }
 
             $operation->update(['status' => $accept ? OfflineOperationStatusEnum::Applied : OfflineOperationStatusEnum::Rejected]);
+
+            ActivityLog::record($operation, $accept ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
+            $this->notifier->raise(AlertTypeEnum::SyncResolved, $operation, __('Your action ":action" is now :status.', [
+                'action' => OfflineOperationTypeEnum::from($operation->type)->label(), 'status' => $operation->status->label(),
+            ]), $operation->user);
         });
     }
 

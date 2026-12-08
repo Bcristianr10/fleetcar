@@ -2,16 +2,17 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Notifier;
+use App\Enums\AlertTypeEnum;
 use App\Enums\ChannelEnum;
 use App\Enums\CheckStageEnum;
-use App\Enums\RolesEnum;
-use App\Models\AlertType;
+
 use App\Models\ChecklistTemplate;
 use App\Models\Indicator;
 use App\Models\JobType;
 use App\Models\NotificationTemplate;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
+
 
 class CatalogSeeder extends Seeder
 {
@@ -25,20 +26,12 @@ class CatalogSeeder extends Seeder
 
     private function seedAlertTypes(): void
     {
-        $types = [
-            'PART_REPLACEMENT' => ['Part replacement due', 15, RolesEnum::Office],
-            'BATCH_EXPIRATION' => ['Batch about to expire', 30, RolesEnum::Office],
-            'WARRANTY_EXPIRATION' => ['Vehicle warranty about to expire', 30, RolesEnum::Office],
-            'INDICATOR_THRESHOLD' => ['Indicator above threshold', 0, RolesEnum::Office],
-            'OUTSIDE_GEOFENCE' => ['Service outside the workshop area', 0, RolesEnum::Approver],
-        ];
-
-        foreach ($types as $code => [$name, $leadDays, $role]) {
-            $type = AlertType::firstOrCreate(['code' => $code], ['name' => $name, 'target_role_id' => Role::findByName($role->value)->id, 'lead_days' => $leadDays]);
+        foreach (AlertTypeEnum::cases() as $code) {
+            $type = app(Notifier::class)->type($code);
 
             NotificationTemplate::firstOrCreate(
                 ['alert_type_id' => $type->id, 'channel' => ChannelEnum::Email],
-                ['subject' => $name, 'body' => $name],
+                ['subject' => $type->name, 'body' => $type->name],
             );
         }
     }

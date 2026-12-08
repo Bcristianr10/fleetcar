@@ -2,14 +2,14 @@
 
 namespace App\Actions;
 
-use App\Enums\AlertStatusEnum;
+use App\Enums\AlertTypeEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ChecklistResultEnum;
 use App\Enums\EvidenceTypeEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Models\Alert;
-use App\Models\AlertType;
+
 use App\Models\ChecklistTemplate;
 use App\Models\ServiceOrder;
 use App\Models\SystemSetting;
@@ -25,6 +25,8 @@ use Illuminate\Validation\ValidationException;
 /** Control de campo (flujos 5 y 6): checklist, evidencias, firmas y ubicación. */
 class FieldControlActions
 {
+    public function __construct(private Notifier $notifier) {}
+
     public function checklist(ServiceOrder $order, User $user, Carbon $at, array $payload): void
     {
         $data = Validator::make($payload, [
@@ -146,16 +148,7 @@ class FieldControlActions
 
     private function alertOutside(ServiceOrder $order, User $user, LocationActionEnum $action): void
     {
-        $type = AlertType::where(['code' => 'OUTSIDE_GEOFENCE', 'active' => true])->first();
-
-        $type?->alerts()->create([
-            'entity' => 'service_orders',
-            'entity_id' => $order->id,
-            'message' => __(':user recorded ":action" outside the workshop area (order #:id).', ['user' => $user->name, 'action' => $action->label(), 'id' => $order->id]),
-            'status' => AlertStatusEnum::Triggered,
-            'created_on' => now(),
-            'triggered_at' => now(),
-        ]);
+        $this->notifier->raise(AlertTypeEnum::OutsideGeofence, $order, __(':user recorded ":action" outside the workshop area (order #:id).', ['user' => $user->name, 'action' => $action->label(), 'id' => $order->id]));
     }
 
     /** Guarda en disco privado una imagen enviada como data URL y devuelve su ruta. */
