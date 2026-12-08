@@ -36,7 +36,7 @@ Crear órdenes de compra y consultar stock en tiempo real. El stock descontado o
 `offline_operations`, `activity_logs`, `notification_messages` y las del flujo al que pertenezca cada operación.
 
 ## Para el agente de implementación
-Endpoint `POST /api/sync` que recibe un lote de operaciones `{uuid, type, payload, device_date}` y devuelve el resultado por operación. Cada `type` se despacha a la misma acción de negocio que usa el modo en línea (no duplicar lógica). Pruebas: reenvío duplicado, orden alterado, conflicto de stock.
+Endpoint `POST /field/sync` (con la sesión web) que recibe un lote de operaciones `{uuid, type, payload, device_date}` y devuelve el resultado por operación. Cada `type` se despacha a la misma acción de negocio que usa el modo en línea (no duplicar lógica). Pruebas: reenvío duplicado, orden alterado, conflicto de stock.
 
 ## Decisiones confirmadas (2026-12-07)
 - El módulo del mecánico (órdenes de servicio) es el **único** que funciona sin conexión.
@@ -47,7 +47,7 @@ Endpoint `POST /api/sync` que recibe un lote de operaciones `{uuid, type, payloa
 
 ## Implementación
 - Pantalla del mecánico: `/field` (`resources/js/field.js`, datos y cola en IndexedDB, caché `field-v1` en `public/sw.js`).
-- `GET /field/data` descarga el snapshot; `POST /field/sync` aplica las operaciones (`SyncOfflineOperation`). No se usa `/api/sync`: va con la sesión web.
+- `GET /field/data` descarga el snapshot; `POST /field/sync` aplica las operaciones (`SyncOfflineOperation`).
 - Cada acción nueva es un caso de `OfflineOperationTypeEnum` y se aplica en `SyncOfflineOperation`.
 - Conflictos: `/sync-conflicts` (rol `office`).
 
