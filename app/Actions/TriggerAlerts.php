@@ -49,12 +49,12 @@ class TriggerAlerts
         $warranties = $this->notifier->type(AlertTypeEnum::WarrantyExpiration);
 
         Batch::with('purchaseOrderLine.item')->whereHas('stocks', fn ($query) => $query->where('available_quantity', '>', 0))
-            ->whereBetween('expires_on', [today(), today()->addDays((int) $batches->lead_days)->endOfDay()])->get()
+            ->whereBetween('expires_on', [today()->toDateString(), today()->addDays((int) $batches->lead_days)->endOfDay()])->get()
             ->each(fn (Batch $batch) => $this->schedule($batches, $batch, $batch->expires_on, __('Batch #:id of :item expires on :date.', [
                 'id' => $batch->id, 'item' => $batch->purchaseOrderLine->item->name, 'date' => $batch->expires_on->format('d/m/Y'),
             ])));
 
-        Vehicle::whereBetween('warranty_until_date', [today(), today()->addDays((int) $warranties->lead_days)->endOfDay()])->get()
+        Vehicle::whereBetween('warranty_until_date', [today()->toDateString(), today()->addDays((int) $warranties->lead_days)->endOfDay()])->get()
             ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, $vehicle->warranty_until_date, __('The warranty of :plate ends on :date.', [
                 'plate' => $vehicle->plate, 'date' => $vehicle->warranty_until_date->format('d/m/Y'),
             ])));
