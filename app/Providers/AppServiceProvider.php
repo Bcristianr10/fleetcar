@@ -29,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Role::class, RolePolicy::class);
 
-        Head::viewport(content: 'width=device-width, initial-scale=1')
+        Head::viewport(content: 'width=device-width, initial-scale=1, viewport-fit=cover')
             ->title(config('app.name'))
             ->favicon(href: '/images/icons/icon.svg', type: ImageType::Svg);
     }

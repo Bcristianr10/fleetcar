@@ -3,12 +3,15 @@
 
 <head>
     <meta charset="UTF-8">
+    {{-- Samsung Internet oscurece las páginas que no declaran sus temas; el script ajusta el activo. --}}
+    <meta name="color-scheme" content="light dark">
     {{-- Antes de pintar, para evitar el destello claro. Clave propia: Filament usa "theme". --}}
     <script>
         (() => {
             const saved = localStorage.getItem('portal-theme');
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.bsTheme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
+            document.querySelector('meta[name="color-scheme"]').content = document.documentElement.dataset.bsTheme === 'dark' ? 'dark' : 'only light';
             document.documentElement.classList.toggle('portal-sidebar-collapsed', localStorage.getItem('portal-sidebar') === 'collapsed');
         })();
     </script>

@@ -27,6 +27,7 @@ const applyTheme = () => {
     // La barra de estado de la PWA toma el color de la superficie del tema activo.
     const surface = getComputedStyle(document.documentElement).getPropertyValue('--brand-surface').trim();
     jQuery('meta[name="theme-color"]').attr('content', surface);
+    jQuery('meta[name="color-scheme"]').attr('content', document.documentElement.dataset.bsTheme === 'dark' ? 'dark' : 'only light');
 
     jQuery('[data-theme-value]').each(function () {
         const isSelected = this.dataset.themeValue === theme;
