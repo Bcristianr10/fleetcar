@@ -17,6 +17,16 @@ composer run dev
 
 La aplicación queda en http://localhost:8000. En entorno local el seeder crea datos de demostración y usuarios de prueba por rol.
 
+## Datos de muestra
+
+Cargan información de todo el sistema (empresas, talleres, vehículos, compras, inventario, órdenes en cada estado, alertas e indicadores). No se ejecutan con `php artisan migrate`, solo con:
+
+```bash
+php artisan migrate --path=database/migrations/demo
+```
+
+Corren una sola vez y no se borran con `rollback`. No usarlos en producción.
+
 ## Variables de entorno
 
 | Variable | Uso |
