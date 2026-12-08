@@ -45,4 +45,4 @@ Aviso al aprobador cuando hay una OC pendiente; aviso al creador cuando se aprue
 Acciones sugeridas: `CreatePurchaseOrder`, `ApprovePurchaseOrder`, `RejectPurchaseOrder`, `RegisterGoodsReceipt`, `CreateStockTransfer`. Políticas por rol: Usuario administrativo y Aprobador.
 
 ## Estado de implementación
-Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR de artículos y lotes (`/scan`). Pendiente: escanear en la recepción. El administrador ajusta existencias en `Inventario` (queda en bitácora); una OC aprobada o parcial se puede cerrar con saldo pendiente; se avisa cuando un lote se agota.
+Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR de artículos y lotes (`/scan`). Pendiente: escanear en la recepción. El administrador ajusta existencias en `Inventario` (queda en bitácora); una OC aprobada o parcial se puede cerrar con saldo pendiente; se avisa cuando un lote se agota. Una OC se puede duplicar; al crearla se ofrecen los artículos del proveedor con su último costo. Las etiquetas se pueden imprimir por recepción. Los artículos se importan desde CSV.
