@@ -28,8 +28,14 @@ Asegurar la configuración y lectura de las siguientes variables de entorno:
 AZURE_CLIENT_ID=your-azure-client-id
 AZURE_CLIENT_SECRET=your-azure-client-secret
 AZURE_TENANT_ID=your-azure-tenant-id
-AZURE_REDIRECT_URI="${APP_URL}/auth/microsoft/callback"
+AZURE_REDIRECT_URI="${APP_URL}/portal/auth/microsoft/callback"
+
+# Acceso simulado (solo desarrollo)
+AZURE_MOCK=false
+AZURE_MOCK_EMAIL=
 ```
+
+> **Advertencia:** con `AZURE_MOCK=true` se inicia sesión sin contactar a Microsoft y sin contraseña (usa `AZURE_MOCK_EMAIL` o, si está vacío, el primer usuario interno activo). El código no lo limita al entorno local: en producción debe quedar en `false`.
 
 Configurar en `config/services.php`:
 ```php
