@@ -15,6 +15,7 @@
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
+        'signatureRequired' => __('The signature is required to close the order.'),
         'voidRequested' => __('Void requested'),
         'photoFailed' => __('The image is not valid.'),
         'outside' => __('You are :meters m from the workshop.'),

@@ -15,7 +15,8 @@ class SystemSettingSeeder extends Seeder
             'notification_retries' => ['3', 'Delivery attempts before a notification is marked as failed'],
             'gps_max_accuracy_m' => ['50', 'Maximum GPS accuracy to consider a location valid'],
             'checklist_required' => ['1', 'Require check-in and check-out checklists'],
-            'min_evidence_photos' => ['2', 'Minimum photos per service order (before and after)'],
+            'min_evidence_photos' => ['2', 'Minimum photos at the end of a service order'],
+            'expense_approval_amount' => ['0', 'External expenses from this amount require approval (0: all of them)'],
         ];
 
         foreach ($settings as $key => [$value, $description]) {

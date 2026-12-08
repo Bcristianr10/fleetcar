@@ -64,7 +64,9 @@
                         @if ($event->distance_meters !== null)
                             · {{ round((float) $event->distance_meters) }} m
                         @endif
-                        · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
+                        @if ($event->latitude !== null)
+                            · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
+                        @endif
                         <div class="small text-body-secondary">{{ $local($event->device_date) }} {{ $event->comment }}</div>
                     </li>
                 @endforeach

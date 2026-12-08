@@ -440,5 +440,7 @@
     "Voids": "Anulaciones",
     "Void requested": "Anulación solicitada",
     "Condition": "Estado",
-    "The server could not process this action.": "El servidor no pudo procesar esta acción."
+    "The server could not process this action.": "El servidor no pudo procesar esta acción.",
+    "Finish the work before signing.": "Finalice el trabajo antes de firmar.",
+    "The signature is required to close the order.": "La firma es obligatoria para cerrar la orden."
 }

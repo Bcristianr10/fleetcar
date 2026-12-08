@@ -46,7 +46,9 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids'])->withCount('evidences')
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids'])
+                // Solo cuentan las fotos del final del trabajo.
+                ->withCount(['evidences' => fn ($query) => $query->whereColumn('service_order_evidences.device_date', '>=', 'service_orders.finished_at')])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))

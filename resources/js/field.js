@@ -127,8 +127,8 @@ const controlButtons = (order) => {
 
     return [
         stage && templateFor(stage) && !order.checklists.includes(stage) ? ['checklist', 'fa-list-check', 'outline-primary'] : null,
-        ['evidence', 'fa-camera', 'outline-primary'],
-        stage && !order.signatures.includes(stage) ? ['signature', 'fa-signature', 'outline-primary'] : null,
+        order.status === 'FINISHED' ? ['evidence', 'fa-camera', 'outline-primary'] : null,
+        order.status === 'FINISHED' && !order.signatures.includes('CHECK_OUT') ? ['signature', 'fa-signature', 'outline-primary'] : null,
     ].filter(Boolean);
 };
 
@@ -437,8 +437,14 @@ app.on('click', '[data-order-action]', async function () {
     if (type === 'close_service') {
         const minimum = Number(snapshot?.settings?.min_evidence_photos ?? 0);
 
-        if (missingChecklist(order, 'CHECK_OUT') || order.photos < minimum) {
-            notice(missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : texts.needPhotos.replace(':count', minimum));
+        const missing = [
+            missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
+            order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
+            order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
+        ].filter(Boolean);
+
+        if (missing.length) {
+            notice(missing[0]);
 
             return;
         }
@@ -730,7 +736,7 @@ const openControlForm = (name, order) => {
     }
 
     if (name === 'photo') {
-        form.find('[name="type"]').val(order.status === 'FINISHED' ? 'AFTER' : 'BEFORE');
+        form.find('[name="type"]').val('AFTER');
     }
 
     if (name === 'checklist') {
