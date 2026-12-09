@@ -35,17 +35,20 @@
         'selectJob' => __('Select at least one job.'),
         'types' => collect(\App\Enums\OfflineOperationTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'orderStatuses' => collect(\App\Enums\ServiceOrderStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->put('FINISHED', __('Finished')),
-        'noStock' => __('No stock of :company in :workshop. Receive a purchase order for that company and workshop.'),
+        'pending' => __('Pending'),
+        'needPhotoFile' => __('Add at least one photo.'),
+        'awaitingApproval' => __('Pending approval'),
+        'rejected' => __('Rejected'),
         'empty' => __('No records found.'),
         'statuses' => collect(\App\Enums\OfflineOperationStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()]),
     ];
 @endphp
 
 @section('contenido')
-    <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}"
+    <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}" data-currency="{{ \App\Models\SystemSetting::currencySymbol() }}"
         data-url="{{ route('field.index', absolute: false) }}" data-data-url="{{ route('field.data', absolute: false) }}"
         data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
-        @include('partials.page-header', ['title' => __('My work')])
+        @include('partials.page-header', ['title' => __('Start work')])
 
         <div class="d-flex align-items-center gap-2 mb-3">
             <span class="badge rounded-pill" data-connection role="status"></span>
@@ -95,8 +98,8 @@
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="justification">@lang('Justification')</label>
                     <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <label class="form-label mt-3" for="odometer-photo">@lang('Odometer photo')</label>
-                    <input type="file" class="form-control mb-3" id="odometer-photo" name="photo" accept="image/*" capture="environment" required>
+                    <div class="form-label mt-3">@lang('Odometer photo')</div>
+                    <x-photo-field name="photo" required class="mb-3" />
                     <div class="alert alert-danger d-none mb-0" data-form-error></div>
                 </div>
                 <div class="modal-footer d-grid">
@@ -129,8 +132,8 @@
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <label class="form-label mt-3" for="service-odometer-photo">@lang('Odometer photo')</label>
-                    <input type="file" class="form-control mb-3" id="service-odometer-photo" name="photo" accept="image/*" capture="environment" required>
+                    <div class="form-label mt-3">@lang('Odometer photo')</div>
+                    <x-photo-field name="photo" required class="mb-3" />
 
                     <fieldset data-internal>
                         <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
@@ -145,7 +148,7 @@
                         <input type="text" class="form-control mb-3" id="agency" name="agency" maxlength="150" required>
                         <label class="form-label" for="service-date">@lang('Date')</label>
                         <input type="date" class="form-control mb-3" id="service-date" name="date" required>
-                        <label class="form-label" for="cost">@lang('Cost')</label>
+                        <label class="form-label" for="cost">@lang('Cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="cost" name="cost">
                         <label class="form-label" for="details">@lang('Detail')</label>
                         <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
@@ -172,35 +175,6 @@
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-danger portal-icon-btn">@lang('Request void')</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="modal fade" id="return-modal" tabindex="-1" aria-labelledby="return-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
-            <form class="modal-content bg-surface" data-return-form>
-                <div class="modal-header">
-                    <h2 class="modal-title h6 fw-semibold" id="return-title">@lang('Return material')</h2>
-                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="order_uuid">
-                    <label class="form-label" for="return-line">@lang('Material')</label>
-                    <select class="form-select mb-3" id="return-line" name="line_id" required></select>
-                    <label class="form-label" for="return-quantity">@lang('Quantity')</label>
-                    <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="return-quantity" name="quantity" required>
-                    <label class="form-label" for="return-condition">@lang('Condition')</label>
-                    <select class="form-select mb-3" id="return-condition" name="condition" required>
-                        @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)
-                            <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
-                        @endforeach
-                    </select>
-                    <label class="form-label" for="return-reason">@lang('Reason')</label>
-                    <textarea class="form-control" id="return-reason" name="reason" rows="2" maxlength="500" required></textarea>
-                </div>
-                <div class="modal-footer d-grid">
-                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                 </div>
             </form>
         </div>
@@ -254,50 +228,60 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
-                    <label class="form-label" for="batch">@lang('Batch')</label>
-                    <div data-scan-area></div>
-                    <div class="input-group mb-3">
-                        <select class="form-select" id="batch" name="batch_id" required></select>
-                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="@lang('Material')">
+                        <button type="button" class="btn btn-primary portal-icon-btn" data-material-mode="stock"><i class="fa-solid fa-boxes-stacked me-1"></i>@lang('From inventory')</button>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="external"><i class="fa-solid fa-receipt me-1"></i>@lang('Outside inventory')</button>
                     </div>
-                    <div class="alert alert-warning py-2 small d-none" data-expired-warning>@lang('This batch is expired.')</div>
-                    <label class="form-label" for="quantity">@lang('Quantity')</label>
-                    <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
-                    <label class="form-label" for="position">@lang('Position')</label>
-                    <select class="form-select" id="position" name="position">
-                        <option value="">—</option>
-                        @foreach (\App\Enums\PartPositionEnum::cases() as $position)
-                            <option value="{{ $position->value }}">{{ $position->label() }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="modal-footer d-grid">
-                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="modal fade" id="expense-modal" tabindex="-1" aria-labelledby="expense-title" aria-hidden="true">
-        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
-            <form class="modal-content bg-surface" data-expense-form data-order-form>
-                <div class="modal-header">
-                    <h2 class="modal-title h6 fw-semibold" id="expense-title">@lang('External expense')</h2>
-                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="order_uuid">
-                    <label class="form-label" for="description">@lang('Description')</label>
-                    <textarea class="form-control mb-3" id="description" name="description" rows="2" maxlength="500" required></textarea>
-                    <label class="form-label" for="amount">@lang('Cost')</label>
-                    <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
-                    <label class="form-label" for="invoice">@lang('Invoice number')</label>
-                    <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
-                    <label class="form-label" for="invoice-photo">@lang('Invoice photo')</label>
-                    <input type="file" class="form-control" id="invoice-photo" name="photo" accept="image/*" capture="environment">
-                </div>
-                <div class="modal-footer d-grid">
-                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                    <fieldset data-stock-fields class="border-0 p-0 m-0">
+                        <label class="form-label" for="batch">@lang('Batch')</label>
+                        <div data-scan-area></div>
+                        <div class="input-group mb-3">
+                            <select class="form-select" id="batch" name="batch_id" required></select>
+                            <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
+                        </div>
+                        <div class="alert alert-warning py-2 small d-none" data-expired-warning>@lang('This batch is expired.')</div>
+                        <label class="form-label" for="quantity">@lang('Quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
+                        <label class="form-label" for="position">@lang('Position')</label>
+                        <select class="form-select mb-3" id="position" name="position">
+                            <option value="">—</option>
+                            @foreach (\App\Enums\PartPositionEnum::cases() as $position)
+                                <option value="{{ $position->value }}">{{ $position->label() }}</option>
+                            @endforeach
+                        </select>
+                    </fieldset>
+                    <fieldset data-external-fields class="border-0 p-0 m-0 d-none" disabled>
+                        <label class="form-label" for="description">@lang('Description')</label>
+                        <textarea class="form-control mb-3" id="description" name="description" rows="2" maxlength="500" required></textarea>
+                        <label class="form-label" for="amount">@lang('Cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
+                        <label class="form-label" for="invoice">@lang('Invoice number')</label>
+                        <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
+                        <div class="form-label">@lang('Invoice photo')</div>
+                        <x-photo-field name="photo" class="mb-3" />
+                    </fieldset>
+                    <button type="submit" class="btn btn-primary portal-icon-btn w-100 mb-4"><i class="fa-solid fa-plus me-1"></i>@lang('Add')</button>
+                    <div class="d-none" data-material-lines>
+                        <div class="form-label">@lang('Materials taken')</div>
+                        <div class="list-group" data-material-lines-list></div>
+                        <fieldset class="border rounded-3 p-3 mt-3 d-none" data-return-panel disabled>
+                            <div class="fw-semibold small mb-2"><i class="fa-solid fa-rotate-left me-1"></i>@lang('Return material'): <span data-return-label></span></div>
+                            <label class="form-label" for="return-quantity">@lang('Quantity')</label>
+                            <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="return-quantity" required>
+                            <label class="form-label" for="return-condition">@lang('Condition')</label>
+                            <select class="form-select mb-3" id="return-condition" required>
+                                @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)
+                                    <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
+                                @endforeach
+                            </select>
+                            <label class="form-label" for="return-reason">@lang('Reason')</label>
+                            <textarea class="form-control mb-3" id="return-reason" rows="2" maxlength="500" required></textarea>
+                            <div class="row g-2">
+                                <div class="col-6"><button type="button" class="btn btn-outline-secondary portal-icon-btn w-100" data-return-cancel>@lang('Cancel')</button></div>
+                                <div class="col-6"><button type="button" class="btn btn-primary portal-icon-btn w-100" data-return-save>@lang('Return')</button></div>
+                            </div>
+                        </fieldset>
+                    </div>
                 </div>
             </form>
         </div>
@@ -340,10 +324,10 @@
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="form-label" for="photo">@lang('Photo')</label>
-                    <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment" required>
-                    <img class="img-fluid rounded-3 border mt-2 d-none" alt="@lang('Preview')" data-photo-preview>
-                    <div class="row g-2 mt-1" data-pending-photos></div>
+                    <div class="form-label">@lang('Photos')</div>
+                    <x-photo-field name="photo" multiple required />
+                    <div class="form-label mt-3 d-none" data-pending-title>@lang('Waiting to be sent')</div>
+                    <div class="row g-2" data-pending-photos></div>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>

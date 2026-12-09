@@ -92,14 +92,14 @@ class ServiceOrderController extends Controller
     {
         $this->authorizeOrder($request, $evidence->serviceOrder);
 
-        return Storage::disk('local')->response($evidence->file_url);
+        return Storage::disk($evidence->disk)->response($evidence->file_url);
     }
 
     public function signature(Request $request, ServiceOrderSignature $signature): StreamedResponse
     {
         $this->authorizeOrder($request, $signature->serviceOrder);
 
-        return Storage::disk('local')->response($signature->signature_url);
+        return Storage::disk($signature->disk)->response($signature->signature_url);
     }
 
     public function invoice(Request $request, ServiceOrderExternalExpense $expense): StreamedResponse
@@ -107,7 +107,7 @@ class ServiceOrderController extends Controller
         $this->authorizeOrder($request, $expense->serviceOrder);
         abort_unless($expense->file_url !== null, 404);
 
-        return Storage::disk('local')->response($expense->file_url);
+        return Storage::disk($expense->disk)->response($expense->file_url);
     }
 
     private function authorizeOrder(Request $request, ServiceOrder $order): void

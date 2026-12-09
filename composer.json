@@ -17,6 +17,7 @@
         "laravel/tinker": "^3.0",
         "minishlink/web-push": "^11.0",
         "opcodesio/log-viewer": "^3.24",
+        "sahablibya/laravel-sharepoint-filesystem": "^1.4",
         "simplesoftwareio/simple-qrcode": "^4.2",
         "spatie/laravel-medialibrary": "^11.23",
         "spatie/laravel-permission": "^8.0"

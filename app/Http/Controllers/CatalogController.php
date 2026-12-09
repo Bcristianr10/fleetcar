@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
+use App\Helpers\Ean13;
 use App\Enums\PermissionsEnum;
 use App\Enums\PortalSectionEnum;
 use App\Enums\RolesEnum;
@@ -192,6 +193,11 @@ class CatalogController extends Controller
             PortalSectionEnum::Suppliers => ['name' => $name, 'active' => $active, 'items' => $multiple(__('Items'), Item::class)],
             PortalSectionEnum::Companies => ['name' => $name, 'active' => $active, 'workshops' => $multiple(__('Workshops'), Workshop::class)],
             PortalSectionEnum::Items => [
+                'code' => $field(__('EAN-13 code'), 'text', ['nullable', 'digits_between:12,13', fn (string $attribute, mixed $value, \Closure $fail) => match (true) {
+                    ! Ean13::isValid(Ean13::normalize($value)) => $fail(__('The EAN-13 check digit is not valid.')),
+                    Item::where('code', Ean13::normalize($value))->whereKeyNot($record->getKey())->exists() => $fail(__('That code is already used by another item.')),
+                    default => null,
+                }]),
                 'name' => $name,
                 'type' => $field(__('Type'), 'select', ['required', Rule::enum(ItemTypeEnum::class)], collect(ItemTypeEnum::cases())->mapWithKeys(fn (ItemTypeEnum $type): array => [$type->value => $type->label()])),
                 'unit' => $field(__('Unit'), 'text', ['required', 'string', 'max:20']),
@@ -207,9 +213,9 @@ class CatalogController extends Controller
                 'longitude' => $field(__('Longitude'), 'decimal', ['nullable', 'numeric', 'between:-180,180']),
                 'radius_meters' => $integer(__('Radius (meters)'), true),
                 'tolerance_meters' => $integer(__('Tolerance (meters)'), true),
-                'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
                 'companies' => $multiple(__('Companies'), Company::class),
                 'users' => $field(__('Mechanics'), 'multiple', ['nullable', 'array'], User::role(RolesEnum::Mechanic->value)->orderBy('name')->pluck('name', 'id')),
+                'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Vehicles => [
                 'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),

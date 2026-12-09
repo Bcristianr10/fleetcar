@@ -51,8 +51,30 @@ class SystemSettingResource extends Resource
             'checklist_required' => __('Checklists required'),
             'min_evidence_photos' => __('Minimum photos at the end of the work'),
             'expense_approval_amount' => __('Expenses require approval from this amount'),
+            'currency_symbol' => __('Currency'),
             default => $key,
         };
+    }
+
+    /**
+     * Símbolos ofrecidos para la moneda del sistema.
+     *
+     * @return array<string, string>
+     */
+    private static function currencies(): array
+    {
+        return [
+            '$' => '$ · '.__('Dollar / Peso'),
+            '€' => '€ · '.__('Euro'),
+            '£' => '£ · '.__('Pound'),
+            '¥' => '¥ · '.__('Yen / Yuan'),
+            'S/' => 'S/ · '.__('Sol'),
+            'Q' => 'Q · '.__('Quetzal'),
+            'L' => 'L · '.__('Lempira'),
+            'Bs' => 'Bs · '.__('Bolivar / Boliviano'),
+            'R$' => 'R$ · '.__('Real'),
+            'CHF' => 'CHF · '.__('Swiss franc'),
+        ];
     }
 
     public static function table(Table $table): Table
@@ -67,9 +89,11 @@ class SystemSettingResource extends Resource
                 EditAction::make()
                     ->modalHeading(fn (SystemSetting $record): string => self::title($record->key))
                     ->schema(fn (SystemSetting $record): array => [
-                        $record->key === 'checklist_required'
-                            ? Select::make('value')->label(__('Value'))->options(['1' => __('Yes'), '0' => __('No')])->required()
-                            : TextInput::make('value')->label(__('Value'))->numeric()->minValue(0)->required(),
+                        match ($record->key) {
+                            'checklist_required' => Select::make('value')->label(__('Value'))->options(['1' => __('Yes'), '0' => __('No')])->required(),
+                            'currency_symbol' => Select::make('value')->label(__('Currency'))->options(self::currencies())->searchable()->required(),
+                            default => TextInput::make('value')->label(__('Value'))->numeric()->minValue(0)->required(),
+                        },
                     ]),
             ]);
     }

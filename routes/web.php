@@ -7,6 +7,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Enums\RolesEnum;
+use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\PushSubscriptionController;
@@ -143,7 +144,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('notifications/{message}/read', 'read')->name('notifications.read');
     });
 
-    Route::get('indicators', [IndicatorController::class, 'index'])->middleware($can(PermissionsEnum::ViewIndicators))->name('indicators.index');
+    Route::get('indicators', [IndicatorController::class, 'index'])->middleware(PermissionMiddleware::class.':'.PermissionsEnum::ViewIndicators->value.'|'.PermissionsEnum::ExecuteServiceOrders->value)->name('indicators.index');
     Route::put('indicators/{indicator}', [IndicatorController::class, 'update'])->middleware($can(PermissionsEnum::ManageIndicators))->name('indicators.update');
 
     Route::middleware($can(PermissionsEnum::ApproveVoids))->controller(VoidController::class)->group(function (): void {
@@ -161,6 +162,7 @@ Route::middleware('auth')->group(function (): void {
     })->name('menu.show');
 
     Route::get('scan', [ScanController::class, 'index'])->middleware('can:'.PermissionsEnum::ScanCodes->value)->name('scan.index');
+    Route::post('scan/receive', [ScanController::class, 'receive'])->middleware('can:'.PermissionsEnum::ReceiveGoods->value)->name('scan.receive');
     Route::get('scan/label/{type}/{id}', [ScanController::class, 'label'])->whereNumber('id')->name('scan.label');
 
     Route::get('sections/{section}', function (PortalSectionEnum $section) {

@@ -9,7 +9,7 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Date') => $external->date->format('d/m/Y'), __('Type') => $serviceRequest->type->label(), __('Current km') => number_format($serviceRequest->mileage),
-                    __('Mechanics') => $serviceRequest->mechanic->name, __('Cost') => $external->cost ?? '—', __('Detail') => $external->details ?? '—'] as $label => $value)
+                    __('Mechanics') => $serviceRequest->mechanic->name, __('Cost') => \App\Models\SystemSetting::money($external->cost), __('Detail') => $external->details ?? '—'] as $label => $value)
                     <div class="col-6 col-md-4">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0 text-break">{{ $value }}</dd>

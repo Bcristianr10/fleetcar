@@ -13,32 +13,37 @@ use Illuminate\Support\Collection;
 /** Opciones del menú del portal: el orden de los casos es el orden en pantalla. */
 enum PortalSectionEnum: string
 {
+    // Tablero, iniciar trabajo, órdenes y escanear.
+    case Indicators = 'indicators';
     case Field = 'field';
-    case Approvals = 'approvals';
+    case ServiceOrders = 'service-orders';
+    case Scan = 'scan';
+    // Grupo Compras.
     case Purchases = 'purchases';
     case Receipts = 'receipts';
     case Inventory = 'inventory';
     case Transfers = 'transfers';
-    case ServiceOrders = 'service-orders';
-    case Scan = 'scan';
-    case Vehicles = 'vehicles';
-    case Indicators = 'indicators';
-    case Notifications = 'notifications';
-    case SyncConflicts = 'sync-conflicts';
+    // Grupo Decisiones.
+    case Approvals = 'approvals';
     case Expenses = 'expenses';
     case OdometerReadings = 'odometer-readings';
     case Voids = 'voids';
+    case SyncConflicts = 'sync-conflicts';
+    // Grupo Catálogos.
+    case Vehicles = 'vehicles';
     case Suppliers = 'suppliers';
     case Items = 'items';
     case Companies = 'companies';
     case Workshops = 'workshops';
     case JobTypes = 'job-types';
     case Checklists = 'checklists';
+    // Fuera del menú: se abren desde la campana.
+    case Notifications = 'notifications';
 
     public function label(): string
     {
         return match ($this) {
-            self::Field => __('My work'),
+            self::Field => __('Start work'),
             self::SyncConflicts => __('Conflicts'),
             self::Expenses => __('Expenses'),
             self::OdometerReadings => __('Mileage'),
@@ -57,7 +62,7 @@ enum PortalSectionEnum: string
             self::JobTypes => __('Job types'),
             self::Checklists => __('Checklists'),
             self::Vehicles => __('Vehicles'),
-            self::Indicators => __('Indicators'),
+            self::Indicators => __('Dashboard'),
             self::Notifications => __('Alerts'),
         };
     }
@@ -84,7 +89,7 @@ enum PortalSectionEnum: string
             self::JobTypes => 'fa-wrench',
             self::Checklists => 'fa-list-check',
             self::Vehicles => 'fa-truck',
-            self::Indicators => 'fa-chart-line',
+            self::Indicators => 'fa-chart-pie',
             self::Notifications => 'fa-bell',
         };
     }
@@ -92,7 +97,8 @@ enum PortalSectionEnum: string
     public function group(): ?PortalGroupEnum
     {
         return match ($this) {
-            self::Approvals, self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
+            self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::SyncConflicts => PortalGroupEnum::Decisions,
+            self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
             self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists => PortalGroupEnum::Catalogs,
             default => null,
         };
@@ -103,6 +109,10 @@ enum PortalSectionEnum: string
     {
         return match ($this) {
             self::Approvals => __('Orders waiting for your decision.'),
+            self::Expenses => __('External expenses waiting for approval.'),
+            self::OdometerReadings => __('Suspicious mileage readings to review.'),
+            self::Voids => __('Requests to void a service order.'),
+            self::SyncConflicts => __('Actions made offline that need your decision.'),
             self::Purchases => __('Create and follow purchase orders.'),
             self::Receipts => __('Register the goods that arrive.'),
             self::Inventory => __('Available stock by batch and workshop.'),
@@ -161,7 +171,10 @@ enum PortalSectionEnum: string
 
     public function isVisibleTo(User $user): bool
     {
-        return $user->can($this->permission()->value);
+        // El tablero también es del mecánico: muestra solo lo suyo.
+        return $this === self::Indicators
+            ? $user->canAny([PermissionsEnum::ViewIndicators->value, PermissionsEnum::ExecuteServiceOrders->value])
+            : $user->can($this->permission()->value);
     }
 
     /** Las demás aún muestran la pantalla "En construcción". */
@@ -193,7 +206,9 @@ enum PortalSectionEnum: string
      */
     public static function menuFor(User $user): Collection
     {
+        // Las alertas se abren desde la campana de la barra superior.
         return self::visibleTo($user)
+            ->reject(fn (self $section): bool => $section === self::Notifications)
             ->map(fn (self $section): self|PortalGroupEnum => $section->group() ?? $section)
             ->unique(fn (self|PortalGroupEnum $entry): string => $entry->value)
             ->values();

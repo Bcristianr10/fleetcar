@@ -46,7 +46,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses'])
                 // Solo cuentan las fotos del final del trabajo.
                 ->withCount(['evidences' => fn ($query) => $query->whereColumn('service_order_evidences.device_date', '>=', 'service_orders.finished_at')])
                 ->whereNotNull('uuid')
@@ -71,6 +71,12 @@ class FieldController extends Controller
                         'unit' => $line->batch->purchaseOrderLine->item->unit,
                         'batch_id' => $line->batch_id,
                         'quantity' => $line->outstanding,
+                    ]),
+                    'expenses' => $order->externalExpenses->map(fn ($expense): array => [
+                        'id' => $expense->id,
+                        'description' => $expense->description,
+                        'amount' => $expense->amount,
+                        'status' => $expense->status->value,
                     ]),
                     'started_at' => $order->started_at?->toIso8601String(),
                     'pauses' => $order->pauses->map(fn ($pause): array => [

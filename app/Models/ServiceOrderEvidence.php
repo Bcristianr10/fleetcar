@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['service_order_id', 'type', 'file_url', 'latitude', 'longitude', 'device_date'])]
+#[Fillable(['service_order_id', 'type', 'file_url', 'disk', 'latitude', 'longitude', 'device_date'])]
 class ServiceOrderEvidence extends Model
 {
     /** @use HasFactory<ServiceOrderEvidenceFactory> */

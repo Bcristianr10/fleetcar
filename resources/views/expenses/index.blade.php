@@ -32,12 +32,12 @@
                                             <div class="small text-body-secondary">{{ $expense->invoice_number }}</div>
                                         @endif
                                     </td>
-                                    <td class="text-end">{{ $expense->amount }}</td>
+                                    <td class="text-end">{{ \App\Models\SystemSetting::money($expense->amount) }}</td>
                                     <td class="d-none d-md-table-cell">{{ $expense->registeredBy->name }}</td>
                                     <td class="text-end">
                                         <div class="d-inline-flex gap-1">
                                             @foreach (['approve' => [__('Approve'), 'fa-check', 'primary'], 'reject' => [__('Reject'), 'fa-xmark', 'danger']] as $action => [$label, $icon, $color])
-                                                <form method="post" action="{{ route("expenses.{$action}", $expense) }}" data-confirm="{{ $label }}: {{ $expense->description }} ({{ $expense->amount }})" data-confirm-button="{{ $label }}" @if ($action === 'reject') data-confirm-reason @endif>
+                                                <form method="post" action="{{ route("expenses.{$action}", $expense) }}" data-confirm="{{ $label }}: {{ $expense->description }} ({{ \App\Models\SystemSetting::money($expense->amount) }})" data-confirm-button="{{ $label }}" @if ($action === 'reject') data-confirm-reason @endif>
                                                     @csrf
                                                     <button type="submit" class="btn btn-sm portal-action portal-action-{{ $color }}" aria-label="{{ $label }}" title="{{ $label }}">
                                                         <i class="fa-solid {{ $icon }}"></i>

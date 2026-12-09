@@ -1,4 +1,5 @@
 import { Html5Qrcode } from 'html5-qrcode';
+import { cameraMessage, reason } from './camera';
 
 let active = null;
 
@@ -28,16 +29,37 @@ export const startScanner = async (container, errorMessage, onCode) => {
     const reader = new Html5Qrcode(element.id);
     active = { reader, element };
 
+    const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+    const onRead = async (code) => {
+        await stopScanner();
+        onCode(code.trim());
+    };
+
     try {
-        await reader.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (code) => {
-            await stopScanner();
-            onCode(code.trim());
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+            throw new Error('InsecureContext');
+        }
+
+        // Primero la cámara trasera; si no existe (computador) se usa cualquier cámara disponible.
+        await reader.start({ facingMode: 'environment' }, config, onRead).catch(async (error) => {
+            if (reason(error) === 'denied') {
+                throw error;
+            }
+
+            const [camera] = await Html5Qrcode.getCameras();
+
+            if (!camera) {
+                throw error;
+            }
+
+            await reader.start(camera.id, config, onRead);
         });
-    } catch {
+    } catch (error) {
+        console.error('Camera error:', error);
         active = null;
         element.className = 'alert alert-warning';
-        element.textContent = errorMessage;
-        setTimeout(() => element.remove(), 6000);
+        element.textContent = cameraMessage(error, errorMessage);
+        setTimeout(() => element.remove(), 9000);
     }
 };
 

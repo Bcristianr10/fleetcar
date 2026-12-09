@@ -22,9 +22,9 @@ class OdometerReadingController extends Controller
 
     public function photo(OdometerReading $reading): StreamedResponse
     {
-        abort_unless($reading->photo_url && Storage::disk('local')->exists($reading->photo_url), 404);
+        abort_unless($reading->photo_url && Storage::disk($reading->disk)->exists($reading->photo_url), 404);
 
-        return Storage::disk('local')->response($reading->photo_url);
+        return Storage::disk($reading->disk)->response($reading->photo_url);
     }
 
     public function approve(OdometerReading $reading, OdometerActions $odometer): RedirectResponse

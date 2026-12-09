@@ -28,7 +28,7 @@
                                 <tr>
                                     <td>{{ $record->name ?? $record->plate }}</td>
                                     <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
-                                            {{ $record->type->label() }}
+                                            {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
                                             {{ number_format($record->current_km) }} km
                                             @if ($record->isUnderWarranty($record->current_km, now()))
@@ -38,7 +38,7 @@
                                                 <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>
                                             @endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
-                                            {{ $record->flat_rate }}
+                                            {{ \App\Models\SystemSetting::money($record->flat_rate) }}
                                         @else
                                             <span class="badge rounded-pill {{ $record->active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
                                                 <i class="fa-solid {{ $record->active ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->active ? __('Active') : __('Inactive') }}
@@ -51,7 +51,7 @@
                                             </a>
                                         @endif
                                         @if (in_array($section, [\App\Enums\PortalSectionEnum::Vehicles, \App\Enums\PortalSectionEnum::Items], true))
-                                            <a href="{{ route('scan.label', [$section === \App\Enums\PortalSectionEnum::Vehicles ? 'vehicle' : 'item', $record->id]) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR label')" title="@lang('QR label')">
+                                            <a href="{{ route('scan.label', [$section === \App\Enums\PortalSectionEnum::Vehicles ? 'vehicle' : 'item', $record->id]) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR and barcode label')" title="@lang('QR and barcode label')">
                                                 <i class="fa-solid fa-qrcode"></i>
                                             </a>
                                         @endif

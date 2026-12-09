@@ -7,6 +7,8 @@ window.jQuery = jQuery;
 import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
 
+import './camera';
+
 import * as FilePond from 'filepond';
 import FilePondPluginFileValidateSize from 'filepond-plugin-file-validate-size';
 import FilePondPluginFileValidateType from 'filepond-plugin-file-validate-type';
@@ -36,6 +38,15 @@ const loadGeofence = () => {
 
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
 jQuery(loadGeofence);
+
+// Las gráficas se descargan solo en las pantallas que las usan.
+jQuery(() => {
+    const charts = document.querySelectorAll('[data-chart]');
+
+    if (charts.length) {
+        import('./charts').then(({ initCharts }) => initCharts(charts));
+    }
+});
 
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
@@ -72,6 +83,15 @@ jQuery(document).on('click', '[data-sidebar-toggle]', () => {
     localStorage.setItem('portal-sidebar', collapsed ? 'collapsed' : 'expanded');
 });
 
+// Selección múltiple con buscador: lo elegido pasa a etiquetas con una x para quitarlo.
+const refreshMulti = (box, open) => {
+    const term = box.find('[data-multi-search]').val().trim().toLowerCase();
+    const chosen = box.find('[data-multi-chip]').map((index, chip) => String(chip.dataset.value)).get();
+    const options = box.find('[data-multi-option]').each((index, option) => option.classList.toggle('d-none', chosen.includes(option.dataset.value) || !option.textContent.toLowerCase().includes(term)));
+
+    box.find('[data-multi-options]').toggleClass('d-none', !open || !options.not('.d-none').length);
+};
+
 // Formularios con líneas dinámicas, filtros y confirmaciones.
 jQuery(document)
     .on('click', '[data-row-add]', function () {
@@ -104,11 +124,40 @@ jQuery(document)
             cost.val(last).data('suggested', true);
         }
     })
-    .on('input', '[data-check-search]', function () {
-        const term = this.value.trim().toLowerCase();
-        jQuery(this).closest('[data-check-list]').find('label').each((index, label) => jQuery(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
+    .on('focusin input', '[data-multi-search]', function () {
+        refreshMulti(jQuery(this).closest('[data-multi]'), true);
     })
-    .on('keydown', '[data-check-search]', (event) => event.key === 'Enter' && event.preventDefault())
+    .on('keydown', '[data-multi-search]', function (event) {
+        if (event.key === 'Escape') {
+            refreshMulti(jQuery(this).closest('[data-multi]'), false);
+        } else if (event.key === 'Enter') {
+            event.preventDefault();
+            jQuery(this).closest('[data-multi]').find('[data-multi-option]:not(.d-none)').first().trigger('click');
+        }
+    })
+    .on('click', '[data-multi-option]', function () {
+        const box = jQuery(this).closest('[data-multi]');
+        const option = jQuery(this);
+
+        box.find('[data-multi-chips]').append(
+            jQuery('<span class="badge rounded-pill bg-info-subtle text-info-emphasis fw-normal small d-inline-flex align-items-center ps-2 portal-chip" data-multi-chip>').attr('data-value', option.data('value')).append(
+                document.createTextNode(option.text()),
+                jQuery('<input type="hidden">').attr({ name: `${box.data('name')}[]`, value: option.data('value') }),
+                jQuery('<button type="button" class="btn border-0 text-reset portal-chip-remove" data-multi-remove><i class="fa-solid fa-xmark"></i></button>').attr('aria-label', `${box.data('remove')} ${option.text()}`),
+            ),
+        );
+        box.find('[data-multi-search]').val('').trigger('focus');
+        refreshMulti(box, true);
+    })
+    .on('click', '[data-multi-remove]', function () {
+        const box = jQuery(this).closest('[data-multi]');
+
+        jQuery(this).closest('[data-multi-chip]').remove();
+        refreshMulti(box, box.find('[data-multi-options]').is(':visible'));
+    })
+    .on('click', (event) => {
+        jQuery('[data-multi]').not(jQuery(event.target).closest('[data-multi]')).each((index, box) => refreshMulti(jQuery(box), false));
+    })
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });
