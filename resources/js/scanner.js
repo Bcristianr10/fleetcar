@@ -28,17 +28,57 @@ export const startScanner = async (container, errorMessage, onCode) => {
     const reader = new Html5Qrcode(element.id);
     active = { reader, element };
 
+    const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+    const onRead = async (code) => {
+        await stopScanner();
+        onCode(code.trim());
+    };
+
     try {
-        await reader.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (code) => {
-            await stopScanner();
-            onCode(code.trim());
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+            throw new Error('InsecureContext');
+        }
+
+        // Primero la cámara trasera; si no existe (computador) se usa cualquier cámara disponible.
+        await reader.start({ facingMode: 'environment' }, config, onRead).catch(async (error) => {
+            if (reason(error) === 'denied') {
+                throw error;
+            }
+
+            const [camera] = await Html5Qrcode.getCameras();
+
+            if (!camera) {
+                throw error;
+            }
+
+            await reader.start(camera.id, config, onRead);
         });
-    } catch {
+    } catch (error) {
+        console.error('Camera error:', error);
         active = null;
         element.className = 'alert alert-warning';
-        element.textContent = errorMessage;
-        setTimeout(() => element.remove(), 6000);
+        element.textContent = [errorMessage, document.getElementById('camera-messages')?.dataset[reason(error)]].filter(Boolean).join(' ');
+        setTimeout(() => element.remove(), 9000);
     }
+};
+
+// Motivo más probable del fallo, para decirle al usuario qué hacer.
+const reason = (error) => {
+    const text = `${error?.name ?? ''} ${error?.message ?? error}`;
+
+    if (!window.isSecureContext || /InsecureContext/.test(text)) {
+        return 'insecure';
+    }
+
+    if (/NotAllowed|PermissionDenied|Permission/i.test(text)) {
+        return 'denied';
+    }
+
+    if (/NotReadable|TrackStart|in use/i.test(text)) {
+        return 'busy';
+    }
+
+    return /NotFound|Overconstrained|no camera|Requested device not found/i.test(text) ? 'notFound' : 'unknown';
 };
 
 // Códigos propios: FC-V-12 (vehículo), FC-B-3 (lote), FC-I-7 (artículo).

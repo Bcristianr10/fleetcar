@@ -51,6 +51,13 @@
 </div>
 </div>
 
+{{-- Textos que el lector de códigos muestra según el motivo por el que falla la cámara. --}}
+<div id="camera-messages" hidden
+    data-insecure="@lang('The camera only works on a secure connection (HTTPS) or on localhost.')"
+    data-denied="@lang('Camera permission is blocked: allow it in the site settings of your browser and try again.')"
+    data-busy="@lang('Another app is using the camera. Close it and try again.')"
+    data-not-found="@lang('No camera was found on this device.')"></div>
+
 @include('partials.bottombar')
 @include('partials.form-modal')
 @include('partials.confirm-modal')
