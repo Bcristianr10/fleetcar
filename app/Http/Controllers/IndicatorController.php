@@ -3,15 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\ExpenseStatusEnum;
+use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\Indicator;
+use App\Models\OdometerReading;
 use App\Models\Pause;
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderExternalExpense;
 use App\Models\ServiceOrderLabor;
 use App\Models\Stock;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +29,64 @@ class IndicatorController extends Controller
     {
         $month = $request->date('month', 'Y-m')?->toImmutable()->startOfMonth() ?? CarbonImmutable::today()->startOfMonth();
         $range = [$month, $month->endOfMonth()];
+        $user = $request->user();
+        $seesIndicators = $user->can(PermissionsEnum::ViewIndicators->value);
+        $ownOrders = fn () => ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user));
 
+        return view('indicators.index', [
+            // Cada bloque del tablero depende de lo que el rol puede ver.
+            'decisions' => PortalGroupEnum::Decisions->sectionsFor($user),
+            'openOrders' => $user->can(PermissionsEnum::ViewServiceOrders->value) ? [
+                ...collect([ServiceOrderStatusEnum::Open, ServiceOrderStatusEnum::InProgress, ServiceOrderStatusEnum::Paused])->mapWithKeys(fn (ServiceOrderStatusEnum $status): array => [
+                    $status->label() => $ownOrders()->where('status', $status)->count(),
+                ]),
+                ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => $ownOrders()->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
+            ] : null,
+            'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
+                ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
+                    ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
+                    ->get()->sortBy('batch.expires_on')->take(5)
+                : null,
+            'mine' => $seesIndicators ? null : $this->mechanicSummary($user, $month, $range),
+            'month' => $month,
+            'seesIndicators' => $seesIndicators,
+            'canManage' => $user->can(PermissionsEnum::ManageIndicators->value),
+            ...($seesIndicators ? $this->indicatorData($month, $range) : ['trends' => collect(), 'indicators' => collect(), 'pauses' => collect(), 'jobTimes' => collect()]),
+        ]);
+    }
+
+    /**
+     * Resumen del mes del mecánico: solo sus propias órdenes, gastos y lecturas.
+     *
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $range
+     * @return array<string, int|string>
+     */
+    private function mechanicSummary(User $user, CarbonImmutable $month, array $range): array
+    {
+        $closed = ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user))
+            ->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->get();
+        $minutes = (int) $closed->sum('net_minutes');
+        $expenses = fn (ExpenseStatusEnum $status): int => ServiceOrderExternalExpense::where(['registered_by_id' => $user->id, 'status' => $status])->count();
+        $readings = fn (OdometerReadingStatusEnum $status): int => OdometerReading::where(['user_id' => $user->id, 'status' => $status])->count();
+
+        return [
+            __('Closed orders').' ('.$month->format('m/y').')' => $closed->count(),
+            __('Net time worked').' ('.$month->format('m/y').')' => intdiv($minutes, 60).':'.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).' h',
+            __('Expenses pending approval') => $expenses(ExpenseStatusEnum::Pending),
+            __('Expenses rejected') => $expenses(ExpenseStatusEnum::Rejected),
+            __('Mileage readings under review') => $readings(OdometerReadingStatusEnum::Suspicious),
+            __('Mileage readings rejected') => $readings(OdometerReadingStatusEnum::Rejected),
+        ];
+    }
+
+    /**
+     * Indicadores del mes, tendencias y detalles (solo para quien los consulta).
+     *
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $range
+     * @return array<string, mixed>
+     */
+    private function indicatorData(CarbonImmutable $month, array $range): array
+    {
         // Últimos 6 meses: los conteos se suman; costos, tiempos y porcentajes se promedian.
         $periods = collect(range(5, 0))->map(fn (int $back): CarbonImmutable => $month->subMonths($back));
         $trends = Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', '>=', $periods->first())->whereDate('period', '<=', $month)])->get()
@@ -42,25 +104,8 @@ class IndicatorController extends Controller
                 ]];
             });
 
-        $user = $request->user();
-
-        return view('indicators.index', [
-            // Cada bloque del tablero depende de lo que el rol puede ver.
-            'decisions' => PortalGroupEnum::Decisions->sectionsFor($user),
-            'openOrders' => $user->can(PermissionsEnum::ViewServiceOrders->value) ? [
-                ...collect([ServiceOrderStatusEnum::Open, ServiceOrderStatusEnum::InProgress, ServiceOrderStatusEnum::Paused])->mapWithKeys(fn (ServiceOrderStatusEnum $status): array => [
-                    $status->label() => ServiceOrder::where('status', $status)->count(),
-                ]),
-                ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => ServiceOrder::where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
-            ] : null,
-            'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
-                ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
-                    ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
-                    ->get()->sortBy('batch.expires_on')->take(5)
-                : null,
+        return [
             'trends' => $trends,
-            'month' => $month,
-            'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
             'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $query->whereDate('period', $month)->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),
             'pauses' => Pause::whereBetween('started_at', $range)->get()->countBy(fn (Pause $pause): string => __($pause->reason))->sortDesc()->take(10),
             // El tiempo de la orden se reparte según la duración estimada de cada trabajo.
@@ -74,7 +119,7 @@ class IndicatorController extends Controller
                         ? $order->net_minutes * (int) $labor->jobType->estimated_duration_minutes / $estimated
                         : $order->net_minutes / $order->labors->count();
                 }))),
-        ]);
+        ];
     }
 
     public function update(Request $request, Indicator $indicator): RedirectResponse

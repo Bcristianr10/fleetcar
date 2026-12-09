@@ -41,6 +41,23 @@
                 </div>
             @endif
 
+            @if ($mine !== null)
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('My month')</h2>
+                            @foreach ($mine as $label => $value)
+                                <div class="d-flex justify-content-between gap-2 border-bottom py-1 small">
+                                    <span class="min-w-0 text-break">{{ $label }}</span>
+                                    <strong class="text-nowrap">{{ $value }}</strong>
+                                </div>
+                            @endforeach
+                            <a href="{{ \App\Enums\PortalSectionEnum::Field->url() }}" class="btn btn-primary portal-icon-btn w-100 mt-3"><i class="fa-solid fa-helmet-safety me-1"></i>{{ \App\Enums\PortalSectionEnum::Field->label() }}</a>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             @if ($expiring !== null)
                 <div class="col-12 col-lg-4">
                     <div class="card bg-surface border rounded-4 h-100">
@@ -67,6 +84,7 @@
             </div>
         </form>
 
+        @if ($seesIndicators)
         <div class="row g-3">
             @foreach ($indicators as $indicator)
                 <div class="col-12 col-lg-6">
@@ -136,5 +154,6 @@
                 </div>
             @endforeach
         </div>
+        @endif
     </div>
 @endsection

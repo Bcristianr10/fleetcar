@@ -38,7 +38,7 @@ enum PortalSectionEnum: string
     public function label(): string
     {
         return match ($this) {
-            self::Field => __('My work'),
+            self::Field => __('Start work'),
             self::SyncConflicts => __('Conflicts'),
             self::Expenses => __('Expenses'),
             self::OdometerReadings => __('Mileage'),
@@ -166,7 +166,10 @@ enum PortalSectionEnum: string
 
     public function isVisibleTo(User $user): bool
     {
-        return $user->can($this->permission()->value);
+        // El tablero también es del mecánico: muestra solo lo suyo.
+        return $this === self::Indicators
+            ? $user->canAny([PermissionsEnum::ViewIndicators->value, PermissionsEnum::ExecuteServiceOrders->value])
+            : $user->can($this->permission()->value);
     }
 
     /** Las demás aún muestran la pantalla "En construcción". */

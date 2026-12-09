@@ -47,7 +47,7 @@
     <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}" data-currency="{{ \App\Models\SystemSetting::currencySymbol() }}"
         data-url="{{ route('field.index', absolute: false) }}" data-data-url="{{ route('field.data', absolute: false) }}"
         data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
-        @include('partials.page-header', ['title' => __('My work')])
+        @include('partials.page-header', ['title' => __('Start work')])
 
         <div class="d-flex align-items-center gap-2 mb-3">
             <span class="badge rounded-pill" data-connection role="status"></span>
