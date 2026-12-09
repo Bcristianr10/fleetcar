@@ -25,17 +25,16 @@
             @endif
 
             @if ($openOrders !== null)
-                @php($peakOrders = max(1, max($openOrders)))
                 <div class="col-12 col-lg-4">
                     <div class="card bg-surface border rounded-4 h-100">
                         <div class="card-body p-3">
                             <h2 class="h6 fw-semibold">@lang('Service orders')</h2>
-                            @foreach ($openOrders as $label => $total)
-                                <div class="mb-2" role="group" aria-label="{{ $label }}: {{ $total }}">
-                                    <div class="d-flex justify-content-between small"><span>{{ $label }}</span><strong>{{ $total }}</strong></div>
-                                    <div class="progress" style="height: .5rem" aria-hidden="true"><div class="progress-bar" style="width: {{ round($total / $peakOrders * 100) }}%"></div></div>
-                                </div>
-                            @endforeach
+                            @if (array_sum($openOrders) > 0)
+                                <div role="img" aria-label="{{ collect($openOrders)->map(fn ($total, $label) => "{$label}: {$total}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'donut', 'height' => 260, 'labels' => array_keys($openOrders), 'series' => array_values($openOrders), 'totalLabel' => __('Total'), 'colors' => ['--bs-info', '--bs-primary', '--bs-warning', '--bs-success']]) }}"></div>
+                            @else
+                                <p class="text-body-secondary mb-0">@lang('No records found.')</p>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -111,15 +110,8 @@
                             @php($peak = (float) $trend['months']->max())
                             @if ($peak > 0)
                                 <div class="small text-body-secondary mt-3">@lang('Last 6 months') · {{ $trend['label'] }}</div>
-                                <div class="d-flex align-items-end gap-1 portal-trend" role="list">
-                                    @foreach ($trend['months'] as $label => $amount)
-                                        <div class="flex-fill d-flex flex-column justify-content-end h-100 text-center" role="listitem" aria-label="{{ $label }}: {{ $amount ?? '—' }}">
-                                            <span class="small text-truncate">{{ $amount === null ? '—' : \Illuminate\Support\Number::abbreviate($amount, maxPrecision: 1) }}</span>
-                                            <span class="bg-primary rounded-top" style="height: {{ round(($amount ?? 0) / $peak * 60) }}%"></span>
-                                            <span class="small text-body-secondary border-top">{{ $label }}</span>
-                                        </div>
-                                    @endforeach
-                                </div>
+                                <div role="img" aria-label="{{ $trend['months']->map(fn ($amount, $label) => "{$label}: ".($amount ?? '—'))->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'area', 'height' => 180, 'labels' => $trend['months']->keys()->values(), 'series' => [['name' => $trend['label'], 'data' => $trend['months']->values()]]]) }}"></div>
                             @endif
 
                             @if ($canManage)
@@ -141,14 +133,12 @@
                     <div class="card bg-surface border rounded-4 h-100">
                         <div class="card-body p-3">
                             <h2 class="h6 fw-semibold">{{ $title }} — @lang('Detail')</h2>
-                            @forelse ($rows as $label => $value)
-                                <div class="d-flex justify-content-between gap-2 border-bottom py-1">
-                                    <span class="min-w-0 text-break">{{ $label }}</span>
-                                    <span class="text-nowrap">{{ $value }} {{ $unit }}</span>
-                                </div>
-                            @empty
+                            @if ($rows->isNotEmpty())
+                                <div role="img" aria-label="{{ $rows->map(fn ($value, $label) => "{$label}: {$value} {$unit}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'bar', 'height' => max(120, $rows->count() * 40 + 20), 'name' => $title, 'unit' => $unit, 'labels' => $rows->keys()->values(), 'series' => $rows->values()]) }}"></div>
+                            @else
                                 <p class="text-body-secondary mb-0">@lang('No records found.')</p>
-                            @endforelse
+                            @endif
                         </div>
                     </div>
                 </div>

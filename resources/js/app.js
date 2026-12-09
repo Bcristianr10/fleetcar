@@ -37,6 +37,15 @@ const loadGeofence = () => {
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
 jQuery(loadGeofence);
 
+// Las gráficas se descargan solo en las pantallas que las usan.
+jQuery(() => {
+    const charts = document.querySelectorAll('[data-chart]');
+
+    if (charts.length) {
+        import('./charts').then(({ initCharts }) => initCharts(charts));
+    }
+});
+
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
