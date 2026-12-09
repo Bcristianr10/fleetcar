@@ -40,6 +40,19 @@ return [
             'report' => false,
         ],
 
+        'onedrive' => [
+            'driver' => 'sharepoint',
+            'auth_mode' => 'client_credentials',
+            'client_id' => env('ONEDRIVE_CLIENT_ID'),
+            'client_secret' => env('ONEDRIVE_CLIENT_SECRET'),
+            'tenant_id' => env('ONEDRIVE_TENANT_ID', 'common'),
+            'drive_id' => env('ONEDRIVE_DRIVE_ID'),
+            'root_item_id' => env('ONEDRIVE_ROOT_ITEM_ID') ?: null,
+            'prefix' => env('ONEDRIVE_PREFIX', ''),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
