@@ -207,9 +207,9 @@ class CatalogController extends Controller
                 'longitude' => $field(__('Longitude'), 'decimal', ['nullable', 'numeric', 'between:-180,180']),
                 'radius_meters' => $integer(__('Radius (meters)'), true),
                 'tolerance_meters' => $integer(__('Tolerance (meters)'), true),
-                'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
                 'companies' => $multiple(__('Companies'), Company::class),
                 'users' => $field(__('Mechanics'), 'multiple', ['nullable', 'array'], User::role(RolesEnum::Mechanic->value)->orderBy('name')->pluck('name', 'id')),
+                'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Vehicles => [
                 'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),

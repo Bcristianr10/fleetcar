@@ -21,28 +21,40 @@
                                 default => $value,
                             };
                         @endphp
+                        {{-- Las coordenadas se fijan en el mapa; viajan ocultas con el formulario. --}}
+                        @if ($section === \App\Enums\PortalSectionEnum::Workshops && in_array($name, ['latitude', 'longitude']))
+                            <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}">
+                            @continue
+                        @endif
                         <div class="col-12 col-lg-6">
                             @if ($field['type'] === 'checkbox')
-                                <div class="form-check form-switch portal-icon-btn d-flex align-items-center gap-2">
-                                    <input type="checkbox" class="form-check-input" id="{{ $name }}" name="{{ $name }}" value="1" @checked($value)>
-                                    <label class="form-check-label" for="{{ $name }}">{{ $field['label'] }}</label>
-                                </div>
+                                <span class="form-label d-block">{{ $field['label'] }}</span>
+                                <label class="form-control portal-switch form-switch" for="{{ $name }}">
+                                    <span class="portal-switch-text" data-on="@lang('Yes')" data-off="@lang('No')"></span>
+                                    <input type="checkbox" class="form-check-input" role="switch" id="{{ $name }}" name="{{ $name }}" value="1" @checked($value)>
+                                </label>
                             @else
-                                <label class="form-label" for="{{ $name }}">{{ $field['label'] }}</label>
+                                <label class="form-label" for="{{ $name }}">{{ $field['label'] }}@if ($field['type'] === 'money') ({{ \App\Models\SystemSetting::currencySymbol() }})@endif</label>
                                 @if ($field['type'] === 'multiple')
-                                    <div data-check-list>
-                                        @if (count($field['options']) > 8)
-                                            <input type="search" class="form-control mb-1" placeholder="@lang('Search')" aria-label="@lang('Search')" data-check-search>
-                                        @endif
-                                        <div class="list-group overflow-auto portal-check-list border @error($name) border-danger @enderror" id="{{ $name }}">
+                                    <div data-multi data-name="{{ $name }}" data-remove="@lang('Remove')">
+                                        <input type="search" class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" placeholder="@lang('Search and select')" aria-label="{{ $field['label'] }}" autocomplete="off" data-multi-search>
+                                        <div class="list-group overflow-auto portal-check-list border mt-1 d-none" data-multi-options>
                                             @forelse ($field['options'] as $id => $text)
-                                                <label class="list-group-item bg-surface d-flex align-items-center gap-2 portal-icon-btn">
-                                                    <input type="checkbox" class="form-check-input m-0" name="{{ $name }}[]" value="{{ $id }}" @checked(in_array($id, (array) $value))>
-                                                    <span>{{ $text }}</span>
-                                                </label>
+                                                <button type="button" class="list-group-item list-group-item-action bg-surface portal-icon-btn text-start {{ in_array($id, (array) $value) ? 'd-none' : '' }}" data-multi-option data-value="{{ $id }}">{{ $text }}</button>
                                             @empty
                                                 <span class="list-group-item bg-surface text-body-secondary">@lang('No records found.')</span>
                                             @endforelse
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2 mt-2" data-multi-chips>
+                                            @foreach ($field['options'] as $id => $text)
+                                                @if (in_array($id, (array) $value))
+                                                    <span class="badge rounded-pill bg-info-subtle text-info-emphasis fw-normal small d-inline-flex align-items-center ps-2 portal-chip" data-multi-chip data-value="{{ $id }}">
+                                                        {{ $text }}
+                                                        <input type="hidden" name="{{ $name }}[]" value="{{ $id }}">
+                                                        <button type="button" class="btn border-0 text-reset portal-chip-remove" aria-label="@lang('Remove') {{ $text }}" data-multi-remove><i class="fa-solid fa-xmark"></i></button>
+                                                    </span>
+                                                @endif
+                                            @endforeach
                                         </div>
                                     </div>
                                 @elseif ($field['type'] === 'select')
@@ -62,12 +74,14 @@
                             @endif
                         </div>
                     @endforeach
+
+                    @if ($section === \App\Enums\PortalSectionEnum::Workshops)
+                        <div class="col-12">
+                            @include('catalogs.geofence')
+                        </div>
+                    @endif
                 </div>
             </div>
-
-            @if ($section === \App\Enums\PortalSectionEnum::Workshops)
-                @include('catalogs.geofence')
-            @endif
 
             @if ($section === \App\Enums\PortalSectionEnum::Checklists)
                 <h2 class="h6 fw-semibold">@lang('Checklist points')</h2>
