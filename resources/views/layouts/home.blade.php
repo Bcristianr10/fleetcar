@@ -53,6 +53,8 @@
 
 {{-- Textos que el lector de códigos muestra según el motivo por el que falla la cámara. --}}
 <div id="camera-messages" hidden
+    data-failed="@lang('The camera could not be opened.')"
+    data-discard="@lang('Discard photo')"
     data-insecure="@lang('The camera only works on a secure connection (HTTPS) or on localhost.')"
     data-denied="@lang('Camera permission is blocked: allow it in the site settings of your browser and try again.')"
     data-busy="@lang('Another app is using the camera. Close it and try again.')"

@@ -98,8 +98,8 @@
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="justification">@lang('Justification')</label>
                     <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <label class="form-label mt-3" for="odometer-photo">@lang('Odometer photo')</label>
-                    <input type="file" class="form-control mb-3" id="odometer-photo" name="photo" accept="image/*" capture="environment" required>
+                    <div class="form-label mt-3">@lang('Odometer photo')</div>
+                    <x-photo-field name="photo" required class="mb-3" />
                     <div class="alert alert-danger d-none mb-0" data-form-error></div>
                 </div>
                 <div class="modal-footer d-grid">
@@ -132,8 +132,8 @@
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <label class="form-label mt-3" for="service-odometer-photo">@lang('Odometer photo')</label>
-                    <input type="file" class="form-control mb-3" id="service-odometer-photo" name="photo" accept="image/*" capture="environment" required>
+                    <div class="form-label mt-3">@lang('Odometer photo')</div>
+                    <x-photo-field name="photo" required class="mb-3" />
 
                     <fieldset data-internal>
                         <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
@@ -257,8 +257,8 @@
                         <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
                         <label class="form-label" for="invoice">@lang('Invoice number')</label>
                         <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
-                        <label class="form-label" for="invoice-photo">@lang('Invoice photo')</label>
-                        <input type="file" class="form-control mb-3" id="invoice-photo" name="photo" accept="image/*" capture="environment">
+                        <div class="form-label">@lang('Invoice photo')</div>
+                        <x-photo-field name="photo" class="mb-3" />
                     </fieldset>
                     <button type="submit" class="btn btn-primary portal-icon-btn w-100 mb-4"><i class="fa-solid fa-plus me-1"></i>@lang('Add')</button>
                     <div class="d-none" data-material-lines>
@@ -325,24 +325,7 @@
                         @endforeach
                     </select>
                     <div class="form-label">@lang('Photos')</div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="btn btn-outline-primary portal-icon-btn w-100" data-photo-pick="camera"><i class="fa-solid fa-camera me-1"></i>@lang('Take photo')</button>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <button type="button" class="btn btn-outline-primary portal-icon-btn w-100" data-photo-pick="files"><i class="fa-solid fa-upload me-1"></i>@lang('Upload files')</button>
-                        </div>
-                    </div>
-                    <div class="d-none mb-2" data-camera-box>
-                        <video class="w-100 rounded-3 bg-black" playsinline muted autoplay data-camera-video></video>
-                        <div class="row g-2 mt-1">
-                            <div class="col-6"><button type="button" class="btn btn-outline-secondary portal-icon-btn w-100" data-camera-close>@lang('Close camera')</button></div>
-                            <div class="col-6"><button type="button" class="btn btn-primary portal-icon-btn w-100" data-camera-shot><i class="fa-solid fa-circle-dot me-1"></i>@lang('Capture')</button></div>
-                        </div>
-                    </div>
-                    <input type="file" class="d-none" accept="image/*" capture="environment" data-photo-input="camera" tabindex="-1" aria-hidden="true">
-                    <input type="file" class="d-none" accept="image/*" multiple data-photo-input="files" tabindex="-1" aria-hidden="true">
-                    <div class="row g-2" data-staged-photos></div>
+                    <x-photo-field name="photo" multiple required />
                     <div class="form-label mt-3 d-none" data-pending-title>@lang('Waiting to be sent')</div>
                     <div class="row g-2" data-pending-photos></div>
                 </div>

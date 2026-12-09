@@ -1,5 +1,6 @@
 // Módulo del mecánico: lee datos guardados en el teléfono y encola las acciones hasta tener señal.
-import { cameraMessage, parseCode, reason, startScanner, stopScanner } from './scanner';
+import { resetPhotoFields } from './camera';
+import { parseCode, startScanner, stopScanner } from './scanner';
 
 const $ = window.jQuery;
 const app = $('#field-app');
@@ -780,7 +781,11 @@ $('[data-order-form]').on('submit', async function (event) {
     }
 
     // Se queda abierto para ver el listado actualizado.
-    $(this).find(isMaterial ? '[name="quantity"], [name="position"]' : '[data-external-fields] input, [data-external-fields] textarea').val('');
+    $(this).find(isMaterial ? '[name="quantity"], [name="position"]' : '[data-external-fields] input:not([type="file"]), [data-external-fields] textarea').val('');
+
+    if (!isMaterial) {
+        resetPhotoFields(this);
+    }
 
     await queue(isMaterial ? 'issue_material' : 'external_expense', payload, order.plate);
 });
@@ -940,7 +945,6 @@ const openControlForm = (name, order) => {
 
     if (name === 'photo') {
         form.find('[name="type"]').val('AFTER');
-        clearStagedPhotos();
         renderPendingPhotos(order.uuid);
     }
 
@@ -987,105 +991,6 @@ const renderPendingPhotos = (orderUuid) => {
     )));
 };
 
-// Fotos elegidas (cámara o archivos) que aún no se guardan; se pueden quitar antes de guardar.
-let stagedPhotos = [];
-
-const renderStagedPhotos = () => $('[data-staged-photos]').empty().append(stagedPhotos.map((photo, index) => $('<div class="col-4">').append(
-    $('<img class="img-fluid rounded-3 border">').attr({ src: photo.url, alt: photo.file.name }),
-    $('<button type="button" class="btn btn-outline-danger portal-icon-btn w-100 mt-1">').attr({ 'data-unstage-photo': index, 'aria-label': texts.discard, title: texts.discard }).append('<i class="fa-solid fa-xmark"></i>'),
-)));
-
-const clearStagedPhotos = () => {
-    stagedPhotos.forEach((photo) => URL.revokeObjectURL(photo.url));
-    stagedPhotos = [];
-    renderStagedPhotos();
-};
-
-// Cámara en vivo dentro del modal: se abre, se toman las fotos que hagan falta y se cierra.
-let cameraStream = null;
-
-const stopCamera = () => {
-    cameraStream?.getTracks().forEach((track) => track.stop());
-    cameraStream = null;
-    document.querySelector('[data-camera-video]').srcObject = null;
-    $('[data-camera-box]').addClass('d-none');
-};
-
-const startCamera = async () => {
-    const nativeInput = document.querySelector('[data-photo-input="camera"]');
-
-    // Sin conexión segura el navegador no deja abrir la cámara en vivo: se usa la del teléfono.
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        nativeInput.click();
-
-        return;
-    }
-
-    try {
-        stopCamera();
-        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } }, audio: false });
-        const video = document.querySelector('[data-camera-video]');
-        video.srcObject = cameraStream;
-        await video.play();
-        $('[data-camera-box]').removeClass('d-none');
-        $('[data-photo-form] [data-form-error]').addClass('d-none');
-    } catch (error) {
-        console.error('Camera error:', error);
-        stopCamera();
-
-        // Sin cámara disponible se ofrece elegir un archivo; en los demás casos se explica qué pasó.
-        if (reason(error) === 'notFound') {
-            nativeInput.click();
-
-            return;
-        }
-
-        $('[data-photo-form] [data-form-error]').text(cameraMessage(error, texts.cameraFailed)).removeClass('d-none');
-    }
-};
-
-$('[data-photo-pick]').on('click', function () {
-    if (this.dataset.photoPick === 'camera') {
-        startCamera();
-
-        return;
-    }
-
-    document.querySelector(`[data-photo-input="${this.dataset.photoPick}"]`).click();
-});
-
-$('[data-camera-shot]').on('click', () => {
-    const video = document.querySelector('[data-camera-video]');
-
-    if (!video.videoWidth) {
-        return;
-    }
-
-    const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight });
-    canvas.getContext('2d').drawImage(video, 0, 0);
-    canvas.toBlob((blob) => {
-        const file = new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
-        stagedPhotos.push({ file, url: URL.createObjectURL(file) });
-        renderStagedPhotos();
-    }, 'image/jpeg', 0.9);
-});
-
-$('[data-camera-close]').on('click', stopCamera);
-$('#photo-modal').on('hidden.bs.modal', stopCamera);
-
-$('[data-photo-input]').on('change', function () {
-    stagedPhotos.push(...[...this.files].map((file) => ({ file, url: URL.createObjectURL(file) })));
-    this.value = '';
-    $('[data-photo-form] [data-form-error]').addClass('d-none');
-    renderStagedPhotos();
-});
-
-$('[data-staged-photos]').on('click', '[data-unstage-photo]', function () {
-    URL.revokeObjectURL(stagedPhotos[this.dataset.unstagePhoto].url);
-    stagedPhotos.splice(Number(this.dataset.unstagePhoto), 1);
-    renderStagedPhotos();
-});
-
 $('[data-pending-photos]').on('click', '[data-discard-photo]', async function () {
     // Mientras se envía no se toca la cola.
     if (syncing) {
@@ -1126,14 +1031,16 @@ $('[data-photo-form]').on('submit', async function (event) {
     const error = (message) => form.find('[data-form-error]').text(message).removeClass('d-none');
     const order = openOrders().find((item) => item.uuid === form.find('[name="order_uuid"]').val());
 
-    if (!stagedPhotos.length) {
+    const files = [...this.elements.photo.files];
+
+    if (!files.length) {
         error(texts.needPhotoFile);
 
         return;
     }
 
     try {
-        const images = await Promise.all(stagedPhotos.map((photo) => compress(photo.file))).catch(() => { throw new Error(texts.photoFailed); });
+        const images = await Promise.all(files.map(compress)).catch(() => { throw new Error(texts.photoFailed); });
         const location = await currentLocation();
         const at = new Date().toISOString();
         const type = this.elements.type.value;
@@ -1142,7 +1049,6 @@ $('[data-photo-form]').on('submit', async function (event) {
             await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
         }
 
-        clearStagedPhotos();
         hideModal('#photo-modal');
         notice(texts.saved);
         await load();

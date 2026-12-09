@@ -1,4 +1,5 @@
 import { Html5Qrcode } from 'html5-qrcode';
+import { cameraMessage, reason } from './camera';
 
 let active = null;
 
@@ -60,28 +61,6 @@ export const startScanner = async (container, errorMessage, onCode) => {
         element.textContent = cameraMessage(error, errorMessage);
         setTimeout(() => element.remove(), 9000);
     }
-};
-
-// Texto base más el motivo más probable del fallo de la cámara.
-export const cameraMessage = (error, base) => [base, document.getElementById('camera-messages')?.dataset[reason(error)]].filter(Boolean).join(' ');
-
-// Motivo más probable del fallo, para decirle al usuario qué hacer.
-export const reason = (error) => {
-    const text = `${error?.name ?? ''} ${error?.message ?? error}`;
-
-    if (!window.isSecureContext || /InsecureContext/.test(text)) {
-        return 'insecure';
-    }
-
-    if (/NotAllowed|PermissionDenied|Permission/i.test(text)) {
-        return 'denied';
-    }
-
-    if (/NotReadable|TrackStart|in use/i.test(text)) {
-        return 'busy';
-    }
-
-    return /NotFound|Overconstrained|no camera|Requested device not found/i.test(text) ? 'notFound' : 'unknown';
 };
 
 // Códigos propios: FC-V-12 (vehículo), FC-B-3 (lote), FC-I-7 (artículo).
