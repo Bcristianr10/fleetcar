@@ -59,23 +59,36 @@ class IndicatorController extends Controller
      * Resumen del mes del mecánico: solo sus propias órdenes, gastos y lecturas.
      *
      * @param  array{0: CarbonImmutable, 1: CarbonImmutable}  $range
-     * @return array<string, int|string>
+     * @return array{stats: array<string, int|string>, followUp: array<string, int>, trends: list<array{title: string, unit: string, labels: list<string>, data: list<float|int>}>}
      */
     private function mechanicSummary(User $user, CarbonImmutable $month, array $range): array
     {
-        $closed = ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user))
-            ->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->get();
+        // Últimos 6 meses de órdenes cerradas propias.
+        $periods = collect(range(5, 0))->map(fn (int $back): CarbonImmutable => $month->subMonths($back));
+        $closedByMonth = ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user))
+            ->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', [$periods->first(), $range[1]])->get()
+            ->groupBy(fn (ServiceOrder $order): string => $order->finished_at->format('Y-m'));
+        $closed = $closedByMonth->get($month->format('Y-m'), collect());
         $minutes = (int) $closed->sum('net_minutes');
         $expenses = fn (ExpenseStatusEnum $status): int => ServiceOrderExternalExpense::where(['registered_by_id' => $user->id, 'status' => $status])->count();
         $readings = fn (OdometerReadingStatusEnum $status): int => OdometerReading::where(['user_id' => $user->id, 'status' => $status])->count();
+        $labels = $periods->map(fn (CarbonImmutable $period): string => $period->format('m/y'))->all();
 
         return [
-            __('Closed orders').' ('.$month->format('m/y').')' => $closed->count(),
-            __('Net time worked').' ('.$month->format('m/y').')' => intdiv($minutes, 60).':'.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).' h',
-            __('Expenses pending approval') => $expenses(ExpenseStatusEnum::Pending),
-            __('Expenses rejected') => $expenses(ExpenseStatusEnum::Rejected),
-            __('Mileage readings under review') => $readings(OdometerReadingStatusEnum::Suspicious),
-            __('Mileage readings rejected') => $readings(OdometerReadingStatusEnum::Rejected),
+            'stats' => [
+                __('Closed orders').' ('.$month->format('m/y').')' => $closed->count(),
+                __('Net time worked').' ('.$month->format('m/y').')' => intdiv($minutes, 60).':'.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).' h',
+            ],
+            'followUp' => [
+                __('Expenses pending approval') => $expenses(ExpenseStatusEnum::Pending),
+                __('Expenses rejected') => $expenses(ExpenseStatusEnum::Rejected),
+                __('Mileage readings under review') => $readings(OdometerReadingStatusEnum::Suspicious),
+                __('Mileage readings rejected') => $readings(OdometerReadingStatusEnum::Rejected),
+            ],
+            'trends' => [
+                ['title' => __('Closed orders'), 'unit' => '', 'labels' => $labels, 'data' => $periods->map(fn (CarbonImmutable $period): int => $closedByMonth->get($period->format('Y-m'), collect())->count())->all()],
+                ['title' => __('Net time worked'), 'unit' => 'h', 'labels' => $labels, 'data' => $periods->map(fn (CarbonImmutable $period): float => round($closedByMonth->get($period->format('Y-m'), collect())->sum('net_minutes') / 60, 1))->all()],
+            ],
         ];
     }
 

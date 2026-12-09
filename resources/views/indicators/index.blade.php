@@ -45,16 +45,35 @@
                     <div class="card bg-surface border rounded-4 h-100">
                         <div class="card-body p-3">
                             <h2 class="h6 fw-semibold">@lang('My month')</h2>
-                            @foreach ($mine as $label => $value)
+                            @foreach ($mine['stats'] as $label => $value)
                                 <div class="d-flex justify-content-between gap-2 border-bottom py-1 small">
                                     <span class="min-w-0 text-break">{{ $label }}</span>
                                     <strong class="text-nowrap">{{ $value }}</strong>
                                 </div>
                             @endforeach
+                            <div class="small text-body-secondary mt-3 mb-1">@lang('Pending follow-up')</div>
+                            @if (array_sum($mine['followUp']) > 0)
+                                <div role="img" aria-label="{{ collect($mine['followUp'])->map(fn ($total, $label) => "{$label}: {$total}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'bar', 'height' => 4 * 40 + 20, 'name' => __('Pending follow-up'), 'unit' => '', 'labels' => array_keys($mine['followUp']), 'series' => array_values($mine['followUp']), 'colors' => ['--bs-warning', '--bs-danger', '--bs-warning', '--bs-danger']]) }}"></div>
+                            @else
+                                <p class="text-body-secondary small mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i>@lang('Nothing pending.')</p>
+                            @endif
                             <a href="{{ \App\Enums\PortalSectionEnum::Field->url() }}" class="btn btn-primary portal-icon-btn w-100 mt-3"><i class="fa-solid fa-helmet-safety me-1"></i>{{ \App\Enums\PortalSectionEnum::Field->label() }}</a>
                         </div>
                     </div>
                 </div>
+
+                @foreach ($mine['trends'] as $trend)
+                    <div class="col-12 col-lg-6">
+                        <div class="card bg-surface border rounded-4 h-100">
+                            <div class="card-body p-3">
+                                <h2 class="h6 fw-semibold">{{ $trend['title'] }} <span class="text-body-secondary fw-normal">· @lang('Last 6 months')@if ($trend['unit']) ({{ $trend['unit'] }})@endif</span></h2>
+                                <div role="img" aria-label="{{ collect($trend['labels'])->map(fn ($label, $index) => "{$label}: {$trend['data'][$index]}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'area', 'height' => 180, 'labels' => $trend['labels'], 'series' => [['name' => $trend['title'], 'data' => $trend['data']]], 'colors' => [$loop->first ? '--bs-primary' : '--bs-info']]) }}"></div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
             @endif
 
             @if ($expiring !== null)
