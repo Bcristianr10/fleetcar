@@ -36,6 +36,7 @@
         'types' => collect(\App\Enums\OfflineOperationTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'orderStatuses' => collect(\App\Enums\ServiceOrderStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->put('FINISHED', __('Finished')),
         'pending' => __('Pending'),
+        'needPhotoFile' => __('Add at least one photo.'),
         'awaitingApproval' => __('Pending approval'),
         'rejected' => __('Rejected'),
         'empty' => __('No records found.'),
@@ -323,10 +324,20 @@
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="form-label" for="photo">@lang('Photo')</label>
-                    <input type="file" class="form-control" id="photo" name="photo" accept="image/*" capture="environment" required>
-                    <img class="img-fluid rounded-3 border mt-2 d-none" alt="@lang('Preview')" data-photo-preview>
-                    <div class="row g-2 mt-1" data-pending-photos></div>
+                    <div class="form-label">@lang('Photos')</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="btn btn-outline-primary portal-icon-btn w-100" data-photo-pick="camera"><i class="fa-solid fa-camera me-1"></i>@lang('Take photo')</button>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <button type="button" class="btn btn-outline-primary portal-icon-btn w-100" data-photo-pick="files"><i class="fa-solid fa-upload me-1"></i>@lang('Upload files')</button>
+                        </div>
+                    </div>
+                    <input type="file" class="d-none" accept="image/*" capture="environment" data-photo-input="camera" tabindex="-1" aria-hidden="true">
+                    <input type="file" class="d-none" accept="image/*" multiple data-photo-input="files" tabindex="-1" aria-hidden="true">
+                    <div class="row g-2" data-staged-photos></div>
+                    <div class="form-label mt-3 d-none" data-pending-title>@lang('Waiting to be sent')</div>
+                    <div class="row g-2" data-pending-photos></div>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>

@@ -383,17 +383,19 @@ const findVehicle = (id) => snapshot.vehicles.find((vehicle) => vehicle.id === N
 const showModal = (selector) => window.bootstrap.Modal.getOrCreateInstance(selector).show();
 const hideModal = (selector) => window.bootstrap.Modal.getInstance(selector).hide();
 
+const enqueue = (type, payload, label, at = new Date().toISOString(), sequence = Date.now()) => store('operations', 'readwrite', (target) => target.put({
+    uuid: crypto.randomUUID(),
+    sequence,
+    type,
+    label,
+    payload,
+    device_date: at,
+    status: 'PENDING',
+    details: null,
+}));
+
 const queue = async (type, payload, label, message = texts.saved, at = new Date().toISOString()) => {
-    await store('operations', 'readwrite', (target) => target.put({
-        uuid: crypto.randomUUID(),
-        sequence: Date.now(),
-        type,
-        label,
-        payload,
-        device_date: at,
-        status: 'PENDING',
-        details: null,
-    }));
+    await enqueue(type, payload, label, at);
 
     notice(message);
     await load();
@@ -938,7 +940,7 @@ const openControlForm = (name, order) => {
 
     if (name === 'photo') {
         form.find('[name="type"]').val('AFTER');
-        form.find('[data-photo-preview]').addClass('d-none').removeAttr('src');
+        clearStagedPhotos();
         renderPendingPhotos(order.uuid);
     }
 
@@ -975,12 +977,46 @@ const submitControl = async (form, name, type, build) => {
 };
 
 // Fotos aún sin enviar: se pueden descartar las que salieron mal.
-const renderPendingPhotos = (orderUuid) => $('[data-pending-photos]').empty().append(operations
-    .filter((operation) => operation.status === 'PENDING' && operation.type === 'evidence' && operation.payload.order_uuid === orderUuid)
-    .map((operation) => $('<div class="col-4">').append(
+const renderPendingPhotos = (orderUuid) => {
+    const pending = operations.filter((operation) => operation.status === 'PENDING' && operation.type === 'evidence' && operation.payload.order_uuid === orderUuid);
+
+    $('[data-pending-title]').toggleClass('d-none', !pending.length);
+    $('[data-pending-photos]').empty().append(pending.map((operation) => $('<div class="col-4">').append(
         $('<img class="img-fluid rounded-3 border">').attr({ src: operation.payload.image, alt: texts.photos }),
         $('<button type="button" class="btn btn-outline-danger portal-icon-btn w-100 mt-1">').attr({ 'data-discard-photo': operation.uuid, 'aria-label': texts.discard, title: texts.discard }).append('<i class="fa-solid fa-trash"></i>'),
     )));
+};
+
+// Fotos elegidas (cámara o archivos) que aún no se guardan; se pueden quitar antes de guardar.
+let stagedPhotos = [];
+
+const renderStagedPhotos = () => $('[data-staged-photos]').empty().append(stagedPhotos.map((photo, index) => $('<div class="col-4">').append(
+    $('<img class="img-fluid rounded-3 border">').attr({ src: photo.url, alt: photo.file.name }),
+    $('<button type="button" class="btn btn-outline-danger portal-icon-btn w-100 mt-1">').attr({ 'data-unstage-photo': index, 'aria-label': texts.discard, title: texts.discard }).append('<i class="fa-solid fa-xmark"></i>'),
+)));
+
+const clearStagedPhotos = () => {
+    stagedPhotos.forEach((photo) => URL.revokeObjectURL(photo.url));
+    stagedPhotos = [];
+    renderStagedPhotos();
+};
+
+$('[data-photo-pick]').on('click', function () {
+    document.querySelector(`[data-photo-input="${this.dataset.photoPick}"]`).click();
+});
+
+$('[data-photo-input]').on('change', function () {
+    stagedPhotos.push(...[...this.files].map((file) => ({ file, url: URL.createObjectURL(file) })));
+    this.value = '';
+    $('[data-photo-form] [data-form-error]').addClass('d-none');
+    renderStagedPhotos();
+});
+
+$('[data-staged-photos]').on('click', '[data-unstage-photo]', function () {
+    URL.revokeObjectURL(stagedPhotos[this.dataset.unstagePhoto].url);
+    stagedPhotos.splice(Number(this.dataset.unstagePhoto), 1);
+    renderStagedPhotos();
+});
 
 $('[data-pending-photos]').on('click', '[data-discard-photo]', async function () {
     // Mientras se envía no se toca la cola.
@@ -992,11 +1028,6 @@ $('[data-pending-photos]').on('click', '[data-discard-photo]', async function ()
     await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
     await load();
     renderPendingPhotos(orderUuid);
-});
-
-$('[data-photo-form]').on('change', '[name="photo"]', function () {
-    const preview = $(this.form).find('[data-photo-preview]');
-    preview.toggleClass('d-none', !this.files.length).attr('src', this.files.length ? URL.createObjectURL(this.files[0]) : '');
 });
 
 $('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
@@ -1019,14 +1050,38 @@ $('[data-checklist-form]').on('submit', function (event) {
     }));
 });
 
-$('[data-photo-form]').on('submit', function (event) {
+// Cada foto se guarda como su propia evidencia, con el mismo tipo y la misma ubicación.
+$('[data-photo-form]').on('submit', async function (event) {
     event.preventDefault();
-    submitControl(this, 'photo', 'evidence', async () => {
-        const image = await compress(this.elements.photo.files[0]).catch(() => { throw new Error(texts.photoFailed); });
-        const location = await currentLocation();
 
-        return { type: this.elements.type.value, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null };
-    });
+    const form = $(this);
+    const error = (message) => form.find('[data-form-error]').text(message).removeClass('d-none');
+    const order = openOrders().find((item) => item.uuid === form.find('[name="order_uuid"]').val());
+
+    if (!stagedPhotos.length) {
+        error(texts.needPhotoFile);
+
+        return;
+    }
+
+    try {
+        const images = await Promise.all(stagedPhotos.map((photo) => compress(photo.file))).catch(() => { throw new Error(texts.photoFailed); });
+        const location = await currentLocation();
+        const at = new Date().toISOString();
+        const type = this.elements.type.value;
+
+        for (const [index, image] of images.entries()) {
+            await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
+        }
+
+        clearStagedPhotos();
+        hideModal('#photo-modal');
+        notice(texts.saved);
+        await load();
+        await sync();
+    } catch (failure) {
+        error(failure.message);
+    }
 });
 
 $('[data-signature-form]').on('submit', function (event) {
