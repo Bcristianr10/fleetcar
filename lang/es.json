@@ -642,5 +642,6 @@
     "Print barcode": "Imprimir código de barras",
     "EAN-13 code": "Código EAN-13",
     "The EAN-13 check digit is not valid.": "El dígito de control EAN-13 no es válido.",
-    "Print codes": "Imprimir códigos"
+    "Print codes": "Imprimir códigos",
+    "Loading...": "Cargando..."
 }

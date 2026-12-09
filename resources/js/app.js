@@ -8,6 +8,7 @@ import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
 
 import './camera';
+import { hideLoader, lockButtons, showLoader } from './busy';
 
 import * as FilePond from 'filepond';
 import FilePondPluginFileValidateSize from 'filepond-plugin-file-validate-size';
@@ -192,6 +193,7 @@ jQuery(document)
         }
 
         this.disabled = true;
+        showLoader();
         // submit() nativo: no vuelve a disparar la confirmación.
         formToConfirm?.submit();
     });
@@ -218,7 +220,9 @@ const requestModal = (url, options = {}) => fetch(url, {
 });
 
 const loadModal = async (url) => {
+    showLoader();
     const response = await requestModal(url).catch(() => null);
+    hideLoader();
 
     // Sesión vencida o sin permiso: navegación normal.
     if (!response?.ok || response.redirected) {
@@ -260,7 +264,12 @@ jQuery(document)
             return;
         }
 
-        const buttons = jQuery(this).find('[type="submit"]').prop('disabled', true);
+        if (this.dataset.busy === '1') {
+            return;
+        }
+
+        this.dataset.busy = '1';
+        const unlock = lockButtons(this, event.originalEvent?.submitter);
         const response = await requestModal(this.action, {
             method: 'POST',
             body: new FormData(this),
@@ -269,12 +278,14 @@ jQuery(document)
         const data = await response?.json().catch(() => null);
 
         if (data?.redirect) {
+            showLoader();
             window.location.assign(data.redirect);
 
             return;
         }
 
-        buttons.prop('disabled', false);
+        unlock();
+        delete this.dataset.busy;
         showModalErrors(this, data?.errors ? Object.values(data.errors).flat() : [formModal().dataset.error]);
     });
 

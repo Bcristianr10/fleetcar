@@ -40,6 +40,7 @@
     @endif
     {{-- <x-mensajes /> --}}
     @yield('content')
+    @include('partials.loader')
     @stack('scripts')
     @RegisterServiceWorkerScript
 </body>
