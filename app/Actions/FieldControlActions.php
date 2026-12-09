@@ -8,6 +8,7 @@ use App\Enums\ChecklistResultEnum;
 use App\Enums\EvidenceTypeEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
+use App\Enums\ServiceOrderStatusEnum;
 use App\Models\Alert;
 
 use App\Models\ChecklistTemplate;
@@ -56,6 +57,21 @@ class FieldControlActions
         ])->validate();
 
         $order->evidences()->create([...$data, 'file_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'disk' => config('filesystems.uploads_disk'), 'device_date' => $at]);
+    }
+
+    /** Elimina una foto de la orden; si ya no existe (otro envío la quitó) no hay nada que hacer. */
+    public function deleteEvidence(ServiceOrder $order, array $payload): void
+    {
+        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
+
+        $evidence = $order->evidences()->find($payload['evidence_id'] ?? null);
+
+        if (! $evidence) {
+            return;
+        }
+
+        Storage::disk($evidence->disk)->delete($evidence->file_url);
+        $evidence->delete();
     }
 
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void

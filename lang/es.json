@@ -643,5 +643,8 @@
     "EAN-13 code": "Código EAN-13",
     "The EAN-13 check digit is not valid.": "El dígito de control EAN-13 no es válido.",
     "Print codes": "Imprimir códigos",
-    "Loading...": "Cargando..."
+    "Loading...": "Cargando...",
+    "Delete photo": "Eliminar foto",
+    "Saved photos": "Fotos guardadas",
+    "Only open orders can be changed.": "Solo se pueden modificar órdenes abiertas."
 }

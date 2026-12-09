@@ -17,6 +17,7 @@ enum OfflineOperationTypeEnum: string
     case Close = 'close_service';
     case Checklist = 'checklist';
     case Evidence = 'evidence';
+    case DeleteEvidence = 'delete_evidence';
     case Signature = 'signature';
     case RequestVoid = 'request_void';
     case ReturnMaterial = 'return_material';
@@ -36,6 +37,7 @@ enum OfflineOperationTypeEnum: string
             self::Close => __('Close order'),
             self::Checklist => __('Checklist'),
             self::Evidence => __('Photo'),
+            self::DeleteEvidence => __('Delete photo'),
             self::Signature => __('Signature'),
             self::RequestVoid => __('Request void'),
             self::ReturnMaterial => __('Return material'),

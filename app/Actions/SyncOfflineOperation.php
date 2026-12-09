@@ -112,6 +112,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Finish => $this->timed($operation, LocationActionEnum::Finish),
             OfflineOperationTypeEnum::Checklist => $this->control->checklist($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Evidence => $this->control->evidence($this->order($operation), $at, $payload),
+            OfflineOperationTypeEnum::DeleteEvidence => $this->control->deleteEvidence($this->order($operation), $payload),
             OfflineOperationTypeEnum::Signature => $this->control->signature($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
