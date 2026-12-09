@@ -333,6 +333,13 @@
                             <button type="button" class="btn btn-outline-primary portal-icon-btn w-100" data-photo-pick="files"><i class="fa-solid fa-upload me-1"></i>@lang('Upload files')</button>
                         </div>
                     </div>
+                    <div class="d-none mb-2" data-camera-box>
+                        <video class="w-100 rounded-3 bg-black" playsinline muted autoplay data-camera-video></video>
+                        <div class="row g-2 mt-1">
+                            <div class="col-6"><button type="button" class="btn btn-outline-secondary portal-icon-btn w-100" data-camera-close>@lang('Close camera')</button></div>
+                            <div class="col-6"><button type="button" class="btn btn-primary portal-icon-btn w-100" data-camera-shot><i class="fa-solid fa-circle-dot me-1"></i>@lang('Capture')</button></div>
+                        </div>
+                    </div>
                     <input type="file" class="d-none" accept="image/*" capture="environment" data-photo-input="camera" tabindex="-1" aria-hidden="true">
                     <input type="file" class="d-none" accept="image/*" multiple data-photo-input="files" tabindex="-1" aria-hidden="true">
                     <div class="row g-2" data-staged-photos></div>

@@ -1,5 +1,5 @@
 // Módulo del mecánico: lee datos guardados en el teléfono y encola las acciones hasta tener señal.
-import { parseCode, startScanner, stopScanner } from './scanner';
+import { cameraMessage, parseCode, reason, startScanner, stopScanner } from './scanner';
 
 const $ = window.jQuery;
 const app = $('#field-app');
@@ -1001,9 +1001,77 @@ const clearStagedPhotos = () => {
     renderStagedPhotos();
 };
 
+// Cámara en vivo dentro del modal: se abre, se toman las fotos que hagan falta y se cierra.
+let cameraStream = null;
+
+const stopCamera = () => {
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    cameraStream = null;
+    document.querySelector('[data-camera-video]').srcObject = null;
+    $('[data-camera-box]').addClass('d-none');
+};
+
+const startCamera = async () => {
+    const nativeInput = document.querySelector('[data-photo-input="camera"]');
+
+    // Sin conexión segura el navegador no deja abrir la cámara en vivo: se usa la del teléfono.
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        nativeInput.click();
+
+        return;
+    }
+
+    try {
+        stopCamera();
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 } }, audio: false });
+        const video = document.querySelector('[data-camera-video]');
+        video.srcObject = cameraStream;
+        await video.play();
+        $('[data-camera-box]').removeClass('d-none');
+        $('[data-photo-form] [data-form-error]').addClass('d-none');
+    } catch (error) {
+        console.error('Camera error:', error);
+        stopCamera();
+
+        // Sin cámara disponible se ofrece elegir un archivo; en los demás casos se explica qué pasó.
+        if (reason(error) === 'notFound') {
+            nativeInput.click();
+
+            return;
+        }
+
+        $('[data-photo-form] [data-form-error]').text(cameraMessage(error, texts.cameraFailed)).removeClass('d-none');
+    }
+};
+
 $('[data-photo-pick]').on('click', function () {
+    if (this.dataset.photoPick === 'camera') {
+        startCamera();
+
+        return;
+    }
+
     document.querySelector(`[data-photo-input="${this.dataset.photoPick}"]`).click();
 });
+
+$('[data-camera-shot]').on('click', () => {
+    const video = document.querySelector('[data-camera-video]');
+
+    if (!video.videoWidth) {
+        return;
+    }
+
+    const canvas = Object.assign(document.createElement('canvas'), { width: video.videoWidth, height: video.videoHeight });
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+        const file = new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        stagedPhotos.push({ file, url: URL.createObjectURL(file) });
+        renderStagedPhotos();
+    }, 'image/jpeg', 0.9);
+});
+
+$('[data-camera-close]').on('click', stopCamera);
+$('#photo-modal').on('hidden.bs.modal', stopCamera);
 
 $('[data-photo-input]').on('change', function () {
     stagedPhotos.push(...[...this.files].map((file) => ({ file, url: URL.createObjectURL(file) })));

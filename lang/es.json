@@ -348,6 +348,8 @@
     "Another app is using the camera. Close it and try again.": "Otra aplicación está usando la cámara. Ciérrala e inténtalo de nuevo.",
     "No camera was found on this device.": "No se encontró ninguna cámara en este dispositivo.",
     "Take photo": "Tomar foto",
+    "Capture": "Capturar",
+    "Close camera": "Cerrar cámara",
     "Upload files": "Subir archivos",
     "Waiting to be sent": "En espera de envío",
     "Add at least one photo.": "Agrega al menos una foto.",

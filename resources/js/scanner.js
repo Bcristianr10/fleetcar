@@ -57,13 +57,16 @@ export const startScanner = async (container, errorMessage, onCode) => {
         console.error('Camera error:', error);
         active = null;
         element.className = 'alert alert-warning';
-        element.textContent = [errorMessage, document.getElementById('camera-messages')?.dataset[reason(error)]].filter(Boolean).join(' ');
+        element.textContent = cameraMessage(error, errorMessage);
         setTimeout(() => element.remove(), 9000);
     }
 };
 
+// Texto base más el motivo más probable del fallo de la cámara.
+export const cameraMessage = (error, base) => [base, document.getElementById('camera-messages')?.dataset[reason(error)]].filter(Boolean).join(' ');
+
 // Motivo más probable del fallo, para decirle al usuario qué hacer.
-const reason = (error) => {
+export const reason = (error) => {
     const text = `${error?.name ?? ''} ${error?.message ?? error}`;
 
     if (!window.isSecureContext || /InsecureContext/.test(text)) {
