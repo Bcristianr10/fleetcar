@@ -3,14 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PermissionsEnum;
+use App\Actions\RegisterGoodsReceipt;
+use App\Enums\PurchaseOrderStatusEnum;
 use App\Enums\ScanCodeTypeEnum;
+use App\Helpers\Ean13;
 use App\Models\Batch;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
+use App\Models\PurchaseOrderLine;
 use App\Models\ScanCode;
 use App\Models\Stock;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -23,22 +28,50 @@ class ScanController extends Controller
         $code = $request->string('code')->trim()->upper()->value();
         $scan = $code === '' ? null : ScanCode::where(['code' => $code, 'active' => true])->first();
         $record = $scan ? $this->find($scan->type, $scan->reference_id) : null;
+        $type = $scan?->type;
+
+        if (! $record && $code !== '' && $item = Item::where('code', $code)->first() ?? (Ean13::idFrom($code) ? Item::whereNull('code')->find(Ean13::idFrom($code)) : null)) {
+            [$type, $record] = [ScanCodeTypeEnum::Item, $item];
+        }
+
+        $isItem = $type === ScanCodeTypeEnum::Item;
 
         return view('scan.index', [
             'code' => $code,
-            'scan' => $record ? $scan : null,
+            'type' => $record ? $type : null,
             'record' => $record,
-            'stocks' => $record && $scan->type !== ScanCodeTypeEnum::Vehicle
+            'stocks' => $record && $type !== ScanCodeTypeEnum::Vehicle
                 ? Stock::with(['workshop', 'company', 'batch.purchaseOrderLine.item'])
                     ->where('available_quantity', '!=', 0)
-                    ->whereHas('batch', fn ($query) => $scan->type === ScanCodeTypeEnum::Batch
+                    ->whereHas('batch', fn ($query) => $type === ScanCodeTypeEnum::Batch
                         ? $query->whereKey($record->id)
                         : $query->whereHas('purchaseOrderLine', fn ($line) => $line->where('item_id', $record->id)))
+                    ->get()
+                : collect(),
+            'openLines' => $isItem && $record
+                ? PurchaseOrderLine::with(['purchaseOrder.supplier', 'purchaseOrder.workshop', 'batches'])
+                    ->where('item_id', $record->id)
+                    ->whereHas('purchaseOrder', fn ($order) => $order->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial]))
                     ->get()
                 : collect(),
         ]);
     }
 
+    /** Ingreso de una cantidad de un artículo escaneado contra una línea de orden de compra abierta. */
+    public function receive(Request $request, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse
+    {
+        $data = $request->validate([
+            'line_id' => ['required', 'integer', 'exists:purchase_order_lines,id'],
+            'quantity' => ['required', 'decimal:0,3', 'gt:0', 'max:999999999'],
+            'actual_unit_cost' => ['required', 'decimal:0,2', 'min:0', 'max:999999999999'],
+            'code' => ['nullable', 'string', 'max:60'],
+        ]);
+        $line = PurchaseOrderLine::with('purchaseOrder')->findOrFail($data['line_id']);
+
+        $registerGoodsReceipt->handle($line->purchaseOrder, [$line->id => $data], $request->user());
+
+        return to_route('scan.index', ['code' => $data['code'] ?? null])->with('success', __('Receipt registered.'));
+    }
     public function label(Request $request, string $type, int $id): View
     {
         $type = ScanCodeTypeEnum::tryFrom(str($type)->upper()->value()) ?? abort(404);
@@ -62,14 +95,21 @@ class ScanController extends Controller
         ]);
     }
 
-    /** @return array{title: string, code: string, qr: mixed} */
+    /** @return array{title: string, code: string, qr: mixed, barcode: ?string} */
     private function makeLabel(ScanCodeTypeEnum $type, Model $record): array
     {
-        $scan = ScanCode::firstOrCreate(['type' => $type, 'code' => "FC-{$type->value[0]}-{$record->getKey()}"], ['reference_id' => $record->getKey(), 'active' => true]);
+        $isItem = $type === ScanCodeTypeEnum::Item;
+        $code = $isItem
+            ? ($record->code ?: Ean13::fromId($record->getKey()))
+            : ScanCode::firstOrCreate(['type' => $type, 'code' => "FC-{$type->value[0]}-{$record->getKey()}"], ['reference_id' => $record->getKey(), 'active' => true])->code;
 
-        return ['title' => $this->title($type, $record), 'code' => $scan->code, 'qr' => QrCode::format('svg')->size(240)->margin(1)->generate($scan->code)];
+        return [
+            'title' => $this->title($type, $record),
+            'code' => $code,
+            'qr' => QrCode::format('svg')->size(240)->margin(1)->generate($code),
+            'barcode' => $isItem ? Ean13::svg($code) : null,
+        ];
     }
-
     private function find(ScanCodeTypeEnum $type, int $id): ?Model
     {
         return match ($type) {

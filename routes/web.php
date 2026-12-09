@@ -162,6 +162,7 @@ Route::middleware('auth')->group(function (): void {
     })->name('menu.show');
 
     Route::get('scan', [ScanController::class, 'index'])->middleware('can:'.PermissionsEnum::ScanCodes->value)->name('scan.index');
+    Route::post('scan/receive', [ScanController::class, 'receive'])->middleware('can:'.PermissionsEnum::ReceiveGoods->value)->name('scan.receive');
     Route::get('scan/label/{type}/{id}', [ScanController::class, 'label'])->whereNumber('id')->name('scan.label');
 
     Route::get('sections/{section}', function (PortalSectionEnum $section) {

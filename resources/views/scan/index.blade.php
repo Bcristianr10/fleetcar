@@ -16,27 +16,38 @@
                     <button type="button" class="btn btn-primary portal-icon-btn w-100 mt-2" data-scan-camera><i class="fa-solid fa-camera me-1"></i>@lang('Open camera')</button>
                 </form>
 
-                @if ($code !== '' && ! $scan)
+                @if ($code !== '' && ! $record)
                     <div class="alert alert-warning">@lang('No record has that code.')</div>
                 @endif
 
-                @if ($scan)
+                @if ($record)
                     <div class="card bg-surface border rounded-4 mb-3">
                         <div class="card-body">
-                            <div class="small text-body-secondary">{{ $scan->type->label() }}</div>
-                            @if ($scan->type === \App\Enums\ScanCodeTypeEnum::Vehicle)
+                            <div class="small text-body-secondary">{{ $type->label() }}</div>
+                            @if ($type === \App\Enums\ScanCodeTypeEnum::Vehicle)
                                 <div class="h5 mb-1">{{ $record->plate }}</div>
                                 <div class="mb-2">{{ number_format($record->current_km) }} km</div>
                                 @can(\App\Enums\PermissionsEnum::ViewVehicles->value)
                                     <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('vehicles.history', $record) }}">@lang('Vehicle history')</a>
                                 @endcan
                             @else
-                                <div class="h5 mb-0">{{ $scan->type === \App\Enums\ScanCodeTypeEnum::Batch ? $record->purchaseOrderLine->item->name.' · #'.$record->id : $record->name }}</div>
+                                @if ($type === \App\Enums\ScanCodeTypeEnum::Item)
+                                    <div class="h5 mb-1">{{ $record->name }}</div>
+                                    <div class="small text-body-secondary">
+                                        @if ($record->code)<span class="font-monospace me-2">{{ $record->code }}</span>@endif{{ $record->type->label() }} · {{ $record->unit }}
+                                    </div>
+                                    @if ($record->lifespan_km || $record->lifespan_days)
+                                        <div class="small mt-1">@lang('Lifespan'): {{ collect([$record->lifespan_km ? number_format($record->lifespan_km).' km' : null, $record->lifespan_days ? $record->lifespan_days.' '.__('days') : null])->filter()->implode(' / ') }}</div>
+                                    @endif
+                                    <div class="fw-semibold mt-2">@lang('Total available'): {{ (float) $stocks->sum('available_quantity') }} {{ $record->unit }}</div>
+                                @else
+                                    <div class="h5 mb-0">{{ $record->purchaseOrderLine->item->name.' · #'.$record->id }}</div>
+                                @endif
                             @endif
                         </div>
                     </div>
 
-                    @if ($scan->type !== \App\Enums\ScanCodeTypeEnum::Vehicle)
+                    @if ($type !== \App\Enums\ScanCodeTypeEnum::Vehicle)
                         <ul class="list-group">
                             @forelse ($stocks as $stock)
                                 <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
@@ -48,8 +59,58 @@
                             @endforelse
                         </ul>
                     @endif
+
+                    @if ($type === \App\Enums\ScanCodeTypeEnum::Item)
+                        @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
+                            <div class="card bg-surface border rounded-4 mt-3">
+                                <div class="card-body">
+                                    <h2 class="h6 mb-3"><i class="fa-solid fa-boxes-packing me-1"></i>@lang('Receive stock')</h2>
+                                    @if ($openLines->isEmpty())
+                                        <div class="text-body-secondary small">@lang('There is no approved purchase order waiting for this item.')</div>
+                                    @else
+                                        <form method="post" action="{{ route('scan.receive') }}" data-scan-receive>
+                                            @csrf
+                                            <input type="hidden" name="code" value="{{ $code }}">
+                                            <div class="mb-3">
+                                                <label class="form-label" for="line_id">@lang('Purchase order')</label>
+                                                <select class="form-select" id="line_id" name="line_id" required>
+                                                    @foreach ($openLines as $line)
+                                                        <option value="{{ $line->id }}" data-cost="{{ $line->estimated_cost }}" @selected((int) old('line_id') === $line->id)>
+                                                            #{{ $line->purchase_order_id }} · {{ $line->purchaseOrder->supplier->name }} · {{ $line->purchaseOrder->workshop->name }} · {{ (float) $line->receivedQuantity() }}/{{ (float) $line->ordered_quantity }} {{ $record->unit }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="row g-3">
+                                                <div class="col-12 col-sm-6">
+                                                    <label class="form-label" for="quantity">@lang('Quantity') ({{ $record->unit }})</label>
+                                                    <input type="number" class="form-control @error('quantity') is-invalid @enderror" id="quantity" name="quantity" value="{{ old('quantity') }}" min="0.001" step="0.001" inputmode="decimal" required>
+                                                    @error('quantity')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                </div>
+                                                <div class="col-12 col-sm-6">
+                                                    <label class="form-label" for="actual_unit_cost">@lang('Actual unit cost')</label>
+                                                    <input type="number" class="form-control @error('actual_unit_cost') is-invalid @enderror" id="actual_unit_cost" name="actual_unit_cost" value="{{ old('actual_unit_cost', $openLines->first()->estimated_cost) }}" min="0" step="0.01" inputmode="decimal" required>
+                                                    @error('actual_unit_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                                </div>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary portal-icon-btn w-100 mt-3"><i class="fa-solid fa-check me-1"></i>@lang('Register receipt')</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @endcan
+                    @endif
                 @endif
             </div>
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script type="module">
+        const $ = window.jQuery;
+        $('[data-scan-receive] select[name=line_id]').on('change', function () {
+            $('#actual_unit_cost').val($(this).find(':selected').data('cost'));
+        });
+    </script>
+@endpush
