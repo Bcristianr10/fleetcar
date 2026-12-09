@@ -29,7 +29,8 @@ class WarrantyController extends Controller
 
         $serviceRequest->externalService->files()->create([
             'name' => str($file->getClientOriginalName())->limit(147)->value(),
-            'file_url' => $file->store("external-services/{$serviceRequest->externalService->id}", 'local'),
+            'file_url' => $file->store("external-services/{$serviceRequest->externalService->id}", config('filesystems.uploads_disk')),
+            'disk' => config('filesystems.uploads_disk'),
             'date' => now(),
         ]);
 
@@ -40,12 +41,12 @@ class WarrantyController extends Controller
     {
         abort_unless($file->externalService->serviceRequest->isVisibleTo($request->user()), 403);
 
-        return Storage::disk('local')->response($file->file_url, str($file->name)->ascii()->replace(['/', '\\', '%'], '-')->value());
+        return Storage::disk($file->disk)->response($file->file_url,str($file->name)->ascii()->replace(['/', '\\', '%'], '-')->value());
     }
 
     public function destroy(ExternalServiceFile $file): RedirectResponse
     {
-        Storage::disk('local')->delete($file->file_url);
+        Storage::disk($file->disk)->delete($file->file_url);
         $file->delete();
 
         return back()->with('success', __('Deleted successfully.'));

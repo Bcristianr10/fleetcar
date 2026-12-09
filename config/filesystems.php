@@ -28,11 +28,13 @@ return [
     |
     */
 
+    'uploads_disk' => env('UPLOADS_DISK') ?: 'local',
+
     'disks' => [
 
         'local' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
+            'root' => env('FILESYSTEM_LOCAL_ROOT') ?: storage_path('app/private'),
             'serve' => true,
             'throw' => false,
             'report' => false,

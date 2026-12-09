@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['service_order_id', 'supplier_id', 'registered_by_id', 'resolved_by_id', 'description', 'amount', 'invoice_number', 'file_url', 'status', 'rejection_reason', 'registered_at', 'resolved_at'])]
+#[Fillable(['service_order_id', 'supplier_id', 'registered_by_id', 'resolved_by_id', 'description', 'amount', 'invoice_number', 'file_url', 'disk', 'status', 'rejection_reason', 'registered_at', 'resolved_at'])]
 class ServiceOrderExternalExpense extends Model
 {
     /** @use HasFactory<ServiceOrderExternalExpenseFactory> */

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['external_service_id', 'name', 'file_url', 'date'])]
+#[Fillable(['external_service_id', 'name', 'file_url', 'disk', 'date'])]
 class ExternalServiceFile extends Model
 {
     /** @use HasFactory<ExternalServiceFileFactory> */

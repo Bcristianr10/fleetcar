@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['service_order_id', 'stage', 'signer_name', 'signer_document', 'signature_url', 'date'])]
+#[Fillable(['service_order_id', 'stage', 'signer_name', 'signer_document', 'signature_url', 'disk', 'date'])]
 class ServiceOrderSignature extends Model
 {
     /** @use HasFactory<ServiceOrderSignatureFactory> */

@@ -55,7 +55,7 @@ class FieldControlActions
             'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ])->validate();
 
-        $order->evidences()->create([...$data, 'file_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'device_date' => $at]);
+        $order->evidences()->create([...$data, 'file_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'disk' => config('filesystems.uploads_disk'), 'device_date' => $at]);
     }
 
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void
@@ -70,7 +70,7 @@ class FieldControlActions
         $this->ensure($order->finished_at !== null, __('Finish the work before signing.'));
         $this->ensure(! $order->signatures()->where('stage', $data['stage'])->exists(), __('That signature was already recorded.'));
 
-        $order->signatures()->create([...$data, 'signature_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'date' => $at]);
+        $order->signatures()->create([...$data, 'signature_url' => $this->storeImage("service-orders/{$order->id}", $payload['image'] ?? null), 'disk' => config('filesystems.uploads_disk'), 'date' => $at]);
     }
 
     /** La ubicación nunca bloquea: solo clasifica, guarda y avisa. */
@@ -162,7 +162,7 @@ class FieldControlActions
 
         $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024 && getimagesizefromstring($binary) !== false, __('The image is not valid.'));
         $path = "{$directory}/".Str::uuid().($match[1] === 'png' ? '.png' : '.jpg');
-        Storage::disk('local')->put($path, $binary);
+        Storage::disk(config('filesystems.uploads_disk'))->put($path, $binary);
 
         return $path;
     }

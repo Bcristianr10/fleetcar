@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['vehicle_id', 'user_id', 'service_request_id', 'km', 'photo_url', 'status', 'justification', 'date', 'rejection_reason'])]
+#[Fillable(['vehicle_id', 'user_id', 'service_request_id', 'km', 'photo_url', 'disk', 'status', 'justification', 'date', 'rejection_reason'])]
 class OdometerReading extends Model
 {
     /** @use HasFactory<OdometerReadingFactory> */

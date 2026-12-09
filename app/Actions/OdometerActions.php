@@ -49,6 +49,7 @@ class OdometerActions
             'service_request_id' => $serviceRequestId,
             'km' => $data['km'],
             'photo_url' => isset($payload['image']) ? $this->control->storeImage("odometer/{$vehicle->id}", $payload['image']) : null,
+            'disk' => config('filesystems.uploads_disk'),
             'status' => $this->validate($vehicle, (int) $data['km'], $at),
             'justification' => $data['justification'] ?? null,
             'date' => $at,

@@ -190,6 +190,7 @@ class ServiceActions
         $expense = $order->externalExpenses()->create([
             ...$data,
             'file_url' => isset($payload['image']) ? $this->control->storeImage("service-orders/{$order->id}", $payload['image']) : null,
+            'disk' => config('filesystems.uploads_disk'),
             'registered_by_id' => $mechanic->id,
             'status' => $pending ? ExpenseStatusEnum::Pending : ExpenseStatusEnum::Approved,
             'registered_at' => $at,
