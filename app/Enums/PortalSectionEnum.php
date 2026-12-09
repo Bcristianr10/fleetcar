@@ -13,6 +13,7 @@ use Illuminate\Support\Collection;
 /** Opciones del menú del portal: el orden de los casos es el orden en pantalla. */
 enum PortalSectionEnum: string
 {
+    case Indicators = 'indicators';
     case Field = 'field';
     case Approvals = 'approvals';
     case Purchases = 'purchases';
@@ -22,7 +23,6 @@ enum PortalSectionEnum: string
     case ServiceOrders = 'service-orders';
     case Scan = 'scan';
     case Vehicles = 'vehicles';
-    case Indicators = 'indicators';
     case Notifications = 'notifications';
     case SyncConflicts = 'sync-conflicts';
     case Expenses = 'expenses';
@@ -57,7 +57,7 @@ enum PortalSectionEnum: string
             self::JobTypes => __('Job types'),
             self::Checklists => __('Checklists'),
             self::Vehicles => __('Vehicles'),
-            self::Indicators => __('Indicators'),
+            self::Indicators => __('Dashboard'),
             self::Notifications => __('Alerts'),
         };
     }
@@ -84,7 +84,7 @@ enum PortalSectionEnum: string
             self::JobTypes => 'fa-wrench',
             self::Checklists => 'fa-list-check',
             self::Vehicles => 'fa-truck',
-            self::Indicators => 'fa-chart-line',
+            self::Indicators => 'fa-chart-pie',
             self::Notifications => 'fa-bell',
         };
     }

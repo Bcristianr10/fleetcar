@@ -2,7 +2,63 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Indicators'), 'subtitle' => __('Monthly results, updated every day.')])
+        @include('partials.page-header', ['title' => __('Dashboard'), 'subtitle' => __('Monthly results, updated every day.')])
+
+        <div class="row g-3 mb-3">
+            @if ($decisions->isNotEmpty())
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('Waiting for your decision')</h2>
+                            <div class="list-group list-group-flush">
+                                @foreach ($decisions as $section)
+                                    <a href="{{ $section->url() }}" class="list-group-item list-group-item-action bg-transparent d-flex align-items-center gap-2 px-0 portal-icon-btn">
+                                        <i class="fa-solid {{ $section->icon() }} text-body-secondary" aria-hidden="true"></i>
+                                        <span class="me-auto">{{ $section->label() }}</span>
+                                        <span @class(['badge rounded-pill', 'bg-danger' => $section->pendingCount() > 0, 'bg-secondary-subtle text-secondary-emphasis' => $section->pendingCount() === 0])>{{ $section->pendingCount() }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($openOrders !== null)
+                @php($peakOrders = max(1, max($openOrders)))
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('Service orders')</h2>
+                            @foreach ($openOrders as $label => $total)
+                                <div class="mb-2" role="group" aria-label="{{ $label }}: {{ $total }}">
+                                    <div class="d-flex justify-content-between small"><span>{{ $label }}</span><strong>{{ $total }}</strong></div>
+                                    <div class="progress" style="height: .5rem" aria-hidden="true"><div class="progress-bar" style="width: {{ round($total / $peakOrders * 100) }}%"></div></div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($expiring !== null)
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('Stock expiring in 30 days')</h2>
+                            @forelse ($expiring as $stock)
+                                <div class="d-flex justify-content-between gap-2 border-bottom py-1 small">
+                                    <span class="min-w-0 text-break">{{ $stock->batch->purchaseOrderLine->item->name }} · {{ $stock->workshop->name }}</span>
+                                    <span @class(['text-nowrap', 'text-danger fw-semibold' => $stock->batch->expires_on->isPast()])>{{ $stock->batch->expires_on->format('d/m/Y') }}</span>
+                                </div>
+                            @empty
+                                <p class="text-body-secondary mb-0">@lang('No records found.')</p>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            @endif
+        </div>
 
         <form method="get" class="row g-2 mb-3">
             <div class="col-12 col-md-4 col-lg-3">

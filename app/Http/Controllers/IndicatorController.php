@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\PermissionsEnum;
+use App\Enums\PortalGroupEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\Indicator;
 use App\Models\Pause;
+use App\Models\ServiceOrder;
 use App\Models\ServiceOrderLabor;
+use App\Models\Stock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +42,22 @@ class IndicatorController extends Controller
                 ]];
             });
 
+        $user = $request->user();
+
         return view('indicators.index', [
+            // Cada bloque del tablero depende de lo que el rol puede ver.
+            'decisions' => PortalGroupEnum::Decisions->sectionsFor($user),
+            'openOrders' => $user->can(PermissionsEnum::ViewServiceOrders->value) ? [
+                ...collect([ServiceOrderStatusEnum::Open, ServiceOrderStatusEnum::InProgress, ServiceOrderStatusEnum::Paused])->mapWithKeys(fn (ServiceOrderStatusEnum $status): array => [
+                    $status->label() => ServiceOrder::where('status', $status)->count(),
+                ]),
+                ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => ServiceOrder::where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
+            ] : null,
+            'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
+                ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
+                    ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
+                    ->get()->sortBy('batch.expires_on')->take(5)
+                : null,
             'trends' => $trends,
             'month' => $month,
             'canManage' => $request->user()->can(PermissionsEnum::ManageIndicators->value),
