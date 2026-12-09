@@ -14,7 +14,7 @@
             <input type="number" inputmode="decimal" step="0.001" min="0.001" class="form-control" name="lines[{{ $index }}][ordered_quantity]" value="{{ $line['ordered_quantity'] ?? '' }}" required>
         </div>
         <div class="col-6 col-md-3">
-            <label class="form-label">@lang('Estimated cost')</label>
+            <label class="form-label">@lang('Estimated cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
             <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="lines[{{ $index }}][estimated_cost]" value="{{ $line['estimated_cost'] ?? '' }}">
         </div>
         <div class="col-12 col-md-1 d-grid">

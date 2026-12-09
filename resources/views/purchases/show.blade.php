@@ -39,7 +39,7 @@
                                 <td>{{ $line->item->name }} <span class="text-body-secondary">({{ $line->item->unit }})</span></td>
                                 <td class="text-end">{{ $line->ordered_quantity }}</td>
                                 <td class="text-end">{{ $line->receivedQuantity() }}</td>
-                                <td class="text-end d-none d-md-table-cell">{{ $line->estimated_cost ?? '—' }}</td>
+                                <td class="text-end d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($line->estimated_cost) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

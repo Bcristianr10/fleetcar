@@ -16,7 +16,7 @@
                 <div class="col-12 col-lg-6">
                     <div class="card bg-surface border rounded-4 h-100">
                         <div class="card-body p-3">
-                            <h2 class="h6 fw-semibold">{{ __($indicator->name) }} <span class="text-body-secondary fw-normal">({{ $indicator->unit }})</span></h2>
+                            <h2 class="h6 fw-semibold">{{ __($indicator->name) }} <span class="text-body-secondary fw-normal">({{ str_replace('COP', \App\Models\SystemSetting::currencySymbol(), $indicator->unit) }})</span></h2>
 
                             @forelse ($indicator->indicatorValues as $value)
                                 @php($exceeded = $indicator->threshold !== null && $value->value > $indicator->threshold)

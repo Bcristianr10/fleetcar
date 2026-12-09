@@ -717,7 +717,7 @@ refreshMaterial = (order) => {
     form.find('[data-material-lines]').toggleClass('d-none', !lines.length && !expenses.length);
     form.find('[data-material-lines-list]').empty().append(expenses.map((expense) => row().append(
         $('<i class="fa-solid fa-receipt text-body-secondary" aria-hidden="true"></i>'),
-        $('<div class="me-auto small">').text(`${expense.description} · ${expense.amount.toLocaleString(config.locale)}`),
+        $('<div class="me-auto small">').text(`${expense.description} · ${config.currency} ${expense.amount.toLocaleString(config.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
         expense.pending
             ? $('<span class="text-body-secondary px-2" role="img">').attr({ title: texts.pending, 'aria-label': texts.pending }).append('<i class="fa-solid fa-clock"></i>')
             : (expenseStatus[expense.status] ? $('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">').text(expenseStatus[expense.status]) : null),

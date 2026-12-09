@@ -30,7 +30,7 @@
                             <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-center">{{ $order ? $order->status->label() : __('Warranty') }}</span>
                         </a>
                         <div class="small text-body-secondary">
-                            {{ number_format($serviceRequest->mileage) }} km · {{ $serviceRequest->mechanic->name }} · {{ $order ? $order->total_cost : ($serviceRequest->externalService?->cost ?? '—') }}
+                            {{ number_format($serviceRequest->mileage) }} km · {{ $serviceRequest->mechanic->name }} · {{ \App\Models\SystemSetting::money($order ? $order->total_cost : $serviceRequest->externalService?->cost) }}
                         </div>
                         <div class="small">{{ $order ? $order->labors->pluck('jobType.name')->implode(', ') : $serviceRequest->externalService?->agency }}</div>
                     </li>

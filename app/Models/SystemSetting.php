@@ -22,4 +22,23 @@ class SystemSetting extends Model
     protected $primaryKey = 'key';
 
     protected $keyType = 'string';
+
+    private static ?string $currency = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::$currency = null);
+    }
+
+    /** Símbolo de moneda configurado en la configuración global. */
+    public static function currencySymbol(): string
+    {
+        return self::$currency ??= (string) (static::find('currency_symbol')?->value ?: '$');
+    }
+
+    /** Monto con el símbolo de moneda del sistema. */
+    public static function money(string|int|float|null $amount, int $decimals = 2): string
+    {
+        return $amount === null ? '—' : self::currencySymbol().' '.number_format((float) $amount, $decimals);
+    }
 }

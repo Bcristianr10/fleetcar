@@ -12,7 +12,7 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Status') => $order->status->label(), __('Mechanics') => $order->serviceRequest->mechanic->name, __('Start') => $local($order->started_at),
-                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => $order->total_cost] as $label => $value)
+                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => \App\Models\SystemSetting::money($order->total_cost)] as $label => $value)
                     <div class="col-6 col-md-4">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0">{{ $value }}</dd>
@@ -80,7 +80,7 @@
                             {{ $line->batch->purchaseOrderLine->item->name }}
                             <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position ? __($line->position) : '' }}</span>
                         </span>
-                        <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ $line->unit_cost }}</span></span>
+                        <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ \App\Models\SystemSetting::money($line->unit_cost) }}</span></span>
                     </li>
                 @endforeach
             </ul>
@@ -124,7 +124,7 @@
                             @endif
                             <span class="d-block small text-body-secondary">{{ $expense->registeredBy->name }} · {{ $local($expense->registered_at) }} @if ($expense->resolvedBy) → {{ $expense->resolvedBy->name }} @endif</span>
                         </span>
-                        <span class="text-end text-nowrap">{{ $expense->amount }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span><span class="d-block small text-wrap">{{ $expense->rejection_reason }}</span></span>
+                        <span class="text-end text-nowrap">{{ \App\Models\SystemSetting::money($expense->amount) }}<span class="d-block small text-body-secondary">{{ $expense->status->label() }}</span><span class="d-block small text-wrap">{{ $expense->rejection_reason }}</span></span>
                     </li>
                 @endforeach
             </ul>

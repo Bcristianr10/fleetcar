@@ -38,7 +38,7 @@
                                                 <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>
                                             @endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
-                                            {{ $record->flat_rate }}
+                                            {{ \App\Models\SystemSetting::money($record->flat_rate) }}
                                         @else
                                             <span class="badge rounded-pill {{ $record->active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
                                                 <i class="fa-solid {{ $record->active ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->active ? __('Active') : __('Inactive') }}

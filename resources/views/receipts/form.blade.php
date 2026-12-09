@@ -18,7 +18,7 @@
                                 <input type="number" inputmode="decimal" step="0.001" min="0" class="form-control" name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $pending) }}">
                             </div>
                             <div class="col-6 col-md-3">
-                                <label class="form-label">@lang('Actual unit cost')</label>
+                                <label class="form-label">@lang('Actual unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                                 <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="lines[{{ $line->id }}][actual_unit_cost]" value="{{ old("lines.{$line->id}.actual_unit_cost", $line->estimated_cost) }}">
                             </div>
                             <div class="col-12 col-md-3">

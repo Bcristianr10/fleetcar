@@ -47,7 +47,7 @@
                                     <td class="d-none d-md-table-cell">{{ $serviceRequest->mechanic->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $serviceRequest->date->timestamp }}">{{ $serviceRequest->date->timezone('America/Bogota')->format('d/m/Y H:i') }}</td>
                                     <td class="d-none d-lg-table-cell">{{ $order ? ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—') : $serviceRequest->externalService?->agency }}</td>
-                                    <td class="text-end d-none d-md-table-cell">{{ $order?->total_cost ?? $serviceRequest->externalService?->cost ?? '—' }}</td>
+                                    <td class="text-end d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($order?->total_cost ?? $serviceRequest->externalService?->cost) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

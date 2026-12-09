@@ -44,7 +44,7 @@
 @endphp
 
 @section('contenido')
-    <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}"
+    <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}" data-currency="{{ \App\Models\SystemSetting::currencySymbol() }}"
         data-url="{{ route('field.index', absolute: false) }}" data-data-url="{{ route('field.data', absolute: false) }}"
         data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
         @include('partials.page-header', ['title' => __('My work')])
@@ -147,7 +147,7 @@
                         <input type="text" class="form-control mb-3" id="agency" name="agency" maxlength="150" required>
                         <label class="form-label" for="service-date">@lang('Date')</label>
                         <input type="date" class="form-control mb-3" id="service-date" name="date" required>
-                        <label class="form-label" for="cost">@lang('Cost')</label>
+                        <label class="form-label" for="cost">@lang('Cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="cost" name="cost">
                         <label class="form-label" for="details">@lang('Detail')</label>
                         <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
@@ -252,7 +252,7 @@
                     <fieldset data-external-fields class="border-0 p-0 m-0 d-none" disabled>
                         <label class="form-label" for="description">@lang('Description')</label>
                         <textarea class="form-control mb-3" id="description" name="description" rows="2" maxlength="500" required></textarea>
-                        <label class="form-label" for="amount">@lang('Cost')</label>
+                        <label class="form-label" for="amount">@lang('Cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                         <input type="number" inputmode="decimal" min="0.01" step="0.01" class="form-control mb-3" id="amount" name="amount" required>
                         <label class="form-label" for="invoice">@lang('Invoice number')</label>
                         <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">

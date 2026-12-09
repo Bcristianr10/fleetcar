@@ -53,7 +53,7 @@
                                     <td>{{ $stock->workshop->name }}</td>
                                     <td class="d-none d-md-table-cell">{{ $stock->company->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $stock->batch->expires_on?->timestamp }}">{{ $stock->batch->expires_on?->format('d/m/Y') ?? '—' }}</td>
-                                    <td class="d-none d-md-table-cell">{{ $stock->batch->actual_unit_cost }}</td>
+                                    <td class="d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($stock->batch->actual_unit_cost) }}</td>
                                     <td @class(['text-end', 'text-danger fw-semibold' => $stock->available_quantity < 0]) data-order="{{ $stock->available_quantity }}">{{ $stock->available_quantity }} {{ $stock->batch->purchaseOrderLine->item->unit }}</td>
                                     @role(\App\Enums\RolesEnum::Admin->value)
                                         <td class="text-end">
