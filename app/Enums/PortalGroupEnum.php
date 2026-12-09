@@ -10,10 +10,12 @@ enum PortalGroupEnum: string
 {
     case Purchasing = 'purchasing';
     case Catalogs = 'catalogs';
+    case Decisions = 'decisions';
 
     public function label(): string
     {
         return match ($this) {
+            self::Decisions => __('Decisions'),
             self::Purchasing => __('Purchasing'),
             self::Catalogs => __('Catalogs'),
         };
@@ -22,6 +24,7 @@ enum PortalGroupEnum: string
     public function description(): string
     {
         return match ($this) {
+            self::Decisions => __('Everything waiting for your approval or review.'),
             self::Purchasing => __('Purchase orders, receipts and inventory.'),
             self::Catalogs => __('Base data used across the system.'),
         };
@@ -30,6 +33,7 @@ enum PortalGroupEnum: string
     public function icon(): string
     {
         return match ($this) {
+            self::Decisions => 'fa-clipboard-check',
             self::Purchasing => 'fa-cart-shopping',
             self::Catalogs => 'fa-folder-open',
         };

@@ -92,7 +92,8 @@ enum PortalSectionEnum: string
     public function group(): ?PortalGroupEnum
     {
         return match ($this) {
-            self::Approvals, self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
+            self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::SyncConflicts => PortalGroupEnum::Decisions,
+            self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
             self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists => PortalGroupEnum::Catalogs,
             default => null,
         };
@@ -103,6 +104,10 @@ enum PortalSectionEnum: string
     {
         return match ($this) {
             self::Approvals => __('Orders waiting for your decision.'),
+            self::Expenses => __('External expenses waiting for approval.'),
+            self::OdometerReadings => __('Suspicious mileage readings to review.'),
+            self::Voids => __('Requests to void a service order.'),
+            self::SyncConflicts => __('Actions made offline that need your decision.'),
             self::Purchases => __('Create and follow purchase orders.'),
             self::Receipts => __('Register the goods that arrive.'),
             self::Inventory => __('Available stock by batch and workshop.'),
