@@ -646,5 +646,10 @@
     "Loading...": "Cargando...",
     "Delete photo": "Eliminar foto",
     "Saved photos": "Fotos guardadas",
-    "Only open orders can be changed.": "Solo se pueden modificar órdenes abiertas."
+    "Only open orders can be changed.": "Solo se pueden modificar órdenes abiertas.",
+    "Service report": "Informe de servicio",
+    "Generated on :date": "Generado el :date",
+    "Page": "Página",
+    "Diagnosis": "Diagnóstico",
+    "Work performed": "Trabajos realizados"
 }

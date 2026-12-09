@@ -6,7 +6,7 @@
         @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
 
         @if ($order->finished_at)
-            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
+            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
         @endif
 
         <div class="card bg-surface border rounded-4 mb-3">
