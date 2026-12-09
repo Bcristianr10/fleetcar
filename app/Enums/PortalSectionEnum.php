@@ -201,7 +201,9 @@ enum PortalSectionEnum: string
      */
     public static function menuFor(User $user): Collection
     {
+        // Las alertas se abren desde la campana de la barra superior.
         return self::visibleTo($user)
+            ->reject(fn (self $section): bool => $section === self::Notifications)
             ->map(fn (self $section): self|PortalGroupEnum => $section->group() ?? $section)
             ->unique(fn (self|PortalGroupEnum $entry): string => $entry->value)
             ->values();

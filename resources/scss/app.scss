@@ -205,6 +205,15 @@ $font-family-base: 'Inter Variable', system-ui, sans-serif;
     min-width: min(18rem, calc(100vw - 1.5rem));
 }
 
+// Panel de alertas de la campana: ancho de pantalla en teléfonos y lista con scroll propio.
+.portal-alerts-menu {
+    width: min(22rem, calc(100vw - 1.5rem));
+}
+
+.portal-alerts-list {
+    max-height: 50vh;
+}
+
 .portal-tile:hover,
 .portal-tile:focus-visible {
     border-color: var(--bs-primary) !important;

@@ -28,13 +28,37 @@
         <div class="d-flex align-items-center gap-2 ms-auto">
             @if (\App\Enums\PortalSectionEnum::Notifications->isVisibleTo($user))
                 @php($unread = \App\Models\NotificationMessage::where(['user_id' => $user->id, 'channel' => \App\Enums\ChannelEnum::Push])->whereNull('read_at')->whereHas('alert', fn ($query) => $query->where('status', \App\Enums\AlertStatusEnum::Triggered))->count())
-                <a class="btn border-0 portal-icon-btn position-relative d-inline-flex align-items-center justify-content-center" href="{{ \App\Enums\PortalSectionEnum::Notifications->url() }}"
-                    aria-label="@lang('Alerts')" title="@lang('Alerts')">
-                    <i class="fa-solid fa-bell"></i>
-                    @if ($unread)
-                        <span class="position-absolute top-0 end-0 badge rounded-pill text-bg-danger">{{ min($unread, 99) }}</span>
-                    @endif
-                </a>
+                @php($recent = \App\Models\NotificationMessage::with('alert.alertType')->where(['user_id' => $user->id, 'channel' => \App\Enums\ChannelEnum::Push])->latest('id')->limit(5)->get())
+                <div class="dropdown">
+                    <button type="button" class="btn border-0 portal-icon-btn position-relative d-inline-flex align-items-center justify-content-center"
+                        data-bs-toggle="dropdown" aria-expanded="false" aria-label="@lang('Alerts')" title="@lang('Alerts')">
+                        <i class="fa-solid fa-bell"></i>
+                        @if ($unread)
+                            <span class="position-absolute top-0 end-0 badge rounded-pill text-bg-danger">{{ min($unread, 99) }}</span>
+                        @endif
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end portal-alerts-menu bg-surface border shadow-lg rounded-4 p-2 mt-2">
+                        <div class="fw-semibold small px-2 py-2"><i class="fa-solid fa-bell fa-fw me-1"></i>@lang('Alerts')</div>
+                        <div class="portal-alerts-list overflow-y-auto">
+                            @forelse ($recent as $message)
+                                <div class="d-flex gap-2 border-top px-2 py-2">
+                                    <span @class(['flex-shrink-0 rounded-circle mt-2', 'bg-danger' => $message->read_at === null, 'bg-secondary-subtle' => $message->read_at !== null]) style="width: .6rem; height: .6rem" aria-hidden="true"></span>
+                                    <div class="min-w-0 lh-sm">
+                                        <div @class(['small text-break', 'fw-semibold' => $message->read_at === null])>{{ __($message->alert?->alertType->name) }}</div>
+                                        <div class="small text-body-secondary text-break">{{ $message->alert?->message }}</div>
+                                        <div class="small text-body-secondary">{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</div>
+                                    </div>
+                                </div>
+                            @empty
+                                <p class="small text-body-secondary text-center border-top py-3 mb-0">@lang('No records found.')</p>
+                            @endforelse
+                        </div>
+                        <div class="d-grid border-top pt-2">
+                            <a href="{{ \App\Enums\PortalSectionEnum::Notifications->url() }}" class="btn btn-outline-primary portal-icon-btn">@lang('View all alerts')</a>
+                        </div>
+                    </div>
+                </div>
             @endif
 
             <div class="dropdown">
