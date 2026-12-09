@@ -13,27 +13,32 @@ use Illuminate\Support\Collection;
 /** Opciones del menú del portal: el orden de los casos es el orden en pantalla. */
 enum PortalSectionEnum: string
 {
+    // Tablero, iniciar trabajo, órdenes y escanear.
     case Indicators = 'indicators';
     case Field = 'field';
-    case Approvals = 'approvals';
+    case ServiceOrders = 'service-orders';
+    case Scan = 'scan';
+    // Grupo Compras.
     case Purchases = 'purchases';
     case Receipts = 'receipts';
     case Inventory = 'inventory';
     case Transfers = 'transfers';
-    case ServiceOrders = 'service-orders';
-    case Scan = 'scan';
-    case Vehicles = 'vehicles';
-    case Notifications = 'notifications';
-    case SyncConflicts = 'sync-conflicts';
+    // Grupo Decisiones.
+    case Approvals = 'approvals';
     case Expenses = 'expenses';
     case OdometerReadings = 'odometer-readings';
     case Voids = 'voids';
+    case SyncConflicts = 'sync-conflicts';
+    // Grupo Catálogos.
+    case Vehicles = 'vehicles';
     case Suppliers = 'suppliers';
     case Items = 'items';
     case Companies = 'companies';
     case Workshops = 'workshops';
     case JobTypes = 'job-types';
     case Checklists = 'checklists';
+    // Fuera del menú: se abren desde la campana.
+    case Notifications = 'notifications';
 
     public function label(): string
     {
