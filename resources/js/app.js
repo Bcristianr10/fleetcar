@@ -299,3 +299,64 @@ $(document).on('click', '[data-scan-camera]', async function () {
         form.submit();
     });
 });
+
+// Recibir una orden escaneando: cada artículo leído marca su línea y deja lista su cantidad; solo se recibe lo escaneado.
+const scanReceiptLine = (form, rawCode) => {
+    const code = rawCode.trim().toUpperCase();
+    const status = form.find('[data-receipt-status]');
+    const lines = form.find('[data-receipt-line]');
+    const line = lines.filter((index, element) => JSON.parse(element.dataset.codes).map((value) => value.toUpperCase()).includes(code)).first();
+
+    if (!code) {
+        return;
+    }
+
+    if (!line.length) {
+        status.removeClass('text-body-secondary text-success').addClass('text-danger').text(form[0].dataset.unknown);
+
+        return;
+    }
+
+    // Con el primer escaneo, lo que no se lea queda en cero.
+    if (!form.data('scanning')) {
+        form.data('scanning', true);
+        lines.find('[data-receipt-quantity]').val('');
+    }
+
+    const quantity = line.find('[data-receipt-quantity]');
+
+    if (!line.data('scanned')) {
+        line.data('scanned', true);
+        quantity.val(line[0].dataset.pending);
+    }
+
+    line.addClass('border-success').find('[data-receipt-check]').removeClass('d-none');
+    line[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    quantity.trigger('focus').trigger('select');
+
+    const done = lines.filter((index, element) => jQuery(element).data('scanned')).length;
+    status.removeClass('text-body-secondary text-danger').addClass('text-success').text(`${done} / ${lines.length}`);
+};
+
+jQuery(document)
+    .on('keydown', '[data-receipt-code]', function (event) {
+        if (event.key !== 'Enter') {
+            return;
+        }
+
+        event.preventDefault();
+        scanReceiptLine(jQuery(this).closest('[data-receipt-form]'), this.value);
+        this.value = '';
+    })
+    .on('click', '[data-receipt-camera]', async function () {
+        const form = jQuery(this).closest('[data-receipt-form]');
+        const { startScanner } = await import('./scanner');
+        const open = () => startScanner(form.find('[data-receipt-area]')[0], form[0].dataset.cameraError, (code) => {
+            scanReceiptLine(form, code);
+            // Lectura continua: sigue abierta hasta que se vuelva a tocar el botón.
+            setTimeout(() => form.data('camera') && open(), 900);
+        });
+
+        form.data('camera', !form.data('camera'));
+        open();
+    });

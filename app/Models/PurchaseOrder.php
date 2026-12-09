@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PurchaseOrderStatusEnum;
 use Database\Factories\PurchaseOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +37,15 @@ class PurchaseOrder extends Model
     public function isReceivable(): bool
     {
         return in_array($this->status, [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial], true);
+    }
+
+    /** Órdenes que el usuario puede recibir: abiertas y, si tiene talleres asignados, solo las de ellos. */
+    public function scopeReceivableBy(Builder $query, User $user): void
+    {
+        $workshopIds = $user->workshops()->pluck('workshops.id');
+
+        $query->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial])
+            ->when($workshopIds->isNotEmpty(), fn (Builder $query) => $query->whereIn('workshop_id', $workshopIds));
     }
 
     public function supplier(): BelongsTo

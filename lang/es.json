@@ -651,5 +651,12 @@
     "Generated on :date": "Generado el :date",
     "Page": "Página",
     "Diagnosis": "Diagnóstico",
-    "Work performed": "Trabajos realizados"
+    "Work performed": "Trabajos realizados",
+    "Receive into": "Ingresar en",
+    "Select the workshop and order": "Selecciona el taller y la orden",
+    "The stock goes to the workshop of the selected order.": "El stock queda en el taller de la orden seleccionada.",
+    "That article is not in this order.": "Ese artículo no está en esta orden.",
+    "Scan to check lines": "Escanear para marcar líneas",
+    "Scan or type the item code": "Escanea o escribe el código del artículo",
+    "Scan each article: only the scanned lines are received.": "Escanea cada artículo: solo se reciben las líneas escaneadas."
 }

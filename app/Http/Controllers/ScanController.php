@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Enums\PermissionsEnum;
 use App\Actions\RegisterGoodsReceipt;
-use App\Enums\PurchaseOrderStatusEnum;
 use App\Enums\ScanCodeTypeEnum;
 use App\Helpers\Ean13;
 use App\Models\Batch;
 use App\Models\GoodsReceipt;
 use App\Models\Item;
+use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderLine;
 use App\Models\ScanCode;
 use App\Models\Stock;
@@ -51,7 +51,7 @@ class ScanController extends Controller
             'openLines' => $isItem && $record
                 ? PurchaseOrderLine::with(['purchaseOrder.supplier', 'purchaseOrder.workshop', 'batches'])
                     ->where('item_id', $record->id)
-                    ->whereHas('purchaseOrder', fn ($order) => $order->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial]))
+                    ->whereHas('purchaseOrder', fn ($order) => $order->receivableBy($request->user()))
                     ->get()
                 : collect(),
         ]);
@@ -67,6 +67,8 @@ class ScanController extends Controller
             'code' => ['nullable', 'string', 'max:60'],
         ]);
         $line = PurchaseOrderLine::with('purchaseOrder')->findOrFail($data['line_id']);
+
+        abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($line->purchase_order_id)->exists(), 403);
 
         $registerGoodsReceipt->handle($line->purchaseOrder, [$line->id => $data], $request->user());
 
