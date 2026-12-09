@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => $section->label() . ' · ' . ($record->exists ? __('Edit') : __('New'))])
+        @include('partials.page-header', ['backUrl' => route("{$section->value}.index"), 'title' => $section->label() . ' · ' . ($record->exists ? __('Edit') : __('New'))])
 
         <form method="post" action="{{ $record->exists ? route("{$section->value}.update", $record->id) : route("{$section->value}.store") }}">
             @csrf

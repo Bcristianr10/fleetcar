@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => __('New transfer')])
+        @include('partials.page-header', ['title' => __('New transfer'), 'backUrl' => route('transfers.index')])
 
         <form class="row g-2 mb-3" method="get" action="{{ route('transfers.create') }}">
             <div class="col-12 col-md-4 col-lg-3">

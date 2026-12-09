@@ -15,7 +15,7 @@
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
     <div class="container report py-3">
         <div class="d-flex justify-content-between gap-2 mb-3 d-print-none">
-            <a class="btn btn-link portal-icon-btn" href="{{ route('service-orders.show', $order) }}">@lang('Back')</a>
+            <a class="btn btn-sm text-body border rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 2.25rem; height: 2.25rem; padding: 0;" href="{{ route('service-orders.show', $order) }}" aria-label="@lang('Back')" title="@lang('Back')"><i class="fa-solid fa-arrow-left fa-sm"></i></a>
             <button type="button" class="btn btn-primary portal-icon-btn" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>@lang('Print or save as PDF')</button>
         </div>
 

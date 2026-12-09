@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => __('Adjust stock'), 'subtitle' => $stock->batch->purchaseOrderLine->item->name.' · #'.$stock->batch_id.' · '.$stock->workshop->name.' · '.$stock->company->name])
+        @include('partials.page-header', ['backUrl' => route('inventory.index'), 'title' => __('Adjust stock'), 'subtitle' => $stock->batch->purchaseOrderLine->item->name.' · #'.$stock->batch_id.' · '.$stock->workshop->name.' · '.$stock->company->name])
 
         <form method="post" action="{{ route('inventory.adjust.update', $stock->only(['batch_id', 'workshop_id', 'company_id'])) }}">
             @csrf

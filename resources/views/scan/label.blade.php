@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        <div class="d-print-none">@include('partials.page-header', ['title' => __('Labels')])</div>
+        <div class="d-print-none">@include('partials.page-header', ['title' => __('Labels'), 'backUrl' => url()->previous(route('inventory.index'))])</div>
 
         <div class="row g-3 justify-content-center">
             <style>

@@ -3,7 +3,7 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         @php($user = auth()->user())
-        @include('partials.page-header', ['title' => __('Purchase order #:id', ['id' => $order->id])])
+        @include('partials.page-header', ['title' => __('Purchase order #:id', ['id' => $order->id]), 'backUrl' => route('purchases.index')])
         <div class="mb-3">@include('partials.status-badge', ['status' => $order->status])</div>
 
         @if ($order->rejection_reason)
@@ -62,8 +62,6 @@
         @endif
 
         <div class="d-grid d-md-flex gap-2">
-            <a class="btn btn-link portal-icon-btn me-md-auto" href="{{ route('purchases.index') }}">@lang('Back')</a>
-
             @can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value)
                 <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('purchases.create', ['from' => $order->id]) }}" data-modal>@lang('Duplicate')</a>
             @endcan

@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => __('Receive order #:id', ['id' => $order->id]), 'subtitle' => "{$order->supplier->name} · {$order->workshop->name}"])
+        @include('partials.page-header', ['title' => __('Receive order #:id', ['id' => $order->id]), 'backUrl' => route('receipts.index'), 'subtitle' => "{$order->supplier->name} · {$order->workshop->name}"])
 
         <form method="post" action="{{ route('receipts.store', $order) }}">
             @csrf
