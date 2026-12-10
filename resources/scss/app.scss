@@ -206,8 +206,20 @@ $font-family-base: 'Inter Variable', system-ui, sans-serif;
 }
 
 // Panel de alertas de la campana: ancho de pantalla en teléfonos y lista con scroll propio.
-.portal-alerts-menu {
-    width: min(22rem, calc(100vw - 1.5rem));
+// En teléfono el panel ocupa el ancho de la pantalla; desde sm cuelga de la campana.
+.portal-alerts-menu.dropdown-menu {
+    position: fixed;
+    top: 4rem;
+    right: 0.75rem;
+    left: 0.75rem;
+
+    @include media-breakpoint-up(sm) {
+        position: absolute;
+        top: 100%;
+        right: 0;
+        left: auto;
+        width: 22rem;
+    }
 }
 
 .portal-alerts-list {

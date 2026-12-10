@@ -31,7 +31,7 @@
                 @php($recent = \App\Models\NotificationMessage::with('alert.alertType')->where(['user_id' => $user->id, 'channel' => \App\Enums\ChannelEnum::Push])->latest('id')->limit(5)->get())
                 <div class="dropdown">
                     <button type="button" class="btn border-0 portal-icon-btn position-relative d-inline-flex align-items-center justify-content-center"
-                        data-bs-toggle="dropdown" aria-expanded="false" aria-label="@lang('Alerts')" title="@lang('Alerts')">
+                        data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" aria-label="@lang('Alerts')" title="@lang('Alerts')">
                         <i class="fa-solid fa-bell"></i>
                         @if ($unread)
                             <span class="position-absolute top-0 end-0 badge rounded-pill text-bg-danger">{{ min($unread, 99) }}</span>
