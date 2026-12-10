@@ -40,28 +40,29 @@
                             <th class="d-none d-md-table-cell">@lang('Expiration date')</th>
                             <th class="d-none d-md-table-cell">@lang('Unit cost')</th>
                             <th class="text-end">@lang('Available')</th>
-                            @role(\App\Enums\RolesEnum::Admin->value)
                                 <th class="text-end no-sort">@lang('Actions')</th>
-                            @endrole
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($stocks as $stock)
                                 <tr>
                                     <td>{{ $stock->batch->purchaseOrderLine->item->name }}</td>
-                                    <td class="d-none d-md-table-cell"><a class="d-inline-flex align-items-center gap-2 portal-icon-btn" href="{{ route('scan.label', ['batch', $stock->batch_id]) }}" title="@lang('QR label')"><i class="fa-solid fa-qrcode"></i>#{{ $stock->batch_id }}</a></td>
+                                    <td class="d-none d-md-table-cell">#{{ $stock->batch_id }}</td>
                                     <td>{{ $stock->workshop->name }}</td>
                                     <td class="d-none d-md-table-cell">{{ $stock->company->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $stock->batch->expires_on?->timestamp }}">{{ $stock->batch->expires_on?->format('d/m/Y') ?? '—' }}</td>
                                     <td class="d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($stock->batch->actual_unit_cost) }}</td>
                                     <td @class(['text-end', 'text-danger fw-semibold' => $stock->available_quantity < 0]) data-order="{{ $stock->available_quantity }}">{{ $stock->available_quantity }} {{ $stock->batch->purchaseOrderLine->item->unit }}</td>
-                                    @role(\App\Enums\RolesEnum::Admin->value)
-                                        <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        <a href="{{ route('scan.label', ['item', $stock->batch->purchaseOrderLine->item_id]) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR and barcode label')" title="@lang('QR and barcode label')">
+                                            <i class="fa-solid fa-qrcode"></i>
+                                        </a>
+                                        @role(\App\Enums\RolesEnum::Admin->value)
                                             <a href="{{ route('inventory.adjust', $stock->only(['batch_id', 'workshop_id', 'company_id'])) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Adjust stock')" title="@lang('Adjust stock')">
                                                 <i class="fa-solid fa-scale-balanced"></i>
                                             </a>
-                                        </td>
-                                    @endrole
+                                        @endrole
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

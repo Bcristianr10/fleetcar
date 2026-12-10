@@ -17,6 +17,8 @@
         'needSignature' => __('Draw the signature.'),
         'expired' => __('Expired'),
         'discard' => __('Discard photo'),
+        'deletePhoto' => __('Delete photo'),
+        'evidenceTypes' => collect(\App\Enums\EvidenceTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'held' => __(':count actions are waiting for the office to resolve a conflict.'),
         'cameraFailed' => __('The camera could not be opened.'),
         'codeNotAvailable' => __('That code does not match any available record.'),
@@ -326,6 +328,8 @@
                     </select>
                     <div class="form-label">@lang('Photos')</div>
                     <x-photo-field name="photo" multiple required />
+                    <div class="form-label mt-3 d-none" data-saved-title>@lang('Saved photos')</div>
+                    <div class="row g-2" data-saved-photos></div>
                     <div class="form-label mt-3 d-none" data-pending-title>@lang('Waiting to be sent')</div>
                     <div class="row g-2" data-pending-photos></div>
                 </div>

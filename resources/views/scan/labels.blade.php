@@ -3,7 +3,7 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         <div class="d-print-none">
-            @include('partials.page-header', ['title' => __('QR labels'), 'subtitle' => __('Receipt #:id', ['id' => $receipt->id])])
+            @include('partials.page-header', ['title' => __('QR labels'), 'backUrl' => route('receipts.index'), 'subtitle' => __('Receipt #:id', ['id' => $receipt->id])])
             <button type="button" class="btn btn-primary portal-icon-btn mb-3" onclick="window.print()"><i class="fa-solid fa-print me-1"></i>@lang('Print')</button>
         </div>
 

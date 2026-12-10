@@ -24,11 +24,12 @@
                     <div class="card bg-surface border rounded-4 mb-3">
                         <div class="card-body">
                             <div class="small text-body-secondary">{{ $type->label() }}</div>
+                            <a href="{{ route('scan.label', [strtolower($type->value), $record->id]) }}" data-modal class="btn btn-outline-primary portal-icon-btn float-end ms-2"><i class="fa-solid fa-print me-1"></i>@lang('Print codes')</a>
                             @if ($type === \App\Enums\ScanCodeTypeEnum::Vehicle)
                                 <div class="h5 mb-1">{{ $record->plate }}</div>
                                 <div class="mb-2">{{ number_format($record->current_km) }} km</div>
                                 @can(\App\Enums\PermissionsEnum::ViewVehicles->value)
-                                    <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('vehicles.history', $record) }}">@lang('Vehicle history')</a>
+                                    <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('vehicles.history', $record) }}" data-modal>@lang('Vehicle history')</a>
                                 @endcan
                             @else
                                 @if ($type === \App\Enums\ScanCodeTypeEnum::Item)
@@ -72,14 +73,18 @@
                                             @csrf
                                             <input type="hidden" name="code" value="{{ $code }}">
                                             <div class="mb-3">
-                                                <label class="form-label" for="line_id">@lang('Purchase order')</label>
+                                                <label class="form-label" for="line_id">@lang('Receive into')</label>
                                                 <select class="form-select" id="line_id" name="line_id" required>
+                                                    @if ($openLines->count() > 1)
+                                                        <option value="" data-cost="">@lang('Select the workshop and order')</option>
+                                                    @endif
                                                     @foreach ($openLines as $line)
                                                         <option value="{{ $line->id }}" data-cost="{{ $line->estimated_cost }}" @selected((int) old('line_id') === $line->id)>
-                                                            #{{ $line->purchase_order_id }} · {{ $line->purchaseOrder->supplier->name }} · {{ $line->purchaseOrder->workshop->name }} · {{ (float) $line->receivedQuantity() }}/{{ (float) $line->ordered_quantity }} {{ $record->unit }}
+                                                            {{ $line->purchaseOrder->workshop->name }} · #{{ $line->purchase_order_id }} · {{ $line->purchaseOrder->supplier->name }} · {{ (float) $line->receivedQuantity() }}/{{ (float) $line->ordered_quantity }} {{ $record->unit }}
                                                         </option>
                                                     @endforeach
                                                 </select>
+                                                <div class="form-text">@lang('The stock goes to the workshop of the selected order.')</div>
                                             </div>
                                             <div class="row g-3">
                                                 <div class="col-12 col-sm-6">
@@ -89,7 +94,7 @@
                                                 </div>
                                                 <div class="col-12 col-sm-6">
                                                     <label class="form-label" for="actual_unit_cost">@lang('Actual unit cost')</label>
-                                                    <input type="number" class="form-control @error('actual_unit_cost') is-invalid @enderror" id="actual_unit_cost" name="actual_unit_cost" value="{{ old('actual_unit_cost', $openLines->first()->estimated_cost) }}" min="0" step="0.01" inputmode="decimal" required>
+                                                    <input type="number" class="form-control @error('actual_unit_cost') is-invalid @enderror" id="actual_unit_cost" name="actual_unit_cost" value="{{ old('actual_unit_cost', $openLines->count() === 1 ? $openLines->first()->estimated_cost : '') }}" min="0" step="0.01" inputmode="decimal" required>
                                                     @error('actual_unit_cost')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                                 </div>
                                             </div>

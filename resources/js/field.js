@@ -62,11 +62,11 @@ const isUnderWarranty = (vehicle, km) => {
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => payload.job_type_ids.includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -82,6 +82,11 @@ const openOrders = () => {
             order.signatures.push(payload.stage);
         } else if (type === 'evidence') {
             order.photos += 1;
+        } else if (type === 'delete_evidence') {
+            const before = order.evidences.length;
+
+            order.evidences = order.evidences.filter((evidence) => evidence.id !== payload.evidence_id);
+            order.photos = Math.max(0, order.photos - (before - order.evidences.length));
         } else if (type === 'request_void') {
             order.void_requested = true;
         } else if (type === 'issue_material') {
@@ -945,7 +950,7 @@ const openControlForm = (name, order) => {
 
     if (name === 'photo') {
         form.find('[name="type"]').val('AFTER');
-        renderPendingPhotos(order.uuid);
+        renderPhotos(order.uuid);
     }
 
     if (name === 'checklist') {
@@ -1000,7 +1005,38 @@ $('[data-pending-photos]').on('click', '[data-discard-photo]', async function ()
     const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
     await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
     await load();
+    renderPhotos(orderUuid);
+});
+
+// Fotos ya guardadas en la orden: se ven y se pueden eliminar, también sin conexión.
+const renderSavedPhotos = (orderUuid) => {
+    const saved = openOrders().find((order) => order.uuid === orderUuid)?.evidences ?? [];
+
+    $('[data-saved-title]').toggleClass('d-none', !saved.length);
+    $('[data-saved-photos]').empty().append(saved.map((evidence) => $('<div class="col-6 col-sm-4">').append(
+        $('<div class="ratio ratio-4x3 rounded-3 border bg-body-secondary overflow-hidden">').append(
+            $('<img class="object-fit-cover" loading="lazy">').attr({ src: evidence.url, alt: texts.evidenceTypes[evidence.type] ?? texts.photos }).on('error', function () {
+                $(this).replaceWith('<div class="d-flex align-items-center justify-content-center text-body-secondary"><i class="fa-solid fa-image fa-2x"></i></div>');
+            }),
+        ),
+        $('<div class="small text-body-secondary text-truncate mt-1">').text(texts.evidenceTypes[evidence.type] ?? evidence.type),
+        $('<button type="button" class="btn btn-outline-danger btn-sm w-100 mt-1">').attr({ 'data-delete-photo': evidence.id, 'aria-label': texts.deletePhoto, title: texts.deletePhoto }).append('<i class="fa-solid fa-trash"></i>'),
+    )));
+};
+
+const renderPhotos = (orderUuid) => {
+    renderSavedPhotos(orderUuid);
     renderPendingPhotos(orderUuid);
+};
+
+$('[data-saved-photos]').on('click', '[data-delete-photo]', async function () {
+    const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
+    const order = openOrders().find((item) => item.uuid === orderUuid);
+
+    await enqueue('delete_evidence', { order_uuid: orderUuid, vehicle_id: order.vehicle_id, evidence_id: Number(this.dataset.deletePhoto) }, order.plate);
+    await load();
+    renderPhotos(orderUuid);
+    sync();
 });
 
 $('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));

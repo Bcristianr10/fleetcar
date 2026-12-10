@@ -10,6 +10,10 @@ use App\Enums\RolesEnum;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use App\Http\Controllers\ScanController;
+use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\TestNotificationController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\VehicleHistoryController;
 use App\Http\Controllers\WarrantyController;
@@ -152,6 +156,38 @@ Route::middleware('auth')->group(function (): void {
         Route::get('voids/{void}', 'show')->name('voids.show');
         Route::post('voids/{void}/authorize', 'authorizeVoid')->name('voids.authorize');
         Route::post('voids/{void}/reject', 'reject')->name('voids.reject');
+    });
+
+    // Administración y catálogos de solo administrador.
+    Route::middleware('can:administer')->group(function (): void {
+        Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
+        Route::get('activity-log/{log}', [ActivityLogController::class, 'show'])->name('activity-log.show');
+        Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
+        Route::put('permissions', [PermissionController::class, 'update'])->name('permissions.update');
+        Route::get('notification-templates/test', [TestNotificationController::class, 'create'])->name('notification-templates.test');
+        Route::post('notification-templates/test', [TestNotificationController::class, 'store'])->name('notification-templates.test.send');
+
+        foreach (['alert-types', 'notification-templates', 'settings', 'roles'] as $resource) {
+            Route::controller(AdminController::class)->group(function () use ($resource): void {
+                Route::get($resource, 'index')->name("{$resource}.index");
+                Route::get("{$resource}/{id}/edit", 'edit')->name("{$resource}.edit");
+                Route::put("{$resource}/{id}", 'update')->name("{$resource}.update");
+            });
+        }
+
+        Route::get('roles/create', [AdminController::class, 'create'])->name('roles.create');
+        Route::post('roles', [AdminController::class, 'store'])->name('roles.store');
+        Route::delete('roles/{id}', [AdminController::class, 'destroy'])->name('roles.destroy');
+    });
+
+    // Usuarios: el listado y la creación van por permiso; editar y eliminar los decide UserPolicy.
+    Route::controller(AdminController::class)->middleware($can(PermissionsEnum::ViewUsers))->group(function () use ($can): void {
+        Route::get('users', 'index')->name('users.index');
+        Route::get('users/create', 'create')->middleware($can(PermissionsEnum::CreateUsers))->name('users.create');
+        Route::post('users', 'store')->middleware($can(PermissionsEnum::CreateUsers))->name('users.store');
+        Route::get('users/{id}/edit', 'edit')->name('users.edit');
+        Route::put('users/{id}', 'update')->name('users.update');
+        Route::delete('users/{id}', 'destroy')->name('users.destroy');
     });
 
     Route::get('menu/{group}', function (PortalGroupEnum $group) {

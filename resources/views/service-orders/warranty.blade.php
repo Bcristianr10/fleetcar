@@ -4,7 +4,7 @@
     @php($external = $serviceRequest->externalService)
     @php($canDelete = auth()->user()->can(\App\Enums\PermissionsEnum::ManageVehicles->value))
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Warranty service'), 'subtitle' => $serviceRequest->vehicle->plate.' · '.$external->agency])
+        @include('partials.page-header', ['title' => __('Warranty service'), 'backUrl' => route('service-orders.index'), 'subtitle' => $serviceRequest->vehicle->plate.' · '.$external->agency])
 
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
@@ -50,6 +50,5 @@
             @enderror
         </form>
 
-        <a class="btn btn-link portal-icon-btn" href="{{ route('service-orders.index') }}">@lang('Back')</a>
     </div>
 @endsection

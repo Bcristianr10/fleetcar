@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => __('Void order #:id', ['id' => $void->service_order_id]), 'subtitle' => $void->reason])
+        @include('partials.page-header', ['backUrl' => route('voids.index'), 'title' => __('Void order #:id', ['id' => $void->service_order_id]), 'subtitle' => $void->reason])
 
         <form method="post" action="{{ route('voids.authorize', $void) }}">
             @csrf

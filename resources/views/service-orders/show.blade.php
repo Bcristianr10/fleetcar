@@ -3,10 +3,10 @@
 @section('contenido')
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
+        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
 
         @if ($order->finished_at)
-            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
+            <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
         @endif
 
         <div class="card bg-surface border rounded-4 mb-3">
@@ -193,7 +193,5 @@
             </ul>
         @endif
 
-        <a class="btn btn-link portal-icon-btn" href="{{ route('service-orders.index') }}">@lang('Back')</a>
-        <a class="btn btn-link portal-icon-btn" href="{{ route('vehicles.history', $order->serviceRequest->vehicle) }}">@lang('Vehicle history')</a>
     </div>
 @endsection

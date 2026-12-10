@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ServiceOrderStatusEnum;
 use Database\Factories\ServiceOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,12 @@ class ServiceOrder extends Model
     public function serviceOrderChecklists(): HasMany
     {
         return $this->hasMany(ServiceOrderChecklist::class, 'service_order_id');
+    }
+
+    /** Número visible: fecha de la solicitud (aaaammdd) seguida del id, p. ej. 2026120915. */
+    protected function number(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->serviceRequest->date->timezone('America/Bogota')->format('Ymd').$this->id);
     }
 
     public function evidences(): HasMany

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegisterGoodsReceipt;
-use App\Enums\PurchaseOrderStatusEnum;
 use App\Models\PurchaseOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,24 +11,24 @@ use Illuminate\View\View;
 
 class GoodsReceiptController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('receipts.index', [
-            'orders' => PurchaseOrder::query()->with(['supplier', 'company', 'workshop'])
-                ->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial])
-                ->oldest('id')->get(),
+            'orders' => PurchaseOrder::query()->receivableBy($request->user())->with(['supplier', 'company', 'workshop'])->oldest('id')->get(),
         ]);
     }
 
-    public function create(PurchaseOrder $purchase): View
+    public function create(Request $request, PurchaseOrder $purchase): View
     {
-        abort_unless($purchase->isReceivable(), 403);
+        abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($purchase->id)->exists(), 403);
 
         return view('receipts.form', ['order' => $purchase->load(['supplier', 'workshop', 'purchaseOrderLines.item', 'purchaseOrderLines.batches'])]);
     }
 
     public function store(Request $request, PurchaseOrder $purchase, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse
     {
+        abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($purchase->id)->exists(), 403);
+
         $lines = $request->validate([
             'lines' => ['required', 'array'],
             'lines.*.quantity' => ['nullable', 'decimal:0,3', 'min:0', 'max:999999999'],

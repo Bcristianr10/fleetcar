@@ -1,9 +1,9 @@
-@extends('layouts.home')
+@extends(request()->hasHeader('X-Modal') ? 'layouts.modal' : 'layouts.home')
 
 @section('contenido')
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
-    <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Vehicle history'), 'subtitle' => $vehicle->plate.' · '.$vehicle->company->name])
+    <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
+        @include('partials.page-header', ['title' => __('Vehicle history'), 'backUrl' => route('vehicles.index'), 'subtitle' => $vehicle->plate.' · '.$vehicle->company->name])
 
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
@@ -64,7 +64,5 @@
                 @endforeach
             </ul>
         @endif
-
-        <a class="btn btn-link portal-icon-btn" href="{{ route('vehicles.index') }}">@lang('Back')</a>
     </div>
 @endsection

@@ -20,6 +20,9 @@ use App\Models\ServiceOrderEvidence;
 use App\Models\ServiceOrderSignature;
 use App\Models\ServiceRequest;
 use Illuminate\Support\Facades\Storage;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -53,13 +56,31 @@ class ServiceOrderController extends Controller
         ]);
     }
 
-    /** Informe para el cliente, sin costos internos; el navegador lo guarda como PDF. */
-    public function report(Request $request, ServiceOrder $order): View
+    /** Informe para el cliente en PDF, sin costos internos; se abre directamente en el navegador. */
+    public function report(Request $request, ServiceOrder $order): Response
     {
         $this->authorizeOrder($request, $order);
+        $order->load(['company', 'workshop', 'serviceRequest.vehicle', 'serviceRequest.mechanic', 'labors.jobType',
+            'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialIssues.materialIssueLines.materialReturnLines', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures']);
 
-        return view('service-orders.print', ['order' => $order->load(['company', 'workshop', 'serviceRequest.vehicle', 'serviceRequest.mechanic', 'labors.jobType',
-            'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialIssues.materialIssueLines.materialReturnLines', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures'])]);
+        $local = fn ($date): string => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—';
+        $image = function (string $disk, ?string $path): ?string {
+            $storage = Storage::disk($disk);
+
+            return $path && $storage->exists($path) ? 'data:'.$storage->mimeType($path).';base64,'.base64_encode($storage->get($path)) : null;
+        };
+        $logoFile = collect(File::files(public_path(trim((string) config('branding.wordmarks.light'), '/'))))->first();
+
+        // Las fotos viajan incrustadas y pesan: se amplía el límite solo para esta petición.
+        ini_set('memory_limit', '512M');
+        set_time_limit(120);
+
+        return Pdf::loadView('service-orders.report', [
+            'order' => $order,
+            'logo' => $logoFile ? 'data:image/svg+xml;base64,'.base64_encode(File::get($logoFile->getPathname())) : null,
+            'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date)])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
+            'signatures' => $order->signatures->map(fn (ServiceOrderSignature $signature): array => ['src' => $image($signature->disk, $signature->signature_url), 'name' => $signature->signer_name, 'document' => $signature->signer_document, 'date' => $local($signature->date)]),
+        ])->setPaper('a4')->stream("orden-{$order->number}-{$order->serviceRequest->vehicle->plate}.pdf");
     }
 
     /** Si el mecánico no puede seguir, la oficina pasa la orden a otro del mismo taller. */

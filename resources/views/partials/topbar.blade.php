@@ -89,17 +89,6 @@
                             </span>
                         </a>
                     </li>
-                    @if ($user->canAccessPanel(filament()->getPanel('admin')))
-                        <li>
-                            <a class="dropdown-item d-flex align-items-center gap-3 rounded-3 px-2 py-2" href="{{ url('/admin') }}">
-                                <i class="fa-solid fa-sliders fa-fw"></i>
-                                <span class="lh-sm">
-                                    <span class="d-block small fw-semibold">@lang('Admin Panel')</span>
-                                    <span class="d-block small text-body-secondary">@lang('Manage users and roles')</span>
-                                </span>
-                            </a>
-                        </li>
-                    @endif
                     <li class="d-flex gap-3 px-2 py-2">
                         <i class="fa-solid fa-circle-half-stroke fa-fw mt-1"></i>
                         <div class="flex-grow-1 lh-sm">

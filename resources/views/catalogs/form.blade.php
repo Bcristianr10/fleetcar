@@ -2,9 +2,9 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => $section->label() . ' · ' . ($record->exists ? __('Edit') : __('New'))])
+        @include('partials.page-header', ['backUrl' => route("{$section->value}.index"), 'title' => $section->label() . ' · ' . ($record->exists ? __('Edit') : __('New')), 'subtitle' => $subtitle ?? null])
 
-        <form method="post" action="{{ $record->exists ? route("{$section->value}.update", $record->id) : route("{$section->value}.store") }}">
+        <form method="post" action="{{ $record->exists ? route("{$section->value}.update", $record->getRouteKey()) : route("{$section->value}.store") }}">
             @csrf
             @if ($record->exists)
                 @method('put')
@@ -16,6 +16,7 @@
                         @php
                             $value = old($name, $field['type'] === 'multiple' ? ($record->exists ? $record->{$name}->modelKeys() : []) : ($record->{$name} ?? ($name === 'active' && ! $record->exists)));
                             $value = match (true) {
+                                $field['type'] === 'password' => null,
                                 $value instanceof \BackedEnum => $value->value,
                                 $value instanceof \DateTimeInterface => $value->format('Y-m-d'),
                                 default => $value,
@@ -63,14 +64,21 @@
                                             <option value="{{ $id }}" @selected(in_array($id, (array) $value))>{{ $text }}</option>
                                         @endforeach
                                     </select>
+                                @elseif ($field['type'] === 'textarea')
+                                    <textarea class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}" rows="4">{{ $value }}</textarea>
                                 @else
                                     <input class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}"
                                         @if ($field['type'] === 'integer') type="number" inputmode="numeric" min="0" step="1"
                                         @elseif ($field['type'] === 'decimal') type="number" inputmode="decimal" step="0.000001"
                                         @elseif ($field['type'] === 'money') type="number" inputmode="decimal" step="0.01" min="0"
                                         @elseif ($field['type'] === 'date') type="date"
+                                        @elseif ($field['type'] === 'email') type="email" inputmode="email" autocomplete="off"
+                                        @elseif ($field['type'] === 'password') type="password" autocomplete="new-password"
                                         @else type="text" @endif>
                                 @endif
+                            @endif
+                            @if ($field['hint'] ?? null)
+                                <div class="form-text">{{ $field['hint'] }}</div>
                             @endif
                         </div>
                     @endforeach

@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => $order->exists ? __('Adjust purchase order #:id', ['id' => $order->id]) : __('New order')])
+        @include('partials.page-header', ['backUrl' => route('purchases.index'), 'title' => $order->exists ? __('Adjust purchase order #:id', ['id' => $order->id]) : __('New order')])
 
         <form method="post" action="{{ $order->exists ? route('purchases.update', $order) : route('purchases.store') }}"
             data-supplier-items="{{ $supplierItems->toJson() }}" data-last-costs="{{ $lastCosts->toJson() }}">

@@ -46,9 +46,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses'])
-                // Solo cuentan las fotos del final del trabajo.
-                ->withCount(['evidences' => fn ($query) => $query->whereColumn('service_order_evidences.device_date', '>=', 'service_orders.finished_at')])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -63,7 +61,14 @@ class FieldController extends Controller
                     'estimated_minutes' => $order->estimated_minutes,
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
-                    'photos' => $order->evidences_count,
+                    // Solo cuentan las fotos del final del trabajo.
+                    'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->finished_at && $evidence->device_date >= $order->finished_at)->values()->map(fn ($evidence): array => [
+                        'id' => $evidence->id,
+                        'type' => $evidence->type->value,
+                        'url' => route('service-orders.evidence', $evidence, absolute: false),
+                        'date' => $evidence->device_date->toIso8601String(),
+                    ]),
+                    'photos' => $order->evidences->filter(fn ($evidence): bool => $order->finished_at && $evidence->device_date >= $order->finished_at)->count(),
                     'void_requested' => $order->voids->contains('status', VoidStatusEnum::Requested),
                     'lines' => app(VoidActions::class)->outstanding($order)->map(fn ($line): array => [
                         'id' => $line->id,

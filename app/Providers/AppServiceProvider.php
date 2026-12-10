@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
 
         Gate::policy(Role::class, RolePolicy::class);
+        Gate::define('administer', fn (User $user): bool => $user->isAdmin());
 
         // Un usuario desactivado no entra, aunque su llave sea válida.
         Passkeys::authorizeLoginUsing(function (Request $request, User $user): bool {

@@ -46,7 +46,7 @@
                                         @endif</td>
                                     <td class="text-end">
                                         @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
-                                            <a href="{{ route('vehicles.history', $record->id) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Vehicle history')" title="@lang('Vehicle history')">
+                                            <a href="{{ route('vehicles.history', $record->id) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Vehicle history')" title="@lang('Vehicle history')">
                                                 <i class="fa-solid fa-clock-rotate-left"></i>
                                             </a>
                                         @endif
