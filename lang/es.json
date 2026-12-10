@@ -697,5 +697,10 @@
     "Every new or adjusted purchase order needs approval.": "Toda orden de compra nueva o ajustada requiere aprobación.",
     "The goods can be received. Stock changes only when they are received.": "Se puede recibir la mercancía. El inventario cambia solo al recibirla.",
     "It goes back to its creator, who can adjust it and send it again.": "Vuelve a quien la creó, que puede ajustarla y enviarla de nuevo.",
-    "Estimated total": "Total estimado"
+    "Estimated total": "Total estimado",
+    "The device did not send its location.": "El equipo no envió su ubicación.",
+    "The workshop does not require location.": "El taller no exige ubicación.",
+    "The workshop has no location on the map.": "El taller no tiene ubicación en el mapa.",
+    "Imprecise GPS: ±:accuracy m (maximum :maximum m).": "GPS poco preciso: ±:accuracy m (máximo :maximum m).",
+    "GPS accuracy: ±:accuracy m.": "Precisión del GPS: ±:accuracy m."
 }

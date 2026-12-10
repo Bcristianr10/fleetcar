@@ -187,6 +187,9 @@
                         @if ($event->latitude !== null)
                             · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
                         @endif
+                        @if ($reason = $event->notValidatedReason($order->workshop))
+                            <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $reason }}</div>
+                        @endif
                         <div class="small text-body-secondary">{{ $local($event->device_date) }} {{ $event->comment }}</div>
                     </li>
                 @endforeach

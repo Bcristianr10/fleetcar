@@ -107,8 +107,11 @@ class FieldControlActions
             : null;
         $maxAccuracy = (float) SystemSetting::find('gps_max_accuracy_m')?->value;
 
+        // Un GPS impreciso no invalida el punto si, aun con todo su margen de error, cae dentro del radio.
+        $inconclusive = $maxAccuracy > 0 && $accuracy > $maxAccuracy && $distance + $accuracy > $workshop->radius_meters;
+
         $result = match (true) {
-            ! $workshop->requires_location, $distance === null, $maxAccuracy > 0 && $accuracy > $maxAccuracy => LocationResultEnum::NotValidated,
+            ! $workshop->requires_location, $distance === null, $inconclusive => LocationResultEnum::NotValidated,
             $distance <= $workshop->radius_meters => LocationResultEnum::Inside,
             $distance <= $workshop->radius_meters + $workshop->tolerance_meters => LocationResultEnum::Tolerance,
             default => LocationResultEnum::Outside,
