@@ -16,6 +16,14 @@
             </ul>
         @endif
 
+        @if ($routeName === 'approvals.index')
+            @include('partials.decision-help', [
+                'why' => __('Every new or adjusted purchase order needs approval.'),
+                'approve' => __('The goods can be received. Stock changes only when they are received.'),
+                'reject' => __('It goes back to its creator, who can adjust it and send it again.'),
+            ])
+        @endif
+
         @include('partials.since-filter')
 
         @if ($orders->isEmpty())
@@ -32,6 +40,9 @@
                             <th class="d-none d-md-table-cell">@lang('Company')</th>
                             <th class="d-none d-md-table-cell">@lang('Date')</th>
                             <th>@lang('Status')</th>
+                            @if ($routeName === 'approvals.index')
+                                <th class="text-end">@lang('Estimated total')</th>
+                            @endif
                             <th class="text-end no-sort">@lang('Actions')</th>
                             </tr>
                         </thead>
@@ -44,6 +55,10 @@
                                     <td class="d-none d-md-table-cell">{{ $order->company->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $order->date->timestamp }}">{{ $order->date->timezone('America/Bogota')->format('d/m/Y') }}</td>
                                     <td>@include('partials.status-badge', ['status' => $order->status])</td>
+                                    @if ($routeName === 'approvals.index')
+                                        @php($total = $order->purchaseOrderLines->sum(fn ($line) => $line->ordered_quantity * $line->estimated_cost))
+                                        <td class="text-end" data-order="{{ $total }}">{{ \App\Models\SystemSetting::money($total) }}</td>
+                                    @endif
                                     <td class="text-end"><a href="{{ route('purchases.show', $order) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('View')" title="@lang('View')"><i class="fa-solid fa-eye"></i></a></td>
                                 </tr>
                             @endforeach

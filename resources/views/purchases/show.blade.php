@@ -61,6 +61,14 @@
             </ul>
         @endif
 
+        @if ($order->status === \App\Enums\PurchaseOrderStatusEnum::PendingApproval && $user->can(\App\Enums\PermissionsEnum::ApprovePurchaseOrders->value))
+            @include('partials.decision-help', [
+                'why' => __('Every new or adjusted purchase order needs approval.'),
+                'approve' => __('The goods can be received. Stock changes only when they are received.'),
+                'reject' => __('It goes back to its creator, who can adjust it and send it again.'),
+            ])
+        @endif
+
         <div class="d-grid d-md-flex gap-2">
             @can(\App\Enums\PermissionsEnum::ManagePurchaseOrders->value)
                 <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('purchases.create', ['from' => $order->id]) }}" data-modal>@lang('Duplicate')</a>

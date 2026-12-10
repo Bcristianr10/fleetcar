@@ -9,6 +9,7 @@ use App\Enums\ExpenseStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderExternalExpense;
+use App\Models\SystemSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +22,7 @@ class ExpenseController extends Controller
         return view('expenses.index', [
             'expenses' => ServiceOrderExternalExpense::with(['serviceOrder.serviceRequest.vehicle', 'registeredBy'])
                 ->where('status', ExpenseStatusEnum::Pending)->oldest('registered_at')->get(),
+            'threshold' => (float) SystemSetting::find('expense_approval_amount')?->value,
         ]);
     }
 

@@ -34,6 +34,27 @@ class OdometerActions
         return $isUnusual ? OdometerReadingStatusEnum::Suspicious : OdometerReadingStatusEnum::Valid;
     }
 
+    /** Por qué la lectura quedó retenida, para quien la decide. */
+    public function holdReason(OdometerReading $reading): string
+    {
+        $difference = $reading->km - $reading->vehicle->current_km;
+
+        if ($difference < 0) {
+            return __(':km km less than the current mileage.', ['km' => number_format(-$difference)]);
+        }
+
+        $lastDate = $this->validReadings($reading->vehicle)->where('date', '<=', $reading->date)->latest('date')->first()?->date;
+        $maximum = $this->maxDailyKm();
+
+        if ($lastDate === null || $maximum <= 0) {
+            return __(':km km more than the current mileage.', ['km' => number_format($difference)]);
+        }
+
+        $days = $this->days($lastDate, $reading->date);
+
+        return __(':km km more in :days day(s); the limit is :limit km.', ['km' => number_format($difference), 'days' => $days, 'limit' => number_format($maximum * $days)]);
+    }
+
     /** Se llama dentro de la transacción de sincronización. */
     public function record(array $payload, int $userId, CarbonInterface $at, ?int $serviceRequestId = null): OdometerReading
     {

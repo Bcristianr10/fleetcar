@@ -2,7 +2,12 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Void requests'), 'subtitle' => __('Orders waiting for your decision.')])
+        @include('partials.page-header', ['title' => __('Void requests'), 'subtitle' => __('Requests to void a service order.')])
+        @include('partials.decision-help', [
+            'why' => __('A mechanic asked to void an order. It cannot be closed until you decide.'),
+            'approve' => __('The order is voided, its pending expenses are rejected and you decide what happens with the material.'),
+            'reject' => __('The order stays active and the mechanic is notified of your reason.'),
+        ])
 
         @if ($voids->isEmpty())
             @include('partials.empty')
@@ -25,7 +30,11 @@
                                         <a href="{{ route('service-orders.show', $void->serviceOrder) }}">{{ $void->serviceOrder->serviceRequest->vehicle->plate }}</a>
                                         <div class="small text-body-secondary">#{{ $void->service_order_id }}</div>
                                     </td>
-                                    <td>{{ $void->reason }}</td>
+                                    <td>
+                                        {{ $void->reason }}
+                                        <div class="small text-body-secondary">{{ $void->serviceOrder->status->label() }} · {{ \App\Models\SystemSetting::money($void->serviceOrder->total_cost) }}</div>
+                                        <div class="small text-body-secondary">@lang('Materials not returned: :materials · Pending expenses: :expenses', $impacts[$void->id])</div>
+                                    </td>
                                     <td class="d-none d-md-table-cell">{{ $void->requestedBy->name }}</td>
                                     <td class="text-end">
                                         <div class="d-inline-flex gap-1">
