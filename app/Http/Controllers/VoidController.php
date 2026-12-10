@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\VoidActions;
+use App\Enums\ExpenseStatusEnum;
 use App\Enums\VoidStatusEnum;
 use App\Models\ServiceOrderVoid;
 use Illuminate\Http\RedirectResponse;
@@ -11,11 +12,17 @@ use Illuminate\View\View;
 
 class VoidController extends Controller
 {
-    public function index(): View
+    public function index(VoidActions $actions): View
     {
+        $voids = ServiceOrderVoid::with(['serviceOrder.serviceRequest.vehicle', 'serviceOrder.externalExpenses', 'requestedBy'])
+            ->where('status', VoidStatusEnum::Requested)->oldest('requested_at')->get();
+
         return view('voids.index', [
-            'voids' => ServiceOrderVoid::with(['serviceOrder.serviceRequest.vehicle', 'requestedBy'])
-                ->where('status', VoidStatusEnum::Requested)->oldest('requested_at')->get(),
+            'voids' => $voids,
+            'impacts' => $voids->mapWithKeys(fn (ServiceOrderVoid $void): array => [$void->id => [
+                'materials' => $actions->outstanding($void->serviceOrder)->count(),
+                'expenses' => $void->serviceOrder->externalExpenses->where('status', ExpenseStatusEnum::Pending)->count(),
+            ]]),
         ]);
     }
 

@@ -3,6 +3,13 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Sync conflicts'), 'subtitle' => __('Actions made offline that need your decision.')])
+        @include('partials.decision-help', [
+            'why' => __('The phone sent an action that the server could not apply. The detail of each row explains the cause.'),
+            'approveTitle' => __('If you apply'),
+            'approve' => __('The action is tried again with its original date. If the cause persists, it stays pending.'),
+            'rejectTitle' => __('If you discard'),
+            'reject' => __('What the mechanic recorded is not saved in the system.'),
+        ])
 
         @if ($operations->isEmpty())
             @include('partials.empty')

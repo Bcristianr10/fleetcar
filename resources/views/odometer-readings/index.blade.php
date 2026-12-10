@@ -3,6 +3,11 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Odometer readings'), 'subtitle' => __('Unusual mileage waiting for your decision.')])
+        @include('partials.decision-help', [
+            'why' => __('The reading is lower than the current mileage, or the increase exceeds the daily limit.'),
+            'approve' => __('The vehicle takes this mileage and the part replacement dates are recalculated.'),
+            'reject' => __('The vehicle keeps its current mileage and the mechanic is notified of your reason.'),
+        ])
 
         @if ($readings->isEmpty())
             @include('partials.empty')
@@ -27,6 +32,7 @@
                                     <td class="text-end" data-order="{{ $reading->km }}">
                                         {{ number_format($reading->km) }} km
                                         <div class="small text-body-secondary">@lang('Current: :km', ['km' => number_format($reading->vehicle->current_km)])</div>
+                                        <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $reasons[$reading->id] }}</div>
                                         <div class="small text-body-secondary d-md-none">{{ $reading->justification }}</div>
                                     </td>
                                     <td class="d-none d-md-table-cell">{{ $reading->justification }}</td>

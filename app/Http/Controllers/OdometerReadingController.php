@@ -13,10 +13,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OdometerReadingController extends Controller
 {
-    public function index(): View
+    public function index(OdometerActions $odometer): View
     {
+        $readings = OdometerReading::with(['vehicle', 'user'])->where('status', OdometerReadingStatusEnum::Suspicious)->oldest('date')->get();
+
         return view('odometer-readings.index', [
-            'readings' => OdometerReading::with(['vehicle', 'user'])->where('status', OdometerReadingStatusEnum::Suspicious)->oldest('date')->get(),
+            'readings' => $readings,
+            'reasons' => $readings->mapWithKeys(fn (OdometerReading $reading): array => [$reading->id => $odometer->holdReason($reading)]),
         ]);
     }
 
