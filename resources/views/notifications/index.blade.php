@@ -10,7 +10,7 @@
             <div class="card bg-surface border rounded-4">
                 <div class="card-body table-responsive p-3">
                     <table class="table table-hover align-middle w-100" data-datatable>
-                        <thead>
+                        <thead class="d-none d-md-table-header-group">
                             <tr>
                                 <th>@lang('Detail')</th>
                                 <th class="d-none d-md-table-cell">@lang('Date')</th>
@@ -22,13 +22,14 @@
                                 @php($unread = $message->read_at === null)
                                 @php($open = $message->alert?->status === \App\Enums\AlertStatusEnum::Triggered)
                                 <tr>
-                                    <td>
+                                    <td class="text-break px-1 px-md-2">
                                         <div @class(['fw-semibold' => $unread])>{{ __($message->alert?->alertType->name) }}</div>
                                         <div class="small text-body-secondary">{{ $message->alert?->message }}</div>
+                                        <div class="small text-body-secondary d-md-none mt-1"><i class="fa-solid fa-clock me-1"></i>{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</div>
                                     </td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $message->sent_at?->timestamp }}">{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</td>
-                                    <td class="text-end">
-                                        <div class="d-inline-flex gap-1">
+                                    <td class="text-end align-top px-1 px-md-2">
+                                        <div class="d-inline-flex flex-column flex-md-row align-items-end gap-1">
                                             @if ($unread)
                                                 <form method="post" action="{{ route('notifications.read', $message) }}">
                                                     @csrf
@@ -45,7 +46,7 @@
                                                     </button>
                                                 </form>
                                             @else
-                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-self-center"><i class="fa-solid fa-check me-1"></i>@lang('Handled')</span>
+                                                <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-self-center" title="@lang('Handled')"><i class="fa-solid fa-check me-md-1"></i><span class="visually-hidden d-md-none">@lang('Handled')</span><span class="d-none d-md-inline">@lang('Handled')</span></span>
                                             @endif
                                         </div>
                                     </td>
