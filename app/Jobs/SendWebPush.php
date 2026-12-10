@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Enums\ChannelEnum;
 use App\Models\Alert;
 use App\Models\PushSubscription;
 use App\Models\User;
@@ -25,10 +26,11 @@ class SendWebPush implements ShouldQueue
             'publicKey' => config('services.webpush.public_key'),
             'privateKey' => config('services.webpush.private_key'),
         ]]);
+        $message = $this->alert->notificationMessages()->where(['user_id' => $this->user->id, 'channel' => ChannelEnum::Push])->latest('id')->first();
         $payload = json_encode([
             'title' => $this->title ?? __($this->alert->alertType->name, locale: $this->user->locale),
             'body' => $this->alert->message,
-            'url' => route('notifications.index', absolute: false),
+            'url' => $message ? route('notifications.open', $message, absolute: false) : route('notifications.index', absolute: false),
         ]);
 
         $this->user->pushSubscriptions->each(fn (PushSubscription $subscription) => $webPush->queueNotification(Subscription::create([

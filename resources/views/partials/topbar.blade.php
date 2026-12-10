@@ -42,14 +42,18 @@
                         <div class="fw-semibold small px-2 py-2"><i class="fa-solid fa-bell fa-fw me-1"></i>@lang('Alerts')</div>
                         <div class="portal-alerts-list overflow-y-auto">
                             @forelse ($recent as $message)
-                                <div class="d-flex gap-2 border-top px-2 py-2">
+                                @php($linked = $message->alert?->hasDetail($user))
+                                <{{ $linked ? 'a' : 'div' }} class="d-flex gap-2 border-top px-2 py-2 text-reset text-decoration-none" @if ($linked) href="{{ route('notifications.open', $message) }}" @endif>
                                     <span @class(['flex-shrink-0 rounded-circle mt-2', 'bg-danger' => $message->read_at === null, 'bg-secondary-subtle' => $message->read_at !== null]) style="width: .6rem; height: .6rem" aria-hidden="true"></span>
-                                    <div class="min-w-0 lh-sm">
+                                    <div class="flex-grow-1 min-w-0 lh-sm">
                                         <div @class(['small text-break', 'fw-semibold' => $message->read_at === null])>{{ __($message->alert?->alertType->name) }}</div>
                                         <div class="small text-body-secondary text-break">{{ $message->alert?->message }}</div>
                                         <div class="small text-body-secondary">{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</div>
                                     </div>
-                                </div>
+                                    @if ($linked)
+                                        <i class="fa-solid fa-chevron-right small text-primary flex-shrink-0 align-self-center" aria-hidden="true"></i>
+                                    @endif
+                                </{{ $linked ? 'a' : 'div' }}>
                             @empty
                                 <p class="small text-body-secondary text-center border-top py-3 mb-0">@lang('No records found.')</p>
                             @endforelse

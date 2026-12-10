@@ -23,9 +23,17 @@
                                 @php($open = $message->alert?->status === \App\Enums\AlertStatusEnum::Triggered)
                                 <tr>
                                     <td class="text-break px-1 px-md-2">
-                                        <div @class(['fw-semibold' => $unread])>{{ __($message->alert?->alertType->name) }}</div>
-                                        <div class="small text-body-secondary">{{ $message->alert?->message }}</div>
-                                        <div class="small text-body-secondary d-md-none mt-1"><i class="fa-solid fa-clock me-1"></i>{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</div>
+                                        @php($linked = $message->alert?->hasDetail(auth()->user()))
+                                        <{{ $linked ? 'a' : 'div' }} class="d-flex align-items-center gap-2 text-reset text-decoration-none" @if ($linked) href="{{ route('notifications.open', $message) }}" @endif>
+                                            <div class="flex-grow-1 min-w-0">
+                                                <div @class(['fw-semibold' => $unread])>{{ __($message->alert?->alertType->name) }}</div>
+                                                <div class="small text-body-secondary">{{ $message->alert?->message }}</div>
+                                                <div class="small text-body-secondary d-md-none mt-1"><i class="fa-solid fa-clock me-1"></i>{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</div>
+                                            </div>
+                                            @if ($linked)
+                                                <i class="fa-solid fa-chevron-right small text-primary flex-shrink-0" aria-hidden="true"></i>
+                                            @endif
+                                        </{{ $linked ? 'a' : 'div' }}>
                                     </td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $message->sent_at?->timestamp }}">{{ $message->sent_at?->timezone('America/Bogota')->format('d/m/Y H:i') }}</td>
                                     <td class="text-end align-top px-1 px-md-2">

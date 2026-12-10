@@ -144,6 +144,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
         Route::get('notifications', 'index')->name('notifications.index');
+        Route::get('notifications/{message}/open', 'open')->name('notifications.open');
         Route::post('notifications/{message}/handle', 'handle')->name('notifications.handle');
         Route::post('notifications/{message}/read', 'read')->name('notifications.read');
     });

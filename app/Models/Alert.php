@@ -3,6 +3,11 @@
 namespace App\Models;
 
 use App\Enums\AlertStatusEnum;
+use App\Enums\OdometerReadingStatusEnum;
+use App\Enums\PermissionsEnum;
+use App\Enums\VoidStatusEnum;
+use App\Enums\ExpenseStatusEnum;
+use App\Enums\OfflineOperationStatusEnum;
 use Database\Factories\AlertFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,6 +36,56 @@ class Alert extends Model
             'triggered_at' => 'datetime',
             'handled_at' => 'datetime',
         ];
+    }
+
+    /** Si el usuario puede abrir algo desde la alerta. No consulta la base: sirve para los listados. */
+    public function hasDetail(User $user): bool
+    {
+        $permissions = match ($this->entity) {
+            'purchase_orders' => [PermissionsEnum::ViewPurchaseOrders],
+            'service_orders' => [PermissionsEnum::ViewServiceOrders],
+            'service_order_external_expenses' => [PermissionsEnum::ApproveExpenses, PermissionsEnum::ViewServiceOrders],
+            'service_order_voids' => [PermissionsEnum::ApproveVoids, PermissionsEnum::ViewServiceOrders],
+            'odometer_readings' => [PermissionsEnum::ApproveOdometerReadings, PermissionsEnum::ViewVehicles],
+            'offline_operations' => [PermissionsEnum::ReviewSyncConflicts],
+            'batches' => [PermissionsEnum::ViewInventory],
+            'vehicles' => [PermissionsEnum::ViewVehicles],
+            'indicators' => [PermissionsEnum::ViewIndicators, PermissionsEnum::ExecuteServiceOrders],
+            default => [],
+        };
+
+        return collect($permissions)->contains(fn (PermissionsEnum $permission): bool => $user->can($permission->value));
+    }
+
+    /** Detalle de lo que originó la alerta; si aún espera decisión, la pantalla donde se decide. */
+    public function detailUrl(User $user): ?string
+    {
+        if (! $this->hasDetail($user)) {
+            return null;
+        }
+
+        $can = fn (PermissionsEnum $permission): bool => $user->can($permission->value);
+        $order = fn (?ServiceOrder $order): ?string => $order && $can(PermissionsEnum::ViewServiceOrders) && $order->serviceRequest->isVisibleTo($user)
+            ? route('service-orders.show', $order) : null;
+
+        return match ($this->entity) {
+            'purchase_orders' => PurchaseOrder::find($this->entity_id) ? route('purchases.show', $this->entity_id) : null,
+            'service_orders' => $order(ServiceOrder::find($this->entity_id)),
+            'service_order_external_expenses' => ($expense = ServiceOrderExternalExpense::find($this->entity_id)) && $expense->status === ExpenseStatusEnum::Pending && $can(PermissionsEnum::ApproveExpenses)
+                ? route('expenses.index') : $order($expense?->serviceOrder),
+            'service_order_voids' => ($void = ServiceOrderVoid::find($this->entity_id)) && $void->status === VoidStatusEnum::Requested && $can(PermissionsEnum::ApproveVoids)
+                ? route('voids.index') : $order($void?->serviceOrder),
+            'odometer_readings' => match (true) {
+                ! ($reading = OdometerReading::find($this->entity_id)) => null,
+                $reading->status === OdometerReadingStatusEnum::Suspicious && $can(PermissionsEnum::ApproveOdometerReadings) => route('odometer-readings.index'),
+                $can(PermissionsEnum::ViewVehicles) => route('vehicles.history', $reading->vehicle_id),
+                default => null,
+            },
+            'offline_operations' => OfflineOperation::find($this->entity_id)?->status === OfflineOperationStatusEnum::Conflict ? route('sync-conflicts.index') : null,
+            'batches' => route('inventory.index'),
+            'vehicles' => Vehicle::find($this->entity_id) ? route('vehicles.history', $this->entity_id) : null,
+            'indicators' => route('indicators.index'),
+        };
     }
 
     public function alertType(): BelongsTo
