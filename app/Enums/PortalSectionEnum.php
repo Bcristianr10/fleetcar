@@ -37,6 +37,14 @@ enum PortalSectionEnum: string
     case Workshops = 'workshops';
     case JobTypes = 'job-types';
     case Checklists = 'checklists';
+    case ActivityLog = 'activity-log';
+    case AlertTypes = 'alert-types';
+    case NotificationTemplates = 'notification-templates';
+    // Grupo Administración.
+    case Users = 'users';
+    case Roles = 'roles';
+    case Permissions = 'permissions';
+    case Settings = 'settings';
     // Fuera del menú: se abren desde la campana.
     case Notifications = 'notifications';
 
@@ -61,6 +69,13 @@ enum PortalSectionEnum: string
             self::Workshops => __('Workshops'),
             self::JobTypes => __('Job types'),
             self::Checklists => __('Checklists'),
+            self::ActivityLog => __('Activity log'),
+            self::AlertTypes => __('Alert types'),
+            self::NotificationTemplates => __('Notification templates'),
+            self::Users => __('Users'),
+            self::Roles => __('Roles'),
+            self::Permissions => __('Permissions'),
+            self::Settings => __('System settings'),
             self::Vehicles => __('Vehicles'),
             self::Indicators => __('Dashboard'),
             self::Notifications => __('Alerts'),
@@ -88,6 +103,13 @@ enum PortalSectionEnum: string
             self::Workshops => 'fa-warehouse',
             self::JobTypes => 'fa-wrench',
             self::Checklists => 'fa-list-check',
+            self::ActivityLog => 'fa-clipboard-list',
+            self::AlertTypes => 'fa-bell',
+            self::NotificationTemplates => 'fa-envelope',
+            self::Users => 'fa-users',
+            self::Roles => 'fa-user-shield',
+            self::Permissions => 'fa-key',
+            self::Settings => 'fa-sliders',
             self::Vehicles => 'fa-truck',
             self::Indicators => 'fa-chart-pie',
             self::Notifications => 'fa-bell',
@@ -99,7 +121,8 @@ enum PortalSectionEnum: string
         return match ($this) {
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
-            self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists => PortalGroupEnum::Catalogs,
+            self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
+            self::Users, self::Roles, self::Permissions, self::Settings => PortalGroupEnum::Administration,
             default => null,
         };
     }
@@ -124,12 +147,19 @@ enum PortalSectionEnum: string
             self::Vehicles => __('Trucks, mileage and warranty.'),
             self::JobTypes => __('Labor rates and estimated times.'),
             self::Checklists => __('Check-in and check-out points.'),
+            self::ActivityLog => __('Who changed what, and when.'),
+            self::AlertTypes => __('Who is notified and how early.'),
+            self::NotificationTemplates => __('Text of the notification emails.'),
+            self::Users => __('People who sign in to the system.'),
+            self::Roles => __('Groups of permissions.'),
+            self::Permissions => __('What each role can do.'),
+            self::Settings => __('Limits, currency and general rules.'),
             default => '',
         };
     }
 
     /** Cada opción del menú se muestra solo con su permiso. */
-    public function permission(): PermissionsEnum
+    public function permission(): ?PermissionsEnum
     {
         return match ($this) {
             self::Field => PermissionsEnum::ExecuteServiceOrders,
@@ -153,6 +183,9 @@ enum PortalSectionEnum: string
             self::Workshops => PermissionsEnum::ManageWorkshops,
             self::JobTypes => PermissionsEnum::ManageJobTypes,
             self::Checklists => PermissionsEnum::ManageChecklists,
+            self::Users => PermissionsEnum::ViewUsers,
+            // Solo para el administrador.
+            self::ActivityLog, self::AlertTypes, self::NotificationTemplates, self::Roles, self::Permissions, self::Settings => null,
         };
     }
 
@@ -172,9 +205,11 @@ enum PortalSectionEnum: string
     public function isVisibleTo(User $user): bool
     {
         // El tablero también es del mecánico: muestra solo lo suyo.
-        return $this === self::Indicators
-            ? $user->canAny([PermissionsEnum::ViewIndicators->value, PermissionsEnum::ExecuteServiceOrders->value])
-            : $user->can($this->permission()->value);
+        return match (true) {
+            $this === self::Indicators => $user->canAny([PermissionsEnum::ViewIndicators->value, PermissionsEnum::ExecuteServiceOrders->value]),
+            $this->permission() === null => $user->isAdmin(),
+            default => $user->can($this->permission()->value),
+        };
     }
 
     /** Las demás aún muestran la pantalla "En construcción". */

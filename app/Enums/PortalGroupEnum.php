@@ -11,6 +11,7 @@ enum PortalGroupEnum: string
     case Purchasing = 'purchasing';
     case Catalogs = 'catalogs';
     case Decisions = 'decisions';
+    case Administration = 'administration';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum PortalGroupEnum: string
             self::Decisions => __('Decisions'),
             self::Purchasing => __('Purchasing'),
             self::Catalogs => __('Catalogs'),
+            self::Administration => __('Administration'),
         };
     }
 
@@ -27,6 +29,7 @@ enum PortalGroupEnum: string
             self::Decisions => __('Everything waiting for your approval or review.'),
             self::Purchasing => __('Purchase orders, receipts and inventory.'),
             self::Catalogs => __('Base data used across the system.'),
+            self::Administration => __('Users, roles, permissions and settings.'),
         };
     }
 
@@ -36,6 +39,7 @@ enum PortalGroupEnum: string
             self::Decisions => 'fa-clipboard-check',
             self::Purchasing => 'fa-cart-shopping',
             self::Catalogs => 'fa-folder-open',
+            self::Administration => 'fa-user-gear',
         };
     }
 

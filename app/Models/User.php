@@ -2,12 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\PermissionsEnum;
 use App\Enums\PortalSectionEnum;
 use App\Enums\RolesEnum;
 use Database\Factories\UserFactory;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,7 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser, HasLocalePreference, PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable;
@@ -166,11 +163,6 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function preferredLocale(): ?string
     {
         return $this->locale;
-    }
-
-    public function canAccessPanel(Panel $panel): bool
-    {
-        return $this->active && $this->can(PermissionsEnum::AccessAdminPanel->value);
     }
 
     public function homePath(): string

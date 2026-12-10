@@ -24,7 +24,6 @@ class RolesAndPermissionsSeeder extends Seeder
         Role::findOrCreate(RolesEnum::Office->value)->givePermissionTo([
             PermissionsEnum::ReviewSyncConflicts->value,
             PermissionsEnum::ManageServiceOrders->value,
-            PermissionsEnum::AccessAdminPanel->value,
             PermissionsEnum::ManageSuppliers->value,
             PermissionsEnum::ManageItems->value,
             PermissionsEnum::ManageCompanies->value,
@@ -47,7 +46,6 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ApproveExpenses->value,
             PermissionsEnum::ApproveOdometerReadings->value,
             PermissionsEnum::ApproveVoids->value,
-            PermissionsEnum::AccessAdminPanel->value,
             PermissionsEnum::ViewPurchaseOrders->value,
             PermissionsEnum::ApprovePurchaseOrders->value,
             PermissionsEnum::ViewInventory->value,
@@ -67,8 +65,8 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ViewRequests->value,
         ]);
 
-        // Reemplazado por un permiso por catálogo.
-        Permission::where('name', 'manage-catalogs')->delete();
+        // Permisos retirados: el de catálogos se dividió y el panel de Filament ya no existe.
+        Permission::whereIn('name', ['manage-catalogs', 'access-admin-panel'])->delete();
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 }
