@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\AssetCategoryEnum;
+use App\Enums\MeterTypeEnum;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -20,6 +23,8 @@ class Vehicle extends Model
 
     public $timestamps = false;
 
+    protected $attributes = ['meter_type' => 'KM'];
+
     protected function casts(): array
     {
         return [
@@ -27,7 +32,36 @@ class Vehicle extends Model
             'average_daily_km' => 'decimal:2',
             'warranty_until_date' => 'date',
             'warranty_until_km' => 'integer',
+            'category' => AssetCategoryEnum::class,
+            'meter_type' => MeterTypeEnum::class,
         ];
+    }
+
+    /** Segmenta listados y reportes; sin valor válido no filtra. */
+    public function scopeOfCategory(Builder $query, ?string $category): void
+    {
+        $query->when(AssetCategoryEnum::tryFrom((string) $category), fn (Builder $query, AssetCategoryEnum $value) => $query->where('category', $value));
+    }
+
+    /** Lectura con su unidad (km u horas). */
+    public function formatMeter(?int $value = null): string
+    {
+        return $this->meter_type === MeterTypeEnum::None ? '—' : number_format($value ?? $this->current_km).' '.$this->meter_type->unit();
+    }
+
+    public function maintenancePlans(): HasMany
+    {
+        return $this->hasMany(MaintenancePlan::class, 'vehicle_id');
+    }
+
+    public function loans(): HasMany
+    {
+        return $this->hasMany(AssetLoan::class, 'vehicle_id');
+    }
+
+    public function warrantyApprovals(): HasMany
+    {
+        return $this->hasMany(WarrantyApproval::class, 'vehicle_id');
     }
 
     public function company(): BelongsTo

@@ -22,6 +22,13 @@ class RolesAndPermissionsSeeder extends Seeder
 
         Role::findOrCreate(RolesEnum::Admin->value)->syncPermissions($permissions);
         Role::findOrCreate(RolesEnum::Office->value)->givePermissionTo([
+            PermissionsEnum::ViewMaintenanceCalendar->value,
+            PermissionsEnum::ManageMaintenancePlans->value,
+            PermissionsEnum::ViewAssetLoans->value,
+            PermissionsEnum::ManageAssetLoans->value,
+            PermissionsEnum::RegisterPastServices->value,
+            PermissionsEnum::ViewFinanceReport->value,
+            PermissionsEnum::ViewInventoryAnalytics->value,
             PermissionsEnum::ReviewSyncConflicts->value,
             PermissionsEnum::ManageServiceOrders->value,
             PermissionsEnum::ManageSuppliers->value,
@@ -43,6 +50,11 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ViewAlerts->value,
         ]);
         Role::findOrCreate(RolesEnum::Approver->value)->givePermissionTo([
+            PermissionsEnum::ViewMaintenanceCalendar->value,
+            PermissionsEnum::ViewAssetLoans->value,
+            PermissionsEnum::ApproveWarrantyWork->value,
+            PermissionsEnum::ViewFinanceReport->value,
+            PermissionsEnum::ViewInventoryAnalytics->value,
             PermissionsEnum::ApproveExpenses->value,
             PermissionsEnum::ApproveOdometerReadings->value,
             PermissionsEnum::ApproveVoids->value,
@@ -54,6 +66,8 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ViewAlerts->value,
         ]);
         Role::findOrCreate(RolesEnum::Mechanic->value)->givePermissionTo([
+            PermissionsEnum::ViewMaintenanceCalendar->value,
+            PermissionsEnum::RequestEmergencyPurchases->value,
             PermissionsEnum::ExecuteServiceOrders->value,
             PermissionsEnum::ViewRequests->value,
             PermissionsEnum::ViewServiceOrders->value,

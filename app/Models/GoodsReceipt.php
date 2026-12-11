@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['purchase_order_id', 'received_by', 'received_at'])]
+#[Fillable(['purchase_order_id', 'received_by', 'received_at', 'reference', 'invoice_date', 'file_url', 'disk'])]
 class GoodsReceipt extends Model
 {
     /** @use HasFactory<GoodsReceiptFactory> */
@@ -23,6 +23,7 @@ class GoodsReceipt extends Model
     {
         return [
             'received_at' => 'datetime',
+            'invoice_date' => 'date',
         ];
     }
 

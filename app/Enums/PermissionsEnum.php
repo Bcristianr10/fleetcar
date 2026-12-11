@@ -35,6 +35,15 @@ enum PermissionsEnum: string
     case ReceiveGoods = 'receive-goods';
     case ViewInventory = 'view-inventory';
     case TransferStock = 'transfer-stock';
+    case ViewMaintenanceCalendar = 'view-maintenance-calendar';
+    case ManageMaintenancePlans = 'manage-maintenance-plans';
+    case ViewAssetLoans = 'view-asset-loans';
+    case ManageAssetLoans = 'manage-asset-loans';
+    case ApproveWarrantyWork = 'approve-warranty-work';
+    case RegisterPastServices = 'register-past-services';
+    case ViewFinanceReport = 'view-finance-report';
+    case ViewInventoryAnalytics = 'view-inventory-analytics';
+    case RequestEmergencyPurchases = 'request-emergency-purchases';
 
     public function label(): string
     {
@@ -70,6 +79,15 @@ enum PermissionsEnum: string
             self::ReceiveGoods => __('Receive goods'),
             self::ViewInventory => __('View inventory'),
             self::TransferStock => __('Transfer stock'),
+            self::ViewMaintenanceCalendar => __('View maintenance calendar'),
+            self::ManageMaintenancePlans => __('Manage maintenance plans'),
+            self::ViewAssetLoans => __('View equipment loans'),
+            self::ManageAssetLoans => __('Manage equipment loans'),
+            self::ApproveWarrantyWork => __('Approve work under warranty'),
+            self::RegisterPastServices => __('Register past services'),
+            self::ViewFinanceReport => __('View finance report'),
+            self::ViewInventoryAnalytics => __('View parts analytics'),
+            self::RequestEmergencyPurchases => __('Request emergency purchases'),
         };
     }
 }

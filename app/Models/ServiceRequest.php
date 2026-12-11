@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['vehicle_id', 'mechanic_id', 'type', 'mileage', 'under_warranty', 'date'])]
+#[Fillable(['vehicle_id', 'mechanic_id', 'type', 'mileage', 'under_warranty', 'date', 'is_retroactive', 'recorded_by_id', 'maintenance_plan_id'])]
 class ServiceRequest extends Model
 {
     /** @use HasFactory<ServiceRequestFactory> */
@@ -29,6 +29,7 @@ class ServiceRequest extends Model
             'mileage' => 'integer',
             'under_warranty' => 'boolean',
             'date' => 'datetime',
+            'is_retroactive' => 'boolean',
         ];
     }
 
@@ -51,6 +52,16 @@ class ServiceRequest extends Model
     public function mechanic(): BelongsTo
     {
         return $this->belongsTo(User::class, 'mechanic_id');
+    }
+
+    public function recordedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by_id');
+    }
+
+    public function maintenancePlan(): BelongsTo
+    {
+        return $this->belongsTo(MaintenancePlan::class, 'maintenance_plan_id');
     }
 
     public function externalService(): HasOne

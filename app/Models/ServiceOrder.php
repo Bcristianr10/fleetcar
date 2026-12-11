@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use Database\Factories\ServiceOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -30,6 +31,9 @@ class ServiceOrder extends Model
             'total_cost' => 'decimal:2',
             'estimated_minutes' => 'integer',
             'net_minutes' => 'integer',
+            'site' => ServiceSiteEnum::class,
+            'hourly_cost_applied' => 'decimal:2',
+            'internal_labor_cost' => 'decimal:2',
         ];
     }
 
@@ -46,6 +50,16 @@ class ServiceOrder extends Model
     public function workshop(): BelongsTo
     {
         return $this->belongsTo(Workshop::class, 'workshop_id');
+    }
+
+    public function overtimeRequests(): HasMany
+    {
+        return $this->hasMany(OvertimeRequest::class, 'service_order_id');
+    }
+
+    public function emergencyPurchases(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'service_order_id');
     }
 
     public function pauses(): HasMany

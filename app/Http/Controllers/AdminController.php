@@ -262,7 +262,7 @@ class AdminController extends Controller
                 'body' => $field(__('Message'), 'textarea', ['required', 'string', 'max:2000'], null, __('The alert detail is added below this text.')),
             ],
             $record instanceof SystemSetting => ['value' => match ($record->key) {
-                'checklist_required' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
+                'checklist_required', 'signature_required' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
                 'currency_symbol' => $field(__('Currency'), 'select', ['required', Rule::in(array_keys($this->currencies()))], $this->currencies()),
                 default => $field(__('Value'), 'decimal', ['required', 'numeric', 'min:0']),
             }],
@@ -303,6 +303,7 @@ class AdminController extends Controller
             'notification_retries' => __('Notification retries'),
             'gps_max_accuracy_m' => __('Maximum GPS accuracy (meters)'),
             'checklist_required' => __('Checklists required'),
+            'signature_required' => __('Signature required to close'),
             'min_evidence_photos' => __('Minimum photos at the end of the work'),
             'expense_approval_amount' => __('Expenses require approval from this amount'),
             'currency_symbol' => __('Currency'),

@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\AssetCategoryEnum;
 use Database\Factories\IndicatorValueFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['indicator_id', 'workshop_id', 'company_id', 'vehicle_id', 'period', 'value'])]
+#[Fillable(['indicator_id', 'workshop_id', 'company_id', 'vehicle_id', 'vehicle_category', 'period', 'value'])]
 class IndicatorValue extends Model
 {
     /** @use HasFactory<IndicatorValueFactory> */
@@ -22,6 +23,7 @@ class IndicatorValue extends Model
     {
         return [
             'period' => 'date',
+            'vehicle_category' => AssetCategoryEnum::class,
             'value' => 'decimal:2',
         ];
     }
