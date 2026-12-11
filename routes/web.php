@@ -22,6 +22,7 @@ use App\Http\Controllers\WarrantyApprovalController;
 use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
+use App\Http\Controllers\FinanceReportController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IndicatorController;
 use App\Http\Controllers\InventoryController;
@@ -72,6 +73,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('receipt-labels/{receipt}', [ScanController::class, 'receipt'])->name('receipts.labels');
         Route::get('receipts/{purchase}', 'create')->name('receipts.create');
         Route::post('receipts/{purchase}', 'store')->name('receipts.store');
+    });
+    Route::middleware($can(PermissionsEnum::ViewFinanceReport))->controller(FinanceReportController::class)->group(function (): void {
+        Route::get('finance', 'index')->name('finance.index');
+        Route::get('finance/export', 'export')->name('finance.export');
     });
     Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');
     Route::middleware(RoleMiddleware::class.':'.RolesEnum::Admin->value)->controller(StockAdjustmentController::class)->group(function (): void {

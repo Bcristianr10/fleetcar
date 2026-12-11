@@ -840,6 +840,13 @@
     "Receipt flow": "Tipo de recepción",
     "According to the supplier": "Según el proveedor",
     "Emergency purchase": "Compra de emergencia",
+    "Finance report": "Reporte de Finanzas",
+    "Parts received on credit in the month, for the month-end cut-off.": "Piezas recibidas a crédito en el mes, para el corte de fin de mes.",
+    "Export CSV": "Exportar CSV",
+    "Used on": "Usado en",
+    "Still in stock": "Aún en stock",
+    "Finance": "Finanzas",
+    "Credit purchases for the month-end cut-off.": "Compras a crédito para el corte de fin de mes.",
     "Confirm purchase": "Confirmar compra",
     "Request the approval before buying.": "Pide la aprobación antes de comprar."
 }
