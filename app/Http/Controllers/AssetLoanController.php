@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ActivityActionEnum;
+use App\Enums\AlertStatusEnum;
+use App\Enums\PermissionsEnum;
+use App\Models\ActivityLog;
+use App\Models\Alert;
+use App\Models\AssetLoan;
+use App\Models\Vehicle;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+/** Préstamos de activos a terceros y su seguimiento. */
+class AssetLoanController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $status = $request->query('status', 'open');
+
+        return view('asset-loans.index', [
+            'status' => $status,
+            'loans' => AssetLoan::with('vehicle')
+                ->when($status === 'open', fn ($query) => $query->whereNull('returned_on'))
+                ->when($status === 'returned', fn ($query) => $query->whereNotNull('returned_on'))
+                ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
+                ->orderBy('expected_return_on')->get(),
+            'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
+        ]);
+    }
+
+    public function show(Request $request, AssetLoan $loan): View
+    {
+        return view('asset-loans.show', [
+            'loan' => $loan->load(['vehicle.company', 'registeredBy', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
+            'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
+        ]);
+    }
+
+    public function create(): View
+    {
+        return $this->form(new AssetLoan(['out_on' => today()]));
+    }
+
+    public function edit(AssetLoan $loan): View
+    {
+        abort_if($loan->returned_on !== null, 403);
+
+        return $this->form($loan);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $this->validated($request) + $request->validate(['vehicle_id' => ['required', 'exists:vehicles,id']], attributes: ['vehicle_id' => __('Vehicle')]);
+
+        $loan = DB::transaction(function () use ($request, $data): AssetLoan {
+            Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+            throw_if(AssetLoan::where('vehicle_id', $data['vehicle_id'])->whereNull('returned_on')->exists(), ValidationException::withMessages([
+                'vehicle_id' => __('That equipment is already on loan.'),
+            ]));
+
+            $loan = AssetLoan::create([...$data, 'registered_by_id' => $request->user()->id]);
+            ActivityLog::record($loan, ActivityActionEnum::Create, null, $loan->attributesToArray());
+
+            return $loan;
+        });
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    public function update(Request $request, AssetLoan $loan): RedirectResponse
+    {
+        abort_if($loan->returned_on !== null, 409);
+        $data = $this->validated($request);
+
+        DB::transaction(function () use ($loan, $data): void {
+            $old = $loan->attributesToArray();
+            $loan->fill($data);
+
+            // Con otra fecha de retorno los avisos anteriores dejan de aplicar.
+            if ($loan->isDirty('expected_return_on')) {
+                $this->closeAlerts($loan, AlertStatusEnum::Cancelled);
+            }
+
+            $loan->save();
+            ActivityLog::record($loan, ActivityActionEnum::Update, $old, $loan->attributesToArray());
+        });
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    public function receive(Request $request, AssetLoan $loan): RedirectResponse
+    {
+        abort_if($loan->returned_on !== null, 409);
+        $data = $request->validate([
+            'returned_on' => ['required', 'date', 'after_or_equal:'.$loan->out_on->toDateString(), 'before_or_equal:today'],
+        ], attributes: ['returned_on' => __('Return date')]);
+
+        DB::transaction(function () use ($loan, $data): void {
+            $loan->update($data);
+            $this->closeAlerts($loan, AlertStatusEnum::Handled);
+            ActivityLog::record($loan, ActivityActionEnum::Update, ['returned_on' => null], $data);
+        });
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    public function note(Request $request, AssetLoan $loan): RedirectResponse
+    {
+        $data = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+            'location' => ['nullable', 'string', 'max:300'],
+        ], attributes: ['note' => __('Follow-up note'), 'location' => __('Current location')]);
+
+        DB::transaction(function () use ($request, $loan, $data): void {
+            $loan->notes()->create([...$data, 'user_id' => $request->user()->id, 'date' => now()]);
+
+            if (filled($data['location'] ?? null) && $loan->returned_on === null) {
+                $loan->update(['location' => $data['location']]);
+            }
+        });
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    private function form(AssetLoan $loan): View
+    {
+        return view('asset-loans.form', [
+            'loan' => $loan,
+            'vehicles' => $loan->exists ? collect() : Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on'))
+                ->orderBy('plate')->get()->mapWithKeys(fn (Vehicle $vehicle): array => [$vehicle->id => collect([$vehicle->plate, $vehicle->category?->label()])->filter()->implode(' · ')]),
+        ]);
+    }
+
+    private function validated(Request $request): array
+    {
+        return $request->validate([
+            'borrower_name' => ['required', 'string', 'max:150'],
+            'borrower_document' => ['nullable', 'string', 'max:30'],
+            'borrower_phone' => ['nullable', 'string', 'max:30'],
+            'out_on' => ['required', 'date', 'before_or_equal:today'],
+            'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
+            'location' => ['required', 'string', 'max:300'],
+        ], attributes: [
+            'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
+            'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
+        ]);
+    }
+
+    private function closeAlerts(AssetLoan $loan, AlertStatusEnum $status): void
+    {
+        Alert::where(['entity' => $loan->getTable(), 'entity_id' => $loan->id])
+            ->whereIn('status', [AlertStatusEnum::Scheduled, AlertStatusEnum::Triggered])
+            ->update(['status' => $status, 'handled_at' => now(), 'handled_by' => auth()->id()]);
+    }
+}

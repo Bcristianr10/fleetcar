@@ -18,6 +18,9 @@ enum PortalSectionEnum: string
     case Field = 'field';
     case ServiceOrders = 'service-orders';
     case Scan = 'scan';
+    // Grupo Flota.
+    case Vehicles = 'vehicles';
+    case AssetLoans = 'asset-loans';
     // Grupo Compras.
     case Purchases = 'purchases';
     case Receipts = 'receipts';
@@ -30,7 +33,6 @@ enum PortalSectionEnum: string
     case Voids = 'voids';
     case SyncConflicts = 'sync-conflicts';
     // Grupo Catálogos.
-    case Vehicles = 'vehicles';
     case Suppliers = 'suppliers';
     case Items = 'items';
     case Companies = 'companies';
@@ -77,6 +79,7 @@ enum PortalSectionEnum: string
             self::Permissions => __('Permissions'),
             self::Settings => __('System settings'),
             self::Vehicles => __('Vehicles'),
+            self::AssetLoans => __('Loans'),
             self::Indicators => __('Dashboard'),
             self::Notifications => __('Alerts'),
         };
@@ -111,6 +114,7 @@ enum PortalSectionEnum: string
             self::Permissions => 'fa-key',
             self::Settings => 'fa-sliders',
             self::Vehicles => 'fa-truck',
+            self::AssetLoans => 'fa-people-carry-box',
             self::Indicators => 'fa-chart-pie',
             self::Notifications => 'fa-bell',
         };
@@ -121,8 +125,9 @@ enum PortalSectionEnum: string
         return match ($this) {
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
-            self::Vehicles, self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
+            self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
             self::Users, self::Roles, self::Permissions, self::Settings => PortalGroupEnum::Administration,
+            self::Vehicles, self::AssetLoans => PortalGroupEnum::Fleet,
             default => null,
         };
     }
@@ -144,7 +149,8 @@ enum PortalSectionEnum: string
             self::Items => __('Supplies and parts.'),
             self::Companies => __('Owners of vehicles and stock.'),
             self::Workshops => __('Locations and geofence.'),
-            self::Vehicles => __('Trucks, mileage and warranty.'),
+            self::Vehicles => __('Equipment, meters and warranty.'),
+            self::AssetLoans => __('Equipment lent to third parties.'),
             self::JobTypes => __('Labor rates and estimated times.'),
             self::Checklists => __('Check-in and check-out points.'),
             self::ActivityLog => __('Who changed what, and when.'),
@@ -175,6 +181,7 @@ enum PortalSectionEnum: string
             self::ServiceOrders => PermissionsEnum::ViewServiceOrders,
             self::Scan => PermissionsEnum::ScanCodes,
             self::Vehicles => PermissionsEnum::ViewVehicles,
+            self::AssetLoans => PermissionsEnum::ViewAssetLoans,
             self::Indicators => PermissionsEnum::ViewIndicators,
             self::Notifications => PermissionsEnum::ViewAlerts,
             self::Suppliers => PermissionsEnum::ManageSuppliers,

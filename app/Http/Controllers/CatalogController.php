@@ -12,6 +12,7 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalSectionEnum;
 use App\Enums\RolesEnum;
 use App\Models\ActivityLog;
+use App\Models\AssetLoan;
 use App\Models\ChecklistTemplate;
 use App\Models\ChecklistTemplateItem;
 use App\Models\Company;
@@ -48,6 +49,7 @@ class CatalogController extends Controller
             'openOrders' => $section === PortalSectionEnum::Vehicles
                 ? ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->pluck('vehicle_id')->flip()
                 : collect(),
+            'onLoan' => $section === PortalSectionEnum::Vehicles ? AssetLoan::whereNull('returned_on')->pluck('vehicle_id')->flip() : collect(),
             'canManage' => $request->user()->can(($section === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $section->permission())->value),
         ]);
     }

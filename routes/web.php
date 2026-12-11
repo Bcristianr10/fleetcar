@@ -3,6 +3,7 @@
 use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
+use App\Http\Controllers\AssetLoanController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\StockAdjustmentController;
@@ -78,6 +79,18 @@ Route::middleware('auth')->group(function (): void {
         Route::get('transfers', 'index')->name('transfers.index');
         Route::get('transfers/create', 'create')->name('transfers.create');
         Route::post('transfers', 'store')->name('transfers.store');
+    });
+    Route::middleware($can(PermissionsEnum::ManageAssetLoans))->controller(AssetLoanController::class)->group(function (): void {
+        Route::get('asset-loans/create', 'create')->name('asset-loans.create');
+        Route::post('asset-loans', 'store')->name('asset-loans.store');
+        Route::get('asset-loans/{loan}/edit', 'edit')->name('asset-loans.edit');
+        Route::put('asset-loans/{loan}', 'update')->name('asset-loans.update');
+        Route::post('asset-loans/{loan}/return', 'receive')->name('asset-loans.return');
+        Route::post('asset-loans/{loan}/notes', 'note')->name('asset-loans.notes');
+    });
+    Route::middleware($can(PermissionsEnum::ViewAssetLoans))->controller(AssetLoanController::class)->group(function (): void {
+        Route::get('asset-loans', 'index')->name('asset-loans.index');
+        Route::get('asset-loans/{loan}', 'show')->name('asset-loans.show');
     });
     Route::get('vehicles', [CatalogController::class, 'index'])->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.index');
     Route::get('vehicles/{vehicle}/history', VehicleHistoryController::class)->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.history');

@@ -1,0 +1,78 @@
+@extends('layouts.home')
+
+@section('contenido')
+    <div class="container-fluid px-3 px-lg-4 py-4">
+        @include('partials.page-header', ['title' => $loan->vehicle->plate.' · '.$loan->borrower_name, 'backUrl' => route('asset-loans.index'), 'subtitle' => collect([$loan->vehicle->category?->label(), $loan->vehicle->company->name])->filter()->implode(' · ')]
+            + ($canManage && ! $loan->returned_on ? ['actionUrl' => route('asset-loans.edit', $loan), 'actionLabel' => __('Edit'), 'actionIcon' => 'fa-pen', 'actionOutline' => true] : []))
+
+        <div class="card bg-surface border rounded-4 mb-3">
+            <div class="card-body">
+                <div class="mb-3">@include('asset-loans.badge')</div>
+                <dl class="row g-3 mb-0">
+                    @foreach ([
+                        __('Departure date') => $loan->out_on->format('d/m/Y'),
+                        __('Expected return') => $loan->expected_return_on->format('d/m/Y'),
+                        __('Return date') => $loan->returned_on?->format('d/m/Y') ?? '—',
+                        __('Current location') => $loan->location,
+                        __('Document') => $loan->borrower_document ?? '—',
+                        __('Phone') => $loan->borrower_phone ?? '—',
+                        __('Registered by') => $loan->registeredBy->name,
+                    ] as $label => $value)
+                        <div class="col-6 col-md-3">
+                            <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
+                            <dd class="fw-medium mb-0 text-break">{{ $value }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        </div>
+
+        @if ($canManage && ! $loan->returned_on)
+            <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('asset-loans.return', $loan) }}">
+                @csrf
+                <div class="card-body">
+                    <label class="form-label" for="returned_on">@lang('Return date')</label>
+                    <div class="input-group">
+                        <input type="date" class="form-control" id="returned_on" name="returned_on" value="{{ today()->toDateString() }}" min="{{ $loan->out_on->toDateString() }}" max="{{ today()->toDateString() }}" required>
+                        <button type="submit" class="btn btn-primary portal-icon-btn"><i class="fa-solid fa-right-to-bracket me-1"></i>@lang('Register return')</button>
+                    </div>
+                </div>
+            </form>
+        @endif
+
+        <h2 class="h6 fw-semibold">@lang('Follow-up notes')</h2>
+        @if ($canManage)
+            <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('asset-loans.notes', $loan) }}">
+                @csrf
+                <div class="card-body row g-2">
+                    <div class="col-12">
+                        <label class="form-label" for="note">@lang('Follow-up note')</label>
+                        <textarea class="form-control" id="note" name="note" rows="2" maxlength="500" required>{{ old('note') }}</textarea>
+                    </div>
+                    @unless ($loan->returned_on)
+                        <div class="col-12">
+                            <label class="form-label" for="location">@lang('New location (optional)')</label>
+                            <input type="text" class="form-control" id="location" name="location" maxlength="300" value="{{ old('location') }}">
+                        </div>
+                    @endunless
+                    <div class="col-12 d-grid d-md-flex justify-content-md-end">
+                        <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Add')</button>
+                    </div>
+                </div>
+            </form>
+        @endif
+
+        @if ($loan->notes->isEmpty())
+            <p class="text-body-secondary">@lang('No records found.')</p>
+        @else
+            <ul class="list-group">
+                @foreach ($loan->notes as $note)
+                    <li class="list-group-item bg-surface">
+                        <div class="text-break">{{ $note->note }}</div>
+                        <div class="small text-body-secondary">{{ $note->date->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $note->user->name }} @if ($note->location) · <i class="fa-solid fa-location-dot"></i> {{ $note->location }} @endif</div>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </div>
+@endsection

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
+use App\Models\AssetLoan;
 use App\Models\Batch;
 use App\Models\Vehicle;
 use App\Models\SystemSetting;
@@ -56,11 +57,27 @@ class TriggerAlerts
             ])));
 
         $this->scheduleMileageWarranties($warranties);
+        $this->scheduleLoans();
 
         Vehicle::whereBetween('warranty_until_date', [today()->toDateString(), today()->addDays((int) $warranties->lead_days)->endOfDay()])->get()
             ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, $vehicle->warranty_until_date, __('The warranty of :plate ends on :date.', [
                 'plate' => $vehicle->plate, 'date' => $vehicle->warranty_until_date->format('d/m/Y'),
             ])));
+    }
+
+    /** Préstamos próximos a vencer y equipos que ya debieron reingresar. */
+    private function scheduleLoans(): void
+    {
+        $dueSoon = $this->notifier->type(AlertTypeEnum::LoanDueSoon);
+        $overdue = $this->notifier->type(AlertTypeEnum::LoanOverdue);
+        $open = fn () => AssetLoan::with('vehicle')->whereNull('returned_on');
+        $message = fn (string $text, AssetLoan $loan): string => __($text, ['plate' => $loan->vehicle->plate, 'borrower' => $loan->borrower_name, 'date' => $loan->expected_return_on->format('d/m/Y')]);
+
+        $open()->whereDate('expected_return_on', '>=', today())->whereDate('expected_return_on', '<=', today()->addDays((int) $dueSoon->lead_days))->get()
+            ->each(fn (AssetLoan $loan) => $this->schedule($dueSoon, $loan, $loan->expected_return_on, $message(':plate lent to :borrower is due back on :date.', $loan)));
+
+        $open()->whereDate('expected_return_on', '<', today())->get()
+            ->each(fn (AssetLoan $loan) => $this->schedule($overdue, $loan, $loan->expected_return_on, $message(':plate lent to :borrower should have returned on :date.', $loan)));
     }
 
     /** Garantías a punto de agotarse por kilometraje. */
