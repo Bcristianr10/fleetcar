@@ -62,6 +62,14 @@ class ServiceOrder extends Model
         return $this->hasMany(PurchaseOrder::class, 'service_order_id');
     }
 
+    /** Costo real: materiales y gastos externos, con la mano de obra interna en lugar de la tarifa fija. */
+    protected function realCost(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->internal_labor_cost === null ? null : bcadd(
+            bcsub($this->total_cost, (string) $this->labors->sum('applied_rate'), 2), $this->internal_labor_cost, 2,
+        ));
+    }
+
     public function pauses(): HasMany
     {
         return $this->hasMany(Pause::class, 'service_order_id');

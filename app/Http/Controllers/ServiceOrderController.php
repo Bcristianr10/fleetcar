@@ -6,6 +6,7 @@ use App\Actions\VoidActions;
 use App\Enums\ActivityActionEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\RolesEnum;
+use App\Enums\ExpenseStatusEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\ServiceOrderExternalExpense;
@@ -30,14 +31,22 @@ class ServiceOrderController extends Controller
 {
     public function index(Request $request): View
     {
+        $serviceRequests = ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'serviceOrder.labors', 'serviceOrder.externalExpenses', 'externalService'])
+            ->visibleTo($request->user())
+            ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
+            ->where(fn ($query) => $query->where('date', '>=', $this->since())
+                ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
+            ->latest('id')->get();
+
         return view('service-orders.index', [
-            'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])
-                ->visibleTo($request->user())
-                ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
-                ->where(fn ($query) => $query->where('date', '>=', $this->since())
-                    ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
-                ->latest('id')->get(),
+            'serviceRequests' => $serviceRequests,
             'since' => $this->since(),
+            // Comparación entre lo que cuesta hacerlo en casa y lo pagado a terceros.
+            'costs' => $request->user()->seesAllServiceOrders() ? [
+                __('Internal real cost') => $serviceRequests->sum(fn (ServiceRequest $item): float => $item->serviceOrder?->status === ServiceOrderStatusEnum::Voided ? 0 : (float) $item->serviceOrder?->real_cost),
+                __('Outsourced services') => $serviceRequests->sum(fn (ServiceRequest $item): float => (float) $item->externalService?->cost
+                    + (float) $item->serviceOrder?->externalExpenses->where('status', ExpenseStatusEnum::Approved)->sum('amount')),
+            ] : [],
         ]);
     }
 

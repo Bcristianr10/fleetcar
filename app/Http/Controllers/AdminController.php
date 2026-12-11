@@ -246,6 +246,7 @@ class AdminController extends Controller
                 'is_internal' => $field(__('Internal user (Microsoft 365)'), 'checkbox', ['boolean'], null, __('Internal users must use their Microsoft 365 account email.')),
                 // Nadie se desactiva ni cambia sus propios roles; solo el administrador asigna roles.
                 'active' => $record->is($user) ? null : $active,
+                'hourly_cost' => $user->isAdmin() ? $field(__('Internal cost per hour'), 'money', ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999'], null, __('Symbolic rate used to calculate the real cost of each order.')) : null,
                 'roles' => $user->isAdmin() && ! $record->is($user) ? $field(__('Role'), 'multiple', ['required', 'array'], $this->roleOptions()) : null,
             ]),
             $record instanceof Role => array_filter([

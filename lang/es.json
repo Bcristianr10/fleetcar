@@ -799,5 +799,12 @@
     "That equipment already has a plan for this job.": "Ese equipo ya tiene un plan para este trabajo.",
     "Preventive calendar and plans.": "Calendario y planes preventivos.",
     "Preventive maintenance due": "Mantenimiento preventivo próximo",
-    ":plate needs \":job\" on :date.": ":plate necesita \":job\" el :date."
+    ":plate needs \":job\" on :date.": ":plate necesita \":job\" el :date.",
+    "Internal cost per hour": "Costo interno por hora",
+    "Symbolic rate used to calculate the real cost of each order.": "Tarifa simbólica para calcular el costo real de cada orden.",
+    "Internal labor": "Mano de obra interna",
+    "Outsourced expenses": "Gastos tercerizados",
+    "Real cost": "Costo real",
+    "Internal real cost": "Costo real interno",
+    "Outsourced services": "Servicios tercerizados"
 }

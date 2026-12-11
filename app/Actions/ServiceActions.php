@@ -134,9 +134,15 @@ class ServiceActions
 
         $paused = $order->pauses()->get()->sum(fn ($pause): float => $pause->started_at->diffInSeconds($pause->finished_at ?? $at));
 
+        $minutes = max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60));
+        // La tarifa queda copiada: un cambio posterior no altera órdenes ya hechas.
+        $hourly = $order->serviceRequest->mechanic->hourly_cost;
+
         $order->update([
             'finished_at' => $at,
-            'net_minutes' => max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60)),
+            'net_minutes' => $minutes,
+            'hourly_cost_applied' => $hourly,
+            'internal_labor_cost' => $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2),
         ]);
     }
 

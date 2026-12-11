@@ -21,6 +21,23 @@
             </dl>
         </div>
 
+        @if (auth()->user()->seesAllServiceOrders() && $order->real_cost !== null)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <dl class="card-body row g-3 mb-0">
+                    @foreach ([
+                        __('Internal labor') => \App\Models\SystemSetting::money($order->internal_labor_cost).' · '.\App\Models\SystemSetting::money($order->hourly_cost_applied).'/h',
+                        __('Outsourced expenses') => \App\Models\SystemSetting::money($order->externalExpenses->where('status', \App\Enums\ExpenseStatusEnum::Approved)->sum('amount')),
+                        __('Real cost') => \App\Models\SystemSetting::money($order->real_cost),
+                    ] as $label => $value)
+                        <div class="col-12 col-md-4">
+                            <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
+                            <dd class="fw-medium mb-0">{{ $value }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        @endif
+
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">

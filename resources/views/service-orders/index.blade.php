@@ -6,6 +6,21 @@
         @include('partials.since-filter')
         @include('partials.category-filter')
 
+        @if ($costs)
+            <div class="row g-2 mb-3">
+                @foreach ($costs as $label => $value)
+                    <div class="col-6 col-lg-3">
+                        <div class="card bg-surface border rounded-4 h-100">
+                            <div class="card-body p-3">
+                                <div class="small text-body-secondary">{{ $label }}</div>
+                                <div class="fw-semibold">{{ \App\Models\SystemSetting::money($value) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
         @if ($serviceRequests->isEmpty())
             @include('partials.empty')
         @else
