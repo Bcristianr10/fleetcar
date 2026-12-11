@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\AlertStatusEnum;
 use App\Models\Alert;
 use App\Models\MaintenancePlan;
+use App\Models\Vehicle;
 use App\Models\ServiceOrder;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -48,6 +49,57 @@ class MaintenanceSchedule
                 $this->closeAlerts($plan, AlertStatusEnum::Handled);
                 $this->refresh($plan);
             });
+    }
+
+    /** Una plantilla de categoría se refleja en cada equipo de esa categoría. */
+    public function syncTemplate(MaintenancePlan $template): void
+    {
+        Vehicle::where('category', $template->category)->get()->each(fn (Vehicle $vehicle) => $this->syncJob($vehicle, $template));
+    }
+
+    /** Quita lo heredado de otra categoría y agrega lo de la actual. */
+    public function syncVehicle(Vehicle $vehicle): void
+    {
+        MaintenancePlan::where('vehicle_id', $vehicle->id)->whereNotNull('template_id')
+            ->whereHas('template', fn ($query) => $query->where('category', '!=', $vehicle->category?->value ?? ''))
+            ->get()->each(fn (MaintenancePlan $plan) => $this->remove($plan));
+
+        if ($vehicle->category !== null) {
+            MaintenancePlan::whereNull('vehicle_id')->where('category', $vehicle->category->value)->get()
+                ->each(fn (MaintenancePlan $template) => $this->syncJob($vehicle, $template));
+        }
+    }
+
+    /** Un plan propio del equipo para el mismo trabajo reemplaza al de la categoría. */
+    private function syncJob(Vehicle $vehicle, MaintenancePlan $template): void
+    {
+        $instance = MaintenancePlan::where(['vehicle_id' => $vehicle->id, 'template_id' => $template->id])->first();
+
+        if (MaintenancePlan::where(['vehicle_id' => $vehicle->id, 'job_type_id' => $template->job_type_id])->whereNull('template_id')->exists()) {
+            $instance && $this->remove($instance);
+
+            return;
+        }
+
+        $instance ??= new MaintenancePlan([
+            'vehicle_id' => $vehicle->id,
+            'job_type_id' => $template->job_type_id,
+            'template_id' => $template->id,
+            'last_done_on' => today(),
+            'last_done_meter' => $vehicle->current_km,
+        ]);
+        $instance->fill([
+            'interval_days' => $template->interval_days,
+            'interval_meter' => $template->interval_meter,
+            'active' => $template->active && ! $instance->is_excluded,
+        ])->save();
+        $this->refresh($instance);
+    }
+
+    public function remove(MaintenancePlan $plan): void
+    {
+        $this->closeAlerts($plan, AlertStatusEnum::Cancelled);
+        $plan->delete();
     }
 
     public function closeAlerts(MaintenancePlan $plan, AlertStatusEnum $status): void

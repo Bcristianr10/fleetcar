@@ -867,5 +867,15 @@
     "Minutes worked": "Minutos trabajados",
     "Materials and other costs": "Materiales y otros costos",
     "Historical": "Histórico",
-    "Historical record entered by :user.": "Registro histórico ingresado por :user."
+    "Historical record entered by :user.": "Registro histórico ingresado por :user.",
+    "Payment terms come from the supplier. Credit purchases need a plate or \"Contingency / Stock\" on every line.": "La condición de pago viene del proveedor. Las compras a crédito necesitan placa o \"Contingencia / Stock\" en cada línea.",
+    "Choose the equipment or the category.": "Elige el equipo o la categoría.",
+    "That equipment or category already has a plan for this job.": "Ese equipo o categoría ya tiene un plan para este trabajo.",
+    "Applies to": "Aplica a",
+    "Whole category": "Toda la categoría",
+    "One equipment": "Un equipo",
+    "From category": "De la categoría",
+    "Excluded": "Excluido",
+    "This plan follows its category. To change the frequency, edit the category plan, or create a plan for this equipment alone.": "Este plan sigue a su categoría. Para cambiar la frecuencia, edita el plan de la categoría o crea un plan solo para este equipo.",
+    "A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.": "El plan de un equipo reemplaza al de la categoría para el mismo trabajo. El plan de una categoría aplica a todos los equipos de esa categoría."
 }

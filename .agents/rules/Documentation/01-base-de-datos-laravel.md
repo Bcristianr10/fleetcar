@@ -1704,8 +1704,8 @@ Suscripciones de notificaciones push del navegador.
 
 ### `maintenance_plans` — modelo `MaintenancePlan`
 Plan preventivo por equipo y tipo de trabajo. Único `(vehicle_id, job_type_id)`; índice `(active, next_due_on)`.
-Columnas: `id`, `vehicle_id` FK, `job_type_id` FK, `interval_days`, `interval_meter`, `last_done_on`, `last_done_meter`, `next_due_on`, `active`.
-Relaciones: `vehicle()`, `jobType()`.
+Columnas: `id`, `vehicle_id` FK (nulo en plantillas de categoría), `category` (plantilla), `template_id` FK a sí misma (plan heredado), `is_excluded`, `job_type_id` FK, `interval_days`, `interval_meter`, `last_done_on`, `last_done_meter`, `next_due_on`, `active`. Único también `(category, job_type_id)`.
+Relaciones: `vehicle()`, `jobType()`, `template()`, `instances()`.
 
 ### `asset_loans` — modelo `AssetLoan`
 Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.

@@ -4,7 +4,11 @@
 `vehicles.category`: `TRACTOR` (mulas), `CHASSIS`, `GENERATOR`, `HEAVY`, `LIGHT`. La categoría propone el medidor (`KM`, `HOURS`, `NONE`). Las listas, órdenes, indicadores y reportes de equipos se filtran por categoría; las existencias no, porque no pertenecen a un equipo.
 
 ## Flujo A — Mantenimiento preventivo
-1. La oficina crea un **plan** por equipo y tipo de trabajo, con intervalo en días, en uso (km u horas) o ambos. → `maintenance_plans`.
+1. La oficina crea un **plan** para **una categoría** o para **un equipo**, por tipo de trabajo, con intervalo en días, en uso (km u horas) o ambos. → `maintenance_plans`.
+   - El plan de categoría es una plantilla: genera un plan por cada equipo de la categoría (`template_id`), con sus propias fechas.
+   - Un plan propio del equipo para el mismo trabajo **reemplaza** al heredado; si se borra, el equipo vuelve a heredar.
+   - Un equipo puede **excluirse** de un plan heredado (`is_excluded`) y puede tener planes adicionales propios.
+   - Al crear un equipo o cambiar su categoría se ajustan sus planes heredados.
 2. El sistema calcula la **próxima fecha** (lo que llegue primero) proyectando con `average_daily_km`.
 3. El **calendario mensual** muestra lo programado y lo atrasado.
 4. `alerts:trigger` avisa con anticipación, una vez por ciclo.

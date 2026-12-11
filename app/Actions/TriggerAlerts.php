@@ -71,7 +71,7 @@ class TriggerAlerts
     private function scheduleMaintenance(): void
     {
         $type = $this->notifier->type(AlertTypeEnum::MaintenanceDue);
-        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->where('active', true)->get();
+        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->whereNotNull('vehicle_id')->where('active', true)->get();
         // Las fechas por uso cambian con las lecturas nuevas.
         $plans->each(fn (MaintenancePlan $plan) => $this->maintenance->refresh($plan));
 

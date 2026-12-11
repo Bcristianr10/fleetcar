@@ -27,20 +27,31 @@
                         <tbody>
                             @foreach ($plans as $plan)
                                 <tr>
-                                    <td class="fw-medium">{{ $plan->vehicle->plate }}</td>
-                                    <td>{{ $plan->jobType->name }}@unless ($plan->active) <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-ban me-1"></i>@lang('Inactive')</span>@endunless</td>
+                                    <td class="fw-medium">
+                                        @if ($plan->isTemplate())
+                                            {{ $plan->category->label() }} <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-layer-group me-1"></i>@lang('Whole category')</span>
+                                        @else
+                                            {{ $plan->vehicle->plate }}
+                                            @if ($plan->template_id)
+                                                <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-layer-group me-1"></i>@lang('From category')</span>
+                                            @endif
+                                        @endif
+                                    </td>
+                                    <td>{{ $plan->jobType->name }}@unless ($plan->active) <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-ban me-1"></i>{{ $plan->is_excluded ? __('Excluded') : __('Inactive') }}</span>@endunless</td>
                                     <td data-order="{{ $plan->next_due_on?->timestamp }}" @class(['text-danger fw-semibold' => $plan->active && $plan->next_due_on?->lt(today())])>{{ $plan->next_due_on?->format('d/m/Y') ?? '—' }}</td>
-                                    <td class="d-none d-md-table-cell">{{ collect([$plan->interval_days ? __(':count days', ['count' => $plan->interval_days]) : null, $plan->interval_meter ? number_format($plan->interval_meter).' '.$plan->vehicle->meter_type->unit() : null])->filter()->implode(' · ') }}</td>
+                                    <td class="d-none d-md-table-cell">{{ collect([$plan->interval_days ? __(':count days', ['count' => $plan->interval_days]) : null, $plan->interval_meter ? number_format($plan->interval_meter).' '.($plan->vehicle?->meter_type ?? $plan->category->defaultMeter())->unit() : null])->filter()->implode(' · ') }}</td>
                                     <td class="d-none d-lg-table-cell" data-order="{{ $plan->last_done_on?->timestamp }}">{{ $plan->last_done_on?->format('d/m/Y') ?? '—' }}</td>
                                     @if ($canManage)
                                         <td class="text-end">
                                             <div class="d-inline-flex gap-1">
                                                 <a href="{{ route('maintenance.edit', $plan) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Edit')" title="@lang('Edit')"><i class="fa-solid fa-pen"></i></a>
-                                                <form method="post" action="{{ route('maintenance.destroy', $plan) }}" data-confirm="{{ __('Delete ":name"? This cannot be undone.', ['name' => $plan->vehicle->plate.' · '.$plan->jobType->name]) }}" data-confirm-button="@lang('Delete')">
+                                                @unless ($plan->template_id)
+                                                <form method="post" action="{{ route('maintenance.destroy', $plan) }}" data-confirm="{{ __('Delete ":name"? This cannot be undone.', ['name' => ($plan->vehicle?->plate ?? $plan->category->label()).' · '.$plan->jobType->name]) }}" data-confirm-button="@lang('Delete')">
                                                     @csrf
                                                     @method('delete')
                                                     <button type="submit" class="btn btn-sm portal-action portal-action-danger" aria-label="@lang('Delete')" title="@lang('Delete')"><i class="fa-solid fa-trash"></i></button>
                                                 </form>
+                                                @endunless
                                             </div>
                                         </td>
                                     @endif

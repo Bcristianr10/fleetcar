@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\MaintenanceSchedule;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
 use Carbon\CarbonInterface;
@@ -48,6 +49,16 @@ class Vehicle extends Model
     public function formatMeter(?int $value = null): string
     {
         return $this->meter_type === MeterTypeEnum::None ? '—' : number_format($value ?? $this->current_km).' '.$this->meter_type->unit();
+    }
+
+    /** Al crear un equipo o cambiar su categoría se ajustan los planes que heredan. */
+    protected static function booted(): void
+    {
+        static::saved(function (self $vehicle): void {
+            if ($vehicle->wasRecentlyCreated || $vehicle->wasChanged('category')) {
+                app(MaintenanceSchedule::class)->syncVehicle($vehicle);
+            }
+        });
     }
 
     public function maintenancePlans(): HasMany
