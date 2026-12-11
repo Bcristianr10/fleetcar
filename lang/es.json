@@ -839,5 +839,7 @@
     "Invoice date": "Fecha de factura",
     "Receipt flow": "Tipo de recepción",
     "According to the supplier": "Según el proveedor",
-    "Emergency purchase": "Compra de emergencia"
+    "Emergency purchase": "Compra de emergencia",
+    "Confirm purchase": "Confirmar compra",
+    "Request the approval before buying.": "Pide la aprobación antes de comprar."
 }

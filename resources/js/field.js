@@ -151,6 +151,7 @@ const controlButtons = (order) => {
 };
 
 const voidButtons = (order) => [
+    snapshot?.suppliers?.length ? ['request_purchase', 'fa-cart-plus', 'outline-primary'] : null,
     order.void_requested ? null : ['request_void', 'fa-ban', 'outline-danger'],
 ].filter(Boolean);
 
@@ -581,6 +582,12 @@ $(document).on('click', '[data-order-action]', async function () {
         return;
     }
 
+    if (type === 'request_purchase') {
+        openPurchaseForm(order);
+
+        return;
+    }
+
     if (type === 'return_material') {
         openReturnPanel(order, Number(this.dataset.line));
 
@@ -638,6 +645,61 @@ $('[data-close-form]').on('submit', async function (event) {
     hideModal('#close-modal');
     const location = order.site === 'ROAD' ? await currentLocation() : null;
     await queue('close_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, delivered_to: values.delivered_to.trim() || null, location }, order.plate);
+});
+
+// Compra de emergencia: solicitar, y confirmar lo comprado cuando ya está aprobada.
+const openPurchaseForm = (order) => {
+    const form = $('[data-purchase-form]');
+    const waiting = new Set(operations.filter((operation) => operation.status === 'PENDING' && operation.type === 'receive_purchase').map((operation) => operation.payload.purchase_id));
+
+    form[0].reset();
+    form.find('[name="order_uuid"]').val(order.uuid);
+    form.find('[name="supplier_id"]').empty().append(snapshot.suppliers.map((supplier) => $('<option>').val(supplier.id).text(supplier.name)));
+    form.find('[name="item_id"]').empty().append(snapshot.items.map((item) => $('<option>').val(item.id).text(`${item.name} (${item.unit})`)));
+    togglePurchaseReceipt(null);
+    $('[data-purchase-list]').empty().append((order.purchases ?? []).map((purchase) => $('<div class="list-group-item bg-surface d-flex justify-content-between align-items-center gap-2">').append(
+        $('<div>').append(
+            $('<div>').text(`${purchase.item} × ${Number(purchase.quantity)}`),
+            $('<div class="small text-body-secondary">').text(`${purchase.supplier} · ${waiting.has(purchase.id) ? texts.pending : purchase.label}`),
+        ),
+        purchase.receivable && !waiting.has(purchase.id)
+            ? $('<button type="button" class="btn btn-sm btn-primary portal-icon-btn">').attr('data-confirm-purchase', purchase.id).data('purchase', purchase).text(texts.types.receive_purchase)
+            : null,
+    )));
+    showModal('#purchase-modal');
+};
+
+const togglePurchaseReceipt = (purchase) => {
+    $('[data-purchase-request]').toggleClass('d-none', Boolean(purchase)).prop('disabled', Boolean(purchase));
+    $('[data-purchase-receipt]').toggleClass('d-none', !purchase).prop('disabled', !purchase);
+    $('[data-purchase-form] [name="purchase_id"]').val(purchase?.id ?? '');
+    $('[data-purchase-form] [name="received_quantity"]').val(purchase ? Number(purchase.quantity) : '');
+    $('[data-purchase-form] [name="actual_unit_cost"]').val(purchase?.estimated_cost ?? '');
+};
+
+$('[data-purchase-list]').on('click', '[data-confirm-purchase]', function () {
+    togglePurchaseReceipt($(this).data('purchase'));
+});
+
+$('[data-purchase-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = new FormData(this);
+    const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+    const base = { order_uuid: order.uuid, vehicle_id: order.vehicle_id };
+
+    if (!values.has('received_quantity')) {
+        hideModal('#purchase-modal');
+        await queue('request_purchase', { ...base, supplier_id: Number(values.get('supplier_id')), item_id: Number(values.get('item_id')), quantity: Number(values.get('quantity')), estimated_cost: values.get('estimated_cost') || null }, order.plate);
+
+        return;
+    }
+
+    const file = values.get('photo');
+    const image = file?.size ? await compress(file).catch(() => null) : null;
+
+    hideModal('#purchase-modal');
+    await queue('receive_purchase', { ...base, purchase_id: Number(values.get('purchase_id')), quantity: Number(values.get('received_quantity')), actual_unit_cost: Number(values.get('actual_unit_cost')), reference: values.get('reference') || null, ...(image ? { image } : {}) }, order.plate);
 });
 
 $('[data-void-form]').on('submit', async function (event) {

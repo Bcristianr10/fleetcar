@@ -22,6 +22,8 @@ enum OfflineOperationTypeEnum: string
     case Signature = 'signature';
     case RequestVoid = 'request_void';
     case ReturnMaterial = 'return_material';
+    case RequestPurchase = 'request_purchase';
+    case ReceivePurchase = 'receive_purchase';
 
     public function label(): string
     {
@@ -43,6 +45,8 @@ enum OfflineOperationTypeEnum: string
             self::Signature => __('Signature'),
             self::RequestVoid => __('Request void'),
             self::ReturnMaterial => __('Return material'),
+            self::RequestPurchase => __('Emergency purchase'),
+            self::ReceivePurchase => __('Confirm purchase'),
         };
     }
 }

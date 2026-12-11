@@ -9,10 +9,14 @@ use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\PermissionsEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
 use App\Models\ChecklistTemplate;
+use App\Models\Item;
 use App\Models\JobType;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
@@ -39,6 +43,7 @@ class FieldController extends Controller
     {
         $workshops = $request->user()->workshops()->where('active', true)->with('companies:id,name')->get();
         $companyIds = $workshops->flatMap->companies->pluck('id')->unique();
+        $canBuy = $request->user()->can(PermissionsEnum::RequestEmergencyPurchases->value);
 
         return response()->json([
             'token' => csrf_token(),
@@ -48,7 +53,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -81,6 +86,16 @@ class FieldController extends Controller
                         'batch_id' => $line->batch_id,
                         'quantity' => $line->outstanding,
                     ]),
+                    'purchases' => $order->emergencyPurchases->map(fn (PurchaseOrder $purchase): array => [
+                        'id' => $purchase->id,
+                        'status' => $purchase->status->value,
+                        'label' => $purchase->status->label(),
+                        'receivable' => $purchase->isReceivable(),
+                        'supplier' => $purchase->supplier->name,
+                        'item' => $purchase->purchaseOrderLines->first()?->item->name,
+                        'quantity' => $purchase->purchaseOrderLines->first()?->ordered_quantity,
+                        'estimated_cost' => $purchase->purchaseOrderLines->first()?->estimated_cost,
+                    ]),
                     'expenses' => $order->externalExpenses->map(fn ($expense): array => [
                         'id' => $expense->id,
                         'description' => $expense->description,
@@ -103,6 +118,9 @@ class FieldController extends Controller
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
             'job_types' => JobType::orderBy('name')->get(),
+            // Solo para quien puede pedir compras de emergencia.
+            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
+            'items' => $canBuy ? Item::orderBy('name')->get(['id', 'name', 'unit']) : [],
             'settings' => SystemSetting::pluck('value', 'key'),
             // Solo los que la oficina aún no ha resuelto.
             'conflicts' => OfflineOperation::where(['user_id' => $request->user()->id, 'status' => OfflineOperationStatusEnum::Conflict])

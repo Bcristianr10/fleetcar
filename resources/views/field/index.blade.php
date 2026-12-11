@@ -210,6 +210,46 @@
         </div>
     </div>
 
+    <div class="modal fade" id="purchase-modal" tabindex="-1" aria-labelledby="purchase-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-purchase-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="purchase-title">@lang('Emergency purchase')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <div class="list-group mb-3" data-purchase-list></div>
+                    <fieldset class="border-0 p-0 m-0" data-purchase-request>
+                        <p class="small text-body-secondary">@lang('Request the approval before buying.')</p>
+                        <label class="form-label" for="purchase-supplier">@lang('Supplier')</label>
+                        <select class="form-select mb-3" id="purchase-supplier" name="supplier_id" required></select>
+                        <label class="form-label" for="purchase-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="purchase-item" name="item_id" required></select>
+                        <label class="form-label" for="purchase-quantity">@lang('Quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="purchase-quantity" name="quantity" required>
+                        <label class="form-label" for="purchase-estimate">@lang('Estimated cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control" id="purchase-estimate" name="estimated_cost">
+                    </fieldset>
+                    <fieldset class="border-0 p-0 m-0 d-none" data-purchase-receipt disabled>
+                        <input type="hidden" name="purchase_id">
+                        <label class="form-label" for="received-quantity">@lang('Received quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="received-quantity" name="received_quantity" required>
+                        <label class="form-label" for="actual-cost">@lang('Actual unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="actual-cost" name="actual_unit_cost" required>
+                        <label class="form-label" for="purchase-reference">@lang('Invoice number')</label>
+                        <input type="text" class="form-control mb-3" id="purchase-reference" name="reference" maxlength="100">
+                        <div class="form-label">@lang('Invoice photo')</div>
+                        <x-photo-field name="photo" />
+                    </fieldset>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="modal fade" id="void-modal" tabindex="-1" aria-labelledby="void-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content bg-surface" data-void-form>
