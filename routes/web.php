@@ -25,6 +25,7 @@ use App\Http\Controllers\FieldController;
 use App\Http\Controllers\FinanceReportController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IndicatorController;
+use App\Http\Controllers\InventoryAnalyticsController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OdometerReadingController;
@@ -78,6 +79,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('finance', 'index')->name('finance.index');
         Route::get('finance/export', 'export')->name('finance.export');
     });
+    Route::get('rotation', InventoryAnalyticsController::class)->middleware($can(PermissionsEnum::ViewInventoryAnalytics))->name('analytics.index');
     Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');
     Route::middleware(RoleMiddleware::class.':'.RolesEnum::Admin->value)->controller(StockAdjustmentController::class)->group(function (): void {
         Route::get('inventory/adjust', 'edit')->name('inventory.adjust');

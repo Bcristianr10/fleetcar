@@ -848,5 +848,17 @@
     "Finance": "Finanzas",
     "Credit purchases for the month-end cut-off.": "Compras a crédito para el corte de fin de mes.",
     "Confirm purchase": "Confirmar compra",
-    "Request the approval before buying.": "Pide la aprobación antes de comprar."
+    "Request the approval before buying.": "Pide la aprobación antes de comprar.",
+    "changes": "cambios",
+    "Current stock": "Stock actual",
+    "Most issued parts": "Repuestos que más salen",
+    "Equipment with most changes": "Equipos con más cambios",
+    "Rotation": "Rotación",
+    "How parts move through the workshops.": "Cómo se mueven los repuestos en los talleres.",
+    "Parts": "Repuestos",
+    "High rotation only": "Solo alta rotación",
+    "From": "Desde",
+    "To": "Hasta",
+    "Mark parts as high rotation in the item catalog.": "Marca los repuestos de alta rotación en el catálogo de artículos.",
+    "High rotation part": "Repuesto de alta rotación"
 }

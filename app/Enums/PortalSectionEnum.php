@@ -29,6 +29,7 @@ enum PortalSectionEnum: string
     case Inventory = 'inventory';
     case Transfers = 'transfers';
     case Finance = 'finance';
+    case Analytics = 'analytics';
     // Grupo Decisiones.
     case Approvals = 'approvals';
     case Expenses = 'expenses';
@@ -71,6 +72,7 @@ enum PortalSectionEnum: string
             self::Receipts => __('Receipts'),
             self::Transfers => __('Transfers'),
             self::Finance => __('Finance'),
+            self::Analytics => __('Rotation'),
             self::Suppliers => __('Suppliers'),
             self::Items => __('Items'),
             self::Companies => __('Companies'),
@@ -109,6 +111,7 @@ enum PortalSectionEnum: string
             self::Receipts => 'fa-truck-ramp-box',
             self::Transfers => 'fa-right-left',
             self::Finance => 'fa-file-invoice-dollar',
+            self::Analytics => 'fa-chart-column',
             self::Suppliers => 'fa-handshake',
             self::Items => 'fa-gears',
             self::Companies => 'fa-building',
@@ -134,7 +137,7 @@ enum PortalSectionEnum: string
     {
         return match ($this) {
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
-            self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance => PortalGroupEnum::Purchasing,
+            self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance, self::Analytics => PortalGroupEnum::Purchasing,
             self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
             self::Users, self::Roles, self::Permissions, self::Settings => PortalGroupEnum::Administration,
             self::Vehicles, self::Maintenance, self::AssetLoans => PortalGroupEnum::Fleet,
@@ -157,6 +160,7 @@ enum PortalSectionEnum: string
             self::Inventory => __('Available stock by batch and workshop.'),
             self::Transfers => __('Move stock between workshops.'),
             self::Finance => __('Credit purchases for the month-end cut-off.'),
+            self::Analytics => __('How parts move through the workshops.'),
             self::Suppliers => __('Who you buy from.'),
             self::Items => __('Supplies and parts.'),
             self::Companies => __('Owners of vehicles and stock.'),
@@ -193,6 +197,7 @@ enum PortalSectionEnum: string
             self::Inventory => PermissionsEnum::ViewInventory,
             self::Transfers => PermissionsEnum::TransferStock,
             self::Finance => PermissionsEnum::ViewFinanceReport,
+            self::Analytics => PermissionsEnum::ViewInventoryAnalytics,
             self::ServiceOrders => PermissionsEnum::ViewServiceOrders,
             self::Scan => PermissionsEnum::ScanCodes,
             self::Vehicles => PermissionsEnum::ViewVehicles,

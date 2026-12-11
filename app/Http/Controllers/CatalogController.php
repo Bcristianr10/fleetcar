@@ -223,6 +223,7 @@ class CatalogController extends Controller
                 'lifespan_days' => $integer(__('Lifespan (days)')),
                 'warning_km' => $integer(__('Warning (km)')),
                 'warning_days' => $integer(__('Warning (days)')),
+                'is_high_rotation' => $field(__('High rotation part'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Workshops => [
                 'name' => $name,
