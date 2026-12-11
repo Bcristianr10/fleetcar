@@ -33,16 +33,8 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label" for="payment_terms">@lang('Payment terms')</label>
-                        <select class="form-select" id="payment_terms" name="payment_terms">
-                            <option value="">@lang('According to the supplier')</option>
-                            @foreach (\App\Enums\PaymentTermsEnum::options() as $value => $text)
-                                <option value="{{ $value }}" @selected(old('payment_terms', $order->payment_terms?->value) === $value)>{{ $text }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-4">
+
+                    <div class="col-12 col-md-8">
                         <span class="form-label d-block">@lang('Emergency purchase')</span>
                         <label class="form-control portal-switch form-switch" for="is_emergency">
                             <span class="portal-switch-text" data-on="@lang('Yes')" data-off="@lang('No')"></span>
@@ -53,7 +45,7 @@
             </div>
 
             <h2 class="h6 fw-semibold">@lang('Items')</h2>
-            <p class="small text-body-secondary">@lang('Credit purchases need a plate or "Contingency / Stock" on every line.')</p>
+            <p class="small text-body-secondary">@lang('Payment terms come from the supplier. Credit purchases need a plate or "Contingency / Stock" on every line.')</p>
             <div data-rows>
                 @foreach ($lines as $index => $line)
                     @include('purchases.line', ['index' => $index, 'line' => $line])

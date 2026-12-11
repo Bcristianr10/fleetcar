@@ -38,7 +38,7 @@ class PurchaseOrderController extends Controller
 
         // Duplicar: copia proveedor, destino y líneas de una orden anterior.
         if ($source = PurchaseOrder::with('purchaseOrderLines')->find($request->integer('from'))) {
-            $order->fill($source->only(['supplier_id', 'company_id', 'workshop_id', 'receipt_flow', 'payment_terms']))->setRelation('purchaseOrderLines', $source->purchaseOrderLines);
+            $order->fill($source->only(['supplier_id', 'company_id', 'workshop_id', 'receipt_flow']))->setRelation('purchaseOrderLines', $source->purchaseOrderLines);
         }
 
         return $this->form($order);

@@ -22,9 +22,8 @@ class PurchaseOrderRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if (blank($this->input('payment_terms'))) {
-            $this->merge(['payment_terms' => (Supplier::find($this->input('supplier_id'))?->payment_terms ?? PaymentTermsEnum::Cash)->value]);
-        }
+        // La condición de pago es la del proveedor; no se elige en la orden.
+        $this->merge(['payment_terms' => (Supplier::find($this->input('supplier_id'))?->payment_terms ?? PaymentTermsEnum::Cash)->value]);
     }
 
     /** Cada pieza a crédito lleva placa o "Contingencia / Stock", y la placa es de la misma empresa. */
