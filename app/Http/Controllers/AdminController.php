@@ -68,7 +68,7 @@ class AdminController extends Controller
                 'edit' => $route('edit', $record),
             ]),
             PortalSectionEnum::Settings => SystemSetting::orderBy('key')->get()->map(fn (SystemSetting $record): array => [
-                'cells' => [$this->settingTitle($record->key), $record->key === 'checklist_required' ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
+                'cells' => [$this->settingTitle($record->key), in_array($record->key, ['checklist_required', 'signature_required'], true) ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
                 'edit' => $route('edit', $record),
             ]),
         };
