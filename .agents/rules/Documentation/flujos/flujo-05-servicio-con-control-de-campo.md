@@ -15,19 +15,20 @@ Mecánico (PWA) · Conductor o representante (firma en pantalla, sin login) · S
 4. **Crea la orden de servicio**: empresa, taller y mano de obra (trabajos y tarifa). → `service_requests`, `service_orders`, `service_order_labors`.
    - El sistema calcula el **tiempo estimado** = suma de `job_types.estimated_duration_minutes` → `service_orders.estimated_minutes`.
 5. **Checklist de entrada** (permite marcar todo correcto). → `service_order_checklists`, `service_order_checklist_answers`.
-6. Al recibir el camión **no** se piden fotos ni firma.
+6. Al recibir el equipo **no** se piden fotos ni firma. En un **rescate en ruta** se exigen foto de antes y de después, y se captura la ubicación al abrir y al cerrar (flujo 13).
 7. **Inicia el servicio.** Se **valida la ubicación** (flujo 6). Estado `IN_PROGRESS`; se guarda `started_at`. → `service_order_location_events` (START).
 8. **Cronómetro y reparación.** Si el trabajo se detiene: **pausar con motivo** y reanudar (cada acción valida ubicación). → `pauses`, `service_order_location_events` (PAUSE / RESUME).
 9. Si requiere materiales: **orden de salida**, escaneando lotes o ítems. El sistema **reserva y descuenta por lote** y carga el costo a la OS. → `material_issues`, `material_issue_lines`, `stocks`. Si sobra material: devolución (flujo 8).
 10. **Termina la reparación** y detiene el cronómetro. Se **valida la ubicación**. → `service_order_location_events` (FINISH), `service_orders.finished_at`.
 11. **Checklist de salida** y **fotos de evidencia del trabajo terminado** (y de la pieza retirada si aplica). → `service_order_checklists`, `service_order_evidences`.
-12. **Firma de entrega** del conductor. → `service_order_signatures` (momento CHECK_OUT).
+12. **Firma de entrega** (opcional salvo que `signature_required` = 1) y nombre de quien retira. → `service_order_signatures`, `service_orders.delivered_to`.
 13. El sistema calcula **tiempo neto vs estimado**, **costo total** y **alertas de piezas** (piezas con vida útil instaladas → `alerts`, `part_alerts`).
 14. **Cierra la orden** (`CLOSED`). Se registran bitácora, avisos e indicadores (flujo 10). Fin.
 
 ## Reglas
 - **Checklist obligatorio:** no se puede iniciar sin checklist de entrada ni cerrar sin el de salida (parámetro `checklist_required`). Los puntos `required` deben tener respuesta.
-- **Firma:** una, de entrega (`CHECK_OUT`), **obligatoria**; se guarda nombre y documento del firmante y la imagen.
+- **Firma:** una, de entrega (`CHECK_OUT`), **opcional** por defecto (parámetro `signature_required`); se guarda nombre y documento del firmante y la imagen.
+- **Costo real** (solo interno) = costo total − mano de obra de tarifa + horas netas × costo por hora del mecánico (`users.hourly_cost`).
 - **Evidencias:** mínimo configurable (`min_evidence_photos`), contadas desde que termina el trabajo (`finished_at`), con hora del dispositivo y coordenadas si hay.
 - **Tiempo neto** = (fin − inicio) − Σ pausas. Se compara con `estimated_minutes` y alimenta indicadores.
 - **Costo total** = mano de obra + materiales − devoluciones.
@@ -49,4 +50,4 @@ Acciones sugeridas: `CreateServiceOrder`, `RecordChecklist`, `UploadEvidence`, `
 La salida de material permite stock negativo (ver flujo 7).
 
 ## Estado de implementación
-Hecho en `/field` y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`). Las fotos (mínimo `min_evidence_photos`, configurable en el panel) y la firma (obligatoria) se registran al final del trabajo. Imágenes en el disco privado `local`. La foto se previsualiza y se puede descartar antes de guardarla. El detalle de la orden muestra el mapa de las ubicaciones registradas.
+Hecho en `/field` y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`). Las fotos (mínimo `min_evidence_photos`, configurable en el panel) y la firma (opcional según `signature_required`) se registran al final del trabajo. Imágenes en el disco privado `local`. La foto se previsualiza y se puede descartar antes de guardarla. El detalle de la orden muestra el mapa de las ubicaciones registradas.

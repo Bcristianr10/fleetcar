@@ -53,3 +53,6 @@ Endpoint `POST /field/sync` (con la sesión web) que recibe un lote de operacion
 
 ## Estado de implementación
 Cola en IndexedDB (`resources/js/field.js`). Un error del servidor deja la operación en conflicto sin detener la cola; lo que depende de un conflicto se retiene en el teléfono; las fotos se envían al final. Reintenta al recuperar señal, al volver a la app y cada minuto. Pendiente: envío con la app cerrada (Background Sync, no disponible en iOS).
+
+## Operaciones nuevas (2026-12-11)
+`request_warranty_work`, `request_purchase` y `receive_purchase`. La orden de servicio admite el campo `site` y el cierre `delivered_to`; ambos son opcionales, para no romper operaciones pendientes en un teléfono.

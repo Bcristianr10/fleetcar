@@ -1,0 +1,20 @@
+# Flujo 11 — Flota: categorías, mantenimiento preventivo y préstamos (página 11)
+
+## Categorías y medidor
+`vehicles.category`: `TRACTOR` (mulas), `CHASSIS`, `GENERATOR`, `HEAVY`, `LIGHT`. La categoría propone el medidor (`KM`, `HOURS`, `NONE`). Las listas, órdenes, indicadores y reportes de equipos se filtran por categoría; las existencias no, porque no pertenecen a un equipo.
+
+## Flujo A — Mantenimiento preventivo
+1. La oficina crea un **plan** por equipo y tipo de trabajo, con intervalo en días, en uso (km u horas) o ambos. → `maintenance_plans`.
+2. El sistema calcula la **próxima fecha** (lo que llegue primero) proyectando con `average_daily_km`.
+3. El **calendario mensual** muestra lo programado y lo atrasado.
+4. `alerts:trigger` avisa con anticipación, una vez por ciclo.
+5. Al **cerrar una orden** con ese trabajo, el plan queda cumplido y se recalcula. → `service_requests.maintenance_plan_id`.
+
+## Flujo B — Préstamo a terceros
+1. La oficina registra el equipo, a quién se presta, fecha de salida, fecha esperada de regreso y ubicación. → `asset_loans`.
+2. Durante el préstamo agrega **notas de seguimiento**, con ubicación opcional. → `asset_loan_notes`.
+3. El sistema avisa cuando está por vencer y cuando venció.
+4. Al regresar se registra la fecha de reingreso. Fin.
+
+## Código
+`MaintenanceSchedule`, `TriggerAlerts`, `MaintenanceController`, `AssetLoanController`. Pantallas `/maintenance` y `/asset-loans`.

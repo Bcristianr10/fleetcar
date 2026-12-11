@@ -88,6 +88,9 @@ Personas que inician sesión (administrador, usuario administrativo, aprobador, 
 | `email` | VARCHAR(150) | no |  |
 | `password` | VARCHAR(255) | no |  |
 | `active` | BOOLEAN | no |  |
+| `hourly_cost` | DECIMAL(14,2) | sí | costo interno por hora del mecánico |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -258,6 +261,9 @@ Proveedores de insumos y piezas.
 | `id` | BIGINT UNSIGNED | no | PK |
 | `name` | VARCHAR(150) | no |  |
 | `active` | BOOLEAN | no |  |
+| `payment_terms` | VARCHAR(10) | no | CASH, CREDIT |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -285,6 +291,9 @@ Catálogo de insumos y piezas (con vida útil y avisos para las piezas).
 | `lifespan_days` | INT UNSIGNED | sí |  |
 | `warning_km` | INT UNSIGNED | sí |  |
 | `warning_days` | INT UNSIGNED | sí |  |
+| `is_high_rotation` | BOOLEAN | no | repuesto de alta rotación |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -337,6 +346,12 @@ Orden de compra con flujo de aprobación.
 | `status` | ENUM | no | valores: PENDING_APPROVAL, REJECTED, APPROVED, PARTIAL, CLOSED, CANCELLED |
 | `rejection_reason` | VARCHAR(500) | sí |  |
 | `date` | DATETIME | no |  |
+| `receipt_flow` | VARCHAR(10) | no | BULK, LOCAL |
+| `payment_terms` | VARCHAR(10) | no | CASH, CREDIT |
+| `is_emergency` | BOOLEAN | no | |
+| `service_order_id` | BIGINT UNSIGNED | sí | FK → `service_orders` (compra de emergencia) |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -376,6 +391,10 @@ Líneas de la orden de compra.
 | `item_id` | BIGINT UNSIGNED | no | FK → `items` |
 | `ordered_quantity` | DECIMAL(12,3) | no |  |
 | `estimated_cost` | DECIMAL(14,2) | sí |  |
+| `destination` | VARCHAR(10) | sí | VEHICLE, STOCK |
+| `vehicle_id` | BIGINT UNSIGNED | sí | FK → `vehicles` |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -402,6 +421,12 @@ Llegada de mercancía de una OC aprobada.
 | `purchase_order_id` | BIGINT UNSIGNED | no | FK → `purchase_orders` |
 | `received_by` | BIGINT UNSIGNED | no | FK → `users` |
 | `received_at` | DATETIME | no |  |
+| `reference` | VARCHAR(100) | sí | factura o contenedor |
+| `invoice_date` | DATE | sí | |
+| `file_url` | VARCHAR(500) | sí | factura adjunta |
+| `disk` | VARCHAR(40) | sí | |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -551,6 +576,11 @@ Camión: km actual, promedio diario y garantía.
 | `average_daily_km` | DECIMAL(8,2) | sí |  |
 | `warranty_until_date` | DATE | sí |  |
 | `warranty_until_km` | INT UNSIGNED | sí |  |
+| `category` | VARCHAR(20) | sí | TRACTOR, CHASSIS, GENERATOR, HEAVY, LIGHT; con índice |
+| `meter_type` | VARCHAR(10) | no | KM, HOURS, NONE |
+| `description` | VARCHAR(150) | sí | |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -588,6 +618,11 @@ Inicio de un servicio: vehículo, tipo, km, garantía.
 | `mileage` | INT UNSIGNED | no |  |
 | `under_warranty` | BOOLEAN | no |  |
 | `date` | DATETIME | no |  |
+| `is_retroactive` | BOOLEAN | no | registro histórico |
+| `recorded_by_id` | BIGINT UNSIGNED | sí | FK → `users` |
+| `maintenance_plan_id` | BIGINT UNSIGNED | sí | FK → `maintenance_plans` |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -660,6 +695,12 @@ Orden interna de servicio: estado, tiempos, costo total.
 | `net_minutes` | INT UNSIGNED | sí |  |
 | `diagnosis` | TEXT | sí |  |
 | `notes` | TEXT | sí |  |
+| `site` | VARCHAR(10) | no | WORKSHOP, ROAD |
+| `hourly_cost_applied` | DECIMAL(14,2) | sí | |
+| `internal_labor_cost` | DECIMAL(14,2) | sí | |
+| `delivered_to` | VARCHAR(150) | sí | quién retira el equipo |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -1102,7 +1143,7 @@ Ubicación en cada inicio, pausa, reanudación y fin; resultado de la geocerca.
 | `service_order_id` | BIGINT UNSIGNED | no | FK → `service_orders` |
 | `user_id` | BIGINT UNSIGNED | no | FK → `users` |
 | `pause_id` | BIGINT UNSIGNED | sí | FK → `pauses` |
-| `action` | ENUM | no | valores: START, PAUSE, RESUME, FINISH |
+| `action` | VARCHAR(10) | no | valores: OPEN, START, PAUSE, RESUME, FINISH, CLOSE |
 | `latitude` | DECIMAL(9,6) | sí | nulo sin GPS |
 | `longitude` | DECIMAL(9,6) | sí | nulo sin GPS |
 | `accuracy_meters` | DECIMAL(8,2) | sí |  |
@@ -1499,6 +1540,9 @@ Valor calculado de cada indicador por periodo.
 | `vehicle_id` | BIGINT UNSIGNED | sí | FK → `vehicles` |
 | `period` | DATE | no |  |
 | `value` | DECIMAL(14,2) | no |  |
+| `vehicle_category` | VARCHAR(20) | sí | nulo = valor general |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -1655,6 +1699,42 @@ Suscripciones de notificaciones push del navegador.
 | `endpoint` | TEXT | no |  |
 | `public_key` | VARCHAR(255) | no |  |
 | `auth_token` | VARCHAR(255) | no |  |
+
+## Tablas agregadas el 2026-12-11
+
+### `maintenance_plans` — modelo `MaintenancePlan`
+Plan preventivo por equipo y tipo de trabajo. Único `(vehicle_id, job_type_id)`; índice `(active, next_due_on)`.
+Columnas: `id`, `vehicle_id` FK, `job_type_id` FK, `interval_days`, `interval_meter`, `last_done_on`, `last_done_meter`, `next_due_on`, `active`.
+Relaciones: `vehicle()`, `jobType()`.
+
+### `asset_loans` — modelo `AssetLoan`
+Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.
+Columnas: `id`, `vehicle_id` FK, `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`.
+Relaciones: `vehicle()`, `registeredBy()`, `notes()`.
+
+### `asset_loan_notes` — modelo `AssetLoanNote`
+Columnas: `id`, `asset_loan_id` FK (cascada), `user_id` FK, `note`, `location`, `date`.
+
+### `warranty_approvals` — modelo `WarrantyApproval`
+Aprobación de trabajo interno en garantía; se usa una sola vez. Índice `(status, vehicle_id)`.
+Columnas: `id`, `vehicle_id` FK, `requested_by_id` FK, `resolved_by_id` FK, `service_request_id` FK (la orden que la consumió), `status`, `reason`, `rejection_reason`, `requested_at`, `resolved_at`.
+
+### `overtime_requests` — modelo `OvertimeRequest`
+Fase 2, sin pantallas. Índice `(status, user_id)`.
+Columnas: `id`, `service_order_id` FK, `user_id` FK, `approved_by_id` FK, `started_at`, `finished_at`, `reason`, `status`, `resolved_at`.
+
+### Enums nuevos
+| Enum | Valores |
+|---|---|
+| `AssetCategoryEnum` | TRACTOR, CHASSIS, GENERATOR, HEAVY, LIGHT |
+| `MeterTypeEnum` | KM, HOURS, NONE |
+| `PaymentTermsEnum` | CASH, CREDIT |
+| `ReceiptFlowEnum` | BULK, LOCAL |
+| `PartDestinationEnum` | VEHICLE, STOCK |
+| `ServiceSiteEnum` | WORKSHOP, ROAD |
+| `ApprovalStatusEnum` | PENDING, APPROVED, REJECTED |
+
+Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
 
 ## 4. Enums (valores)
 

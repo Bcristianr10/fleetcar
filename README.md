@@ -1,6 +1,6 @@
 # FleetCar
 
-Compras, inventario y mantenimiento de camiones. Panel administrativo (`Filament`), portal web y pantalla del mecánico instalable (PWA) que funciona sin conexión.
+Compras, inventario y mantenimiento de la flota (mulas, chasis, generadores, equipo pesado y liviano). Panel administrativo (`Filament`), portal web y pantalla del mecánico instalable (PWA) que funciona sin conexión.
 
 ## Requisitos
 

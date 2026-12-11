@@ -40,3 +40,7 @@ Observers o un trait `Auditable` para la bitácora; eventos de dominio → *list
 
 ## Estado de implementación
 Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación y el correo se activa en el perfil. `alerts:trigger` e `indicators:calculate` corren a diario (requiere el cron `php artisan schedule:run`). En el panel: parámetros, tipos de alerta, plantillas de correo y bitácora. Notificaciones push del navegador (se activan en el perfil; claves con `php artisan webpush:keys`, envío por la cola). Pendiente: WhatsApp (falta proveedor). Leer un aviso no atiende la alerta. Garantías avisadas por fecha y por km (`warranty_warning_km`). `backup:run` respalda a diario la base y los archivos en `storage/app/backups` (falta copiarlos fuera del servidor). El menú muestra contadores de pendientes. Los indicadores muestran la tendencia de los últimos 6 meses.
+
+## Ampliación 2026-12-11
+- Tipos de alerta nuevos: préstamo por vencer, préstamo vencido, mantenimiento por vencer, trabajo en garantía pendiente y resuelto. Salen con el mismo `alerts:trigger` diario.
+- `indicator_values.vehicle_category`: además del valor general se guarda uno por categoría. Las alertas por umbral usan solo el general.

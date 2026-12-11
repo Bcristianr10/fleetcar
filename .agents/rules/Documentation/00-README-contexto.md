@@ -12,10 +12,10 @@ Léase primero. Este paquete describe qué hace el sistema, quién lo usa y cóm
 | Rol | Qué hace | Inicia sesión |
 |---|---|---|
 | Administrador del sistema | usuarios, roles, permisos, plantillas de notificación, parámetros, bitácora | sí |
-| Usuario administrativo | catálogos, órdenes de compra, recepción, inventario, transferencias, ubicación de talleres, indicadores | sí |
-| Aprobador | aprueba o rechaza órdenes de compra, anulaciones de órdenes de servicio y lecturas de km anómalas | sí |
-| Mecánico | abre la solicitud, crea la orden de servicio y ejecuta todo el servicio desde la PWA | sí |
-| Conductor o representante | firma la recepción y la entrega del camión en la pantalla del mecánico | **no** |
+| Usuario administrativo | catálogos, órdenes de compra, recepción, inventario, transferencias, ubicación de talleres, indicadores, préstamos, planes preventivos, servicios pasados, reporte de Finanzas | sí |
+| Aprobador | aprueba o rechaza órdenes de compra (incluidas las de emergencia), anulaciones, lecturas de km anómalas y trabajos internos sobre equipos en garantía | sí |
+| Mecánico | abre la solicitud, crea la orden de servicio, ejecuta todo el servicio desde la PWA y pide compras de emergencia | sí |
+| Conductor o representante | firma la entrega del equipo en la pantalla del mecánico (firma opcional) | **no** |
 | Agencia externa | atiende los camiones en garantía | **no** |
 | Sistema | procesos automáticos: estados, stock, costos, alertas, notificaciones, indicadores | — |
 
@@ -30,13 +30,19 @@ Léase primero. Este paquete describe qué hace el sistema, quién lo usa y cóm
 | `flujos/flujo-08-anulacion-y-devolucion.md` | 8 | anular una orden; devolver material |
 | `flujos/flujo-09-kilometraje.md` | 9 | reglas de kilometraje |
 | `flujos/flujo-10-avisos-bitacora-indicadores.md` | 10 | bitácora, notificaciones, indicadores |
+| `flujos/flujo-11-flota.md` | 11 | categorías y medidor, mantenimiento preventivo, préstamos |
+| `flujos/flujo-12-credito-emergencia-finanzas.md` | 12 | compras a crédito, compra de emergencia, reporte de Finanzas, rotación |
+| `flujos/flujo-13-garantia-rescate-historico.md` | 13 | trabajo interno en garantía, rescate en ruta, servicios pasados |
 
-La página 3 del drawio son los casos de uso (CU-01 a CU-28; CU-16 a CU-28 son los del control de campo) y la 4 es el ERD.
+La página 3 del drawio son los casos de uso (CU-01 a CU-38; CU-16 a CU-28 son los del control de campo y CU-29 a CU-38 los de flota, compras y Finanzas) y la 4 es el ERD.
 
 **Regla de precedencia:** para el servicio de mantenimiento, el flujo 5 reemplaza al 2 en lo que se contradigan. El 2 se conserva porque explica la garantía y el contexto original.
 
 ## 4. Glosario
 - **OC:** orden de compra. **OS:** orden de servicio.
+- **Equipo:** cualquier activo de la flota (`vehicles`), por categoría: mulas, chasis, generadores, equipo pesado o liviano. Se mide en km, horas o sin medidor.
+- **Contingencia / Stock:** destino de una pieza que no se compra para un equipo concreto.
+- **Rescate:** orden atendida fuera del taller (`site` = `ROAD`).
 - **Insumo / Pieza:** insumo se consume (aceite, grasa, filtros); pieza se instala y puede tener vida útil en km o días (alternador, pastillas).
 - **Lote:** conjunto recibido con su costo real y fechas. El stock se maneja por lote (trazabilidad de costo y vencimiento).
 - **Orden de salida:** material que se saca del almacén para una OS.
@@ -56,6 +62,7 @@ La página 3 del drawio son los casos de uso (CU-01 a CU-28; CU-16 a CU-28 son l
 
 ## 6. Pendientes de negocio
 - Definir el motor de base de datos de producción.
+- Horas extra (fase 2): existe la tabla `overtime_requests`, sin pantallas.
 - Proveedor de WhatsApp.
 - Envío de operaciones sin conexión con la app cerrada, escaneo en la recepción y copia de respaldos fuera del servidor.
 - Detalle por pieza en garantía: hoy hay resumen (`external_services.details`) y adjuntos.
