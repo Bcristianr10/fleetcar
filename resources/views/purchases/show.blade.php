@@ -13,7 +13,9 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Supplier') => $order->supplier->name, __('Company') => $order->company->name, __('Workshop') => $order->workshop->name,
-                    __('Date') => $order->date->timezone('America/Bogota')->format('d/m/Y H:i'), __('Created by') => $order->createdBy->name, __('Approved by') => $order->approvedBy?->name ?? '—'] as $label => $value)
+                    __('Date') => $order->date->timezone('America/Bogota')->format('d/m/Y H:i'), __('Created by') => $order->createdBy->name, __('Approved by') => $order->approvedBy?->name ?? '—',
+                    __('Receipt flow') => $order->receipt_flow->label(), __('Payment terms') => $order->payment_terms->label()]
+                    + ($order->is_emergency ? [__('Emergency purchase') => $order->serviceOrder ? $order->serviceOrder->serviceRequest->vehicle->plate.' · '.__('Order #:id', ['id' => $order->service_order_id]) : __('Yes')] : []) as $label => $value)
                     <div class="col-6 col-md-4">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0">{{ $value }}</dd>
@@ -36,7 +38,11 @@
                     <tbody>
                         @foreach ($order->purchaseOrderLines as $line)
                             <tr>
-                                <td>{{ $line->item->name }} <span class="text-body-secondary">({{ $line->item->unit }})</span></td>
+                                <td>{{ $line->item->name }} <span class="text-body-secondary">({{ $line->item->unit }})</span>
+                                    @if ($line->destination)
+                                        <div class="small text-body-secondary">@lang('Destination'): {{ $line->vehicle?->plate ?? $line->destination->label() }}</div>
+                                    @endif
+                                </td>
                                 <td class="text-end">{{ $line->ordered_quantity }}</td>
                                 <td class="text-end">{{ $line->receivedQuantity() }}</td>
                                 <td class="text-end d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($line->estimated_cost) }}</td>
@@ -52,7 +58,10 @@
             <ul class="list-group mb-3">
                 @foreach ($order->goodsReceipts as $receipt)
                     <li class="list-group-item bg-surface d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <span>#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }}</span>
+                        <span>#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }} @if ($receipt->reference) · {{ $receipt->reference }} @endif</span>
+                        @if ($receipt->file_url)
+                            <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('purchases.invoice', $receipt) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-invoice"></i>@lang('Invoice')</a>
+                        @endif
                         @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
                             <a class="btn btn-sm btn-outline-primary portal-icon-btn d-inline-flex align-items-center gap-2" href="{{ route('receipts.labels', $receipt) }}"><i class="fa-solid fa-qrcode"></i>@lang('QR labels')</a>
                         @endcan

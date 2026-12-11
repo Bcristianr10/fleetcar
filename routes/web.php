@@ -60,6 +60,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewPurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
         Route::get('purchases', 'index')->name('purchases.index');
         Route::get('purchases/{purchase}', 'show')->name('purchases.show');
+        Route::get('purchase-invoices/{receipt}', [GoodsReceiptController::class, 'invoice'])->name('purchases.invoice');
     });
     Route::middleware($can(PermissionsEnum::ApprovePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
         Route::get('approvals', 'approvals')->name('approvals.index');

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\PaymentTermsEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\GoodsReceipt;
@@ -18,17 +19,18 @@ class RegisterGoodsReceipt
      * Crea un lote por línea recibida y lo suma al stock. Se permite recibir más de lo pedido.
      *
      * @param  array<int, array<string, mixed>>  $lines  indexadas por id de línea de la orden
+     * @param  array<string, mixed>  $header  factura o contenedor de la recepción
      */
-    public function handle(PurchaseOrder $order, array $lines, User $user): GoodsReceipt
+    public function handle(PurchaseOrder $order, array $lines, User $user, array $header = []): GoodsReceipt
     {
-        return DB::transaction(function () use ($order, $lines, $user): GoodsReceipt {
+        return DB::transaction(function () use ($order, $lines, $user, $header): GoodsReceipt {
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
 
             throw_unless($order->isReceivable(), ValidationException::withMessages([
                 'status' => __('Only approved or partial purchase orders can be received.'),
             ]));
 
-            $receipt = $order->goodsReceipts()->create(['received_by' => $user->id, 'received_at' => now()]);
+            $receipt = $order->goodsReceipts()->create([...$header, 'received_by' => $user->id, 'received_at' => now()]);
 
             foreach ($order->purchaseOrderLines as $line) {
                 $input = $lines[$line->id] ?? [];
@@ -36,6 +38,14 @@ class RegisterGoodsReceipt
                 if (bccomp((string) ($input['quantity'] ?? '0'), '0', 3) <= 0) {
                     continue;
                 }
+
+                if (filled($input['destination_ref'] ?? null) && $line->destination === null) {
+                    $line->update(app(PurchaseOrderActions::class)->destination($input['destination_ref']));
+                }
+
+                throw_if($order->payment_terms === PaymentTermsEnum::Credit && $line->destination === null, ValidationException::withMessages([
+                    'lines' => __('Credit purchases need a plate or "Contingency / Stock" on every line.'),
+                ]));
 
                 $batch = $receipt->batches()->create([
                     'purchase_order_line_id' => $line->id,

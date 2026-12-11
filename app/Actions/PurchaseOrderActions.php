@@ -4,6 +4,9 @@ namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
+use App\Enums\PartDestinationEnum;
+use App\Enums\PaymentTermsEnum;
+use App\Enums\ReceiptFlowEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Models\ActivityLog;
@@ -32,20 +35,40 @@ class PurchaseOrderActions
             $old = $isNew ? null : $this->snapshot($order);
 
             $order->fill([
-                ...collect($data)->only(['supplier_id', 'company_id', 'workshop_id'])->all(),
+                ...collect($data)->only(['supplier_id', 'company_id', 'workshop_id', 'service_order_id'])->all(),
+                'receipt_flow' => $data['receipt_flow'] ?? ReceiptFlowEnum::Bulk,
+                'payment_terms' => $data['payment_terms'] ?? PaymentTermsEnum::Cash,
+                'is_emergency' => (bool) ($data['is_emergency'] ?? false),
                 'status' => PurchaseOrderStatusEnum::PendingApproval,
                 'approved_by' => null,
                 'rejection_reason' => null,
             ])->save();
 
             $order->purchaseOrderLines()->delete();
-            $order->purchaseOrderLines()->createMany($data['lines']);
+            $order->purchaseOrderLines()->createMany(array_map(fn (array $line): array => [
+                ...collect($line)->only(['item_id', 'ordered_quantity', 'estimated_cost'])->all(),
+                ...$this->destination($line['destination_ref'] ?? null),
+            ], $data['lines']));
 
             ActivityLog::record($order, $isNew ? ActivityActionEnum::Create : ActivityActionEnum::Update, $old, $this->snapshot($order));
             $this->notifier->raise(AlertTypeEnum::PurchasePending, $order, __('Purchase order #:id is waiting for approval.', ['id' => $order->id]));
 
             return $order;
         });
+    }
+
+    /**
+     * Traduce "STOCK" o el id de un equipo a las columnas de destino.
+     *
+     * @return array{destination: ?PartDestinationEnum, vehicle_id: ?int}
+     */
+    public function destination(int|string|null $reference): array
+    {
+        return match (true) {
+            blank($reference) => ['destination' => null, 'vehicle_id' => null],
+            $reference === PartDestinationEnum::Stock->value => ['destination' => PartDestinationEnum::Stock, 'vehicle_id' => null],
+            default => ['destination' => PartDestinationEnum::Vehicle, 'vehicle_id' => (int) $reference],
+        };
     }
 
     public function approve(PurchaseOrder $order, User $user): void
@@ -120,9 +143,9 @@ class PurchaseOrderActions
     private function snapshot(PurchaseOrder $order): array
     {
         return [
-            ...$order->only(['supplier_id', 'company_id', 'workshop_id']),
+            ...$order->only(['supplier_id', 'company_id', 'workshop_id', 'receipt_flow', 'payment_terms', 'is_emergency']),
             'status' => $order->status->value,
-            'lines' => $order->purchaseOrderLines()->get(['item_id', 'ordered_quantity', 'estimated_cost'])->toArray(),
+            'lines' => $order->purchaseOrderLines()->get(['item_id', 'ordered_quantity', 'estimated_cost', 'destination', 'vehicle_id'])->toArray(),
         ];
     }
 }

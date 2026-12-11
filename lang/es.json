@@ -830,5 +830,14 @@
     "Closing": "Cierre",
     "A roadside rescue needs photos before and after.": "Un rescate en ruta necesita fotos de antes y después.",
     "Roadside rescue: not compared with the workshop.": "Rescate en ruta: no se compara con el taller.",
-    "Roadside rescue (outside the workshop)": "Rescate en ruta (fuera del taller)"
+    "Roadside rescue (outside the workshop)": "Rescate en ruta (fuera del taller)",
+    "Payment terms": "Condición de pago",
+    "The same item and destination is repeated.": "El mismo artículo y destino está repetido.",
+    "Credit purchases need a plate or \"Contingency / Stock\" on every line.": "Las compras a crédito necesitan placa o \"Contingencia / Stock\" en cada línea.",
+    "That equipment does not belong to the selected company.": "Ese equipo no pertenece a la empresa seleccionada.",
+    "Invoice or container number": "Número de factura o contenedor",
+    "Invoice date": "Fecha de factura",
+    "Receipt flow": "Tipo de recepción",
+    "According to the supplier": "Según el proveedor",
+    "Emergency purchase": "Compra de emergencia"
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
+use App\Enums\PaymentTermsEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
 use App\Helpers\Ean13;
@@ -202,7 +203,12 @@ class CatalogController extends Controller
         $multiple = fn (string $label, string $model): array => $field($label, 'multiple', ['nullable', 'array'], $model::orderBy('name')->pluck('name', 'id'));
 
         return match ($section) {
-            PortalSectionEnum::Suppliers => ['name' => $name, 'active' => $active, 'items' => $multiple(__('Items'), Item::class)],
+            PortalSectionEnum::Suppliers => [
+                'name' => $name,
+                'active' => $active,
+                'payment_terms' => $field(__('Payment terms'), 'select', ['required', Rule::enum(PaymentTermsEnum::class)], PaymentTermsEnum::options()),
+                'items' => $multiple(__('Items'), Item::class),
+            ],
             PortalSectionEnum::Companies => ['name' => $name, 'active' => $active, 'workshops' => $multiple(__('Workshops'), Workshop::class)],
             PortalSectionEnum::Items => [
                 'code' => $field(__('EAN-13 code'), 'text', ['nullable', 'digits_between:12,13', fn (string $attribute, mixed $value, \Closure $fail) => match (true) {
