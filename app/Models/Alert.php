@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AlertStatusEnum;
+use App\Enums\ApprovalStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\VoidStatusEnum;
@@ -52,6 +53,7 @@ class Alert extends Model
             'vehicles' => [PermissionsEnum::ViewVehicles],
             'indicators' => [PermissionsEnum::ViewIndicators, PermissionsEnum::ExecuteServiceOrders],
             'asset_loans' => [PermissionsEnum::ViewAssetLoans],
+            'warranty_approvals' => [PermissionsEnum::ApproveWarrantyWork, PermissionsEnum::ViewVehicles],
             'maintenance_plans' => [PermissionsEnum::ViewMaintenanceCalendar],
             default => [],
         };
@@ -88,6 +90,12 @@ class Alert extends Model
             'vehicles' => Vehicle::find($this->entity_id) ? route('vehicles.history', $this->entity_id) : null,
             'indicators' => route('indicators.index'),
             'maintenance_plans' => route('maintenance.index'),
+            'warranty_approvals' => match (true) {
+                ! ($approval = WarrantyApproval::find($this->entity_id)) => null,
+                $approval->status === ApprovalStatusEnum::Pending && $can(PermissionsEnum::ApproveWarrantyWork) => route('warranty-approvals.index'),
+                $can(PermissionsEnum::ViewVehicles) => route('vehicles.history', $approval->vehicle_id),
+                default => null,
+            },
             'asset_loans' => AssetLoan::find($this->entity_id) ? route('asset-loans.show', $this->entity_id) : null,
         };
     }

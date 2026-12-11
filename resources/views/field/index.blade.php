@@ -34,6 +34,9 @@
         'results' => collect(\App\Enums\ChecklistResultEnum::cases())->mapWithKeys(fn ($result) => [$result->value => $result->label()]),
         'newService' => __('New service'),
         'warranty' => __('Under warranty'),
+        'warrantyApproved' => __('In-house work approved by a supervisor.'),
+        'warrantyPending' => __('In-house work is waiting for approval.'),
+        'warrantyNeedsApproval' => __('Working in-house needs a supervisor approval.'),
         'finishConfirm' => __('Finish this repair?'),
         'estimated' => __('Estimated: :minutes min'),
         'selectJob' => __('Select at least one job.'),
@@ -121,10 +124,20 @@
                     <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-info d-none" data-warranty-notice>@lang('This vehicle is under factory warranty: it goes to the agency.')</div>
+                    <div class="alert alert-warning d-none" data-warranty-notice>
+                        <strong><i class="fa-solid fa-shield-halved me-1"></i>@lang('This equipment has factory warranty.')</strong>
+                        <div class="small" data-warranty-state></div>
+                    </div>
+                    <div class="btn-group w-100 mb-3 d-none" role="group" aria-label="@lang('Warranty')" data-warranty-choice>
+                        <input type="radio" class="btn-check" name="route" id="route-agency" value="agency" autocomplete="off">
+                        <label class="btn btn-outline-primary portal-icon-btn" for="route-agency">@lang('Send to agency')</label>
+                        <input type="radio" class="btn-check" name="route" id="route-internal" value="internal" autocomplete="off">
+                        <label class="btn btn-outline-primary portal-icon-btn" for="route-internal">@lang('Work in-house')</label>
+                    </div>
                     <div class="alert alert-danger d-none" data-service-error></div>
                     <input type="hidden" name="vehicle_id">
 
+                    <fieldset data-service-fields class="border-0 p-0 m-0">
                     <label class="form-label" for="service-type">@lang('Type')</label>
                     <select class="form-select mb-3" id="service-type" name="type" required>
                         @foreach (\App\Enums\ServiceRequestTypeEnum::cases() as $type)
@@ -158,6 +171,11 @@
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="cost" name="cost">
                         <label class="form-label" for="details">@lang('Detail')</label>
                         <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
+                    </fieldset>
+                    </fieldset>
+                    <fieldset data-warranty-request class="border-0 p-0 m-0 d-none" disabled>
+                        <label class="form-label" for="warranty-reason">@lang('Why do it in-house?')</label>
+                        <textarea class="form-control" id="warranty-reason" name="reason" rows="3" maxlength="500" required></textarea>
                     </fieldset>
                 </div>
                 <div class="modal-footer d-grid">

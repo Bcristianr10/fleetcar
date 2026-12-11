@@ -8,6 +8,7 @@ use App\Models\PurchaseOrder;
 use App\Models\ServiceOrderExternalExpense;
 use App\Models\ServiceOrderVoid;
 use App\Models\User;
+use App\Models\WarrantyApproval;
 use Illuminate\Support\Collection;
 
 /** Opciones del menú del portal: el orden de los casos es el orden en pantalla. */
@@ -32,6 +33,7 @@ enum PortalSectionEnum: string
     case Expenses = 'expenses';
     case OdometerReadings = 'odometer-readings';
     case Voids = 'voids';
+    case WarrantyApprovals = 'warranty-approvals';
     case SyncConflicts = 'sync-conflicts';
     // Grupo Catálogos.
     case Suppliers = 'suppliers';
@@ -59,6 +61,7 @@ enum PortalSectionEnum: string
             self::Expenses => __('Expenses'),
             self::OdometerReadings => __('Mileage'),
             self::Voids => __('Voids'),
+            self::WarrantyApprovals => __('Warranty'),
             self::Approvals => __('Approvals'),
             self::ServiceOrders => __('Orders'),
             self::Scan => __('Scan'),
@@ -95,6 +98,7 @@ enum PortalSectionEnum: string
             self::Expenses => 'fa-receipt',
             self::OdometerReadings => 'fa-gauge-high',
             self::Voids => 'fa-ban',
+            self::WarrantyApprovals => 'fa-shield-halved',
             self::Approvals => 'fa-circle-check',
             self::ServiceOrders => 'fa-screwdriver-wrench',
             self::Scan => 'fa-qrcode',
@@ -126,7 +130,7 @@ enum PortalSectionEnum: string
     public function group(): ?PortalGroupEnum
     {
         return match ($this) {
-            self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::SyncConflicts => PortalGroupEnum::Decisions,
+            self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers => PortalGroupEnum::Purchasing,
             self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
             self::Users, self::Roles, self::Permissions, self::Settings => PortalGroupEnum::Administration,
@@ -143,6 +147,7 @@ enum PortalSectionEnum: string
             self::Expenses => __('External expenses waiting for approval.'),
             self::OdometerReadings => __('Suspicious mileage readings to review.'),
             self::Voids => __('Requests to void a service order.'),
+            self::WarrantyApprovals => __('In-house work on equipment under warranty.'),
             self::SyncConflicts => __('Actions made offline that need your decision.'),
             self::Purchases => __('Create and follow purchase orders.'),
             self::Receipts => __('Register the goods that arrive.'),
@@ -177,6 +182,7 @@ enum PortalSectionEnum: string
             self::Expenses => PermissionsEnum::ApproveExpenses,
             self::OdometerReadings => PermissionsEnum::ApproveOdometerReadings,
             self::Voids => PermissionsEnum::ApproveVoids,
+            self::WarrantyApprovals => PermissionsEnum::ApproveWarrantyWork,
             self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
             self::Purchases => PermissionsEnum::ViewPurchaseOrders,
             self::Receipts => PermissionsEnum::ReceiveGoods,
@@ -209,6 +215,7 @@ enum PortalSectionEnum: string
             self::Expenses => ServiceOrderExternalExpense::where('status', ExpenseStatusEnum::Pending)->count(),
             self::OdometerReadings => OdometerReading::where('status', OdometerReadingStatusEnum::Suspicious)->count(),
             self::Voids => ServiceOrderVoid::where('status', VoidStatusEnum::Requested)->count(),
+            self::WarrantyApprovals => WarrantyApproval::where('status', ApprovalStatusEnum::Pending)->count(),
             self::SyncConflicts => OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->whereNull('payload->reading_id')->count(),
             default => 0,
         });

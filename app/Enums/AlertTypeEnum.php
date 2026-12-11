@@ -25,6 +25,8 @@ enum AlertTypeEnum: string
     case LoanDueSoon = 'LOAN_DUE_SOON';
     case LoanOverdue = 'LOAN_OVERDUE';
     case MaintenanceDue = 'MAINTENANCE_DUE';
+    case WarrantyWorkPending = 'WARRANTY_WORK_PENDING';
+    case WarrantyWorkResolved = 'WARRANTY_WORK_RESOLVED';
     case Test = 'TEST';
 
     /** Nombre guardado en la base (en inglés; se traduce al mostrar). */
@@ -51,6 +53,8 @@ enum AlertTypeEnum: string
             self::LoanDueSoon => 'Loaned equipment due soon',
             self::LoanOverdue => 'Loaned equipment overdue',
             self::MaintenanceDue => 'Preventive maintenance due',
+            self::WarrantyWorkPending => 'Work under warranty waiting for approval',
+            self::WarrantyWorkResolved => 'Work under warranty resolved',
             self::Test => 'Test notification',
         };
     }
@@ -58,8 +62,8 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending => RolesEnum::Approver,
-            self::OdometerResolved, self::SyncResolved, self::VoidResolved, self::ExpenseResolved => RolesEnum::Mechanic,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending, self::WarrantyWorkPending => RolesEnum::Approver,
+            self::OdometerResolved, self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved => RolesEnum::Mechanic,
             self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,
         };

@@ -108,6 +108,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::OdometerReading => null,
             OfflineOperationTypeEnum::CreateService => $this->services->createOrder($payload, $user, $at, $operation->uuid),
             OfflineOperationTypeEnum::Warranty => $this->services->registerWarranty($payload, $user, $at),
+            OfflineOperationTypeEnum::WarrantyRequest => $this->services->requestWarrantyWork($payload, $user, $at),
             OfflineOperationTypeEnum::Start => $this->timed($operation, LocationActionEnum::Start),
             OfflineOperationTypeEnum::Pause => $this->timed($operation, LocationActionEnum::Pause),
             OfflineOperationTypeEnum::Resume => $this->timed($operation, LocationActionEnum::Resume),

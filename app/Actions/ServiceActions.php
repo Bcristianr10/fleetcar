@@ -7,6 +7,7 @@ use App\Models\Stock;
 use App\Models\MaterialIssueLine;
 use App\Models\Batch;
 use App\Enums\AlertTypeEnum;
+use App\Enums\ApprovalStatusEnum;
 use App\Enums\VoidStatusEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
@@ -39,7 +40,7 @@ class ServiceActions
 {
     public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance) {}
 
-    /** Orden interna para un vehículo sin garantía. */
+    /** Orden interna: sin garantía vigente, o con la aprobación de un supervisor. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
     {
         $data = $this->validate($payload, [
@@ -49,7 +50,9 @@ class ServiceActions
         ]);
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
 
-        $this->ensure(! $vehicle->isUnderWarranty($data['km'], $at), __('The vehicle is under factory warranty.'));
+        $underWarranty = $vehicle->isUnderWarranty($data['km'], $at);
+        $approval = $underWarranty ? $vehicle->warrantyApprovals()->available()->oldest('resolved_at')->first() : null;
+        $this->ensure(! $underWarranty || $approval !== null, __('The vehicle is under factory warranty.'));
         $this->ensure(
             $mechanic->workshops()->whereKey($data['workshop_id'])->whereHas('companies', fn ($query) => $query->whereKey($vehicle->company_id))->exists(),
             __('The workshop is not assigned to you or does not serve this company.'),
@@ -62,7 +65,10 @@ class ServiceActions
 
         $jobTypes = JobType::findMany($data['job_type_ids']);
 
-        $order = $this->createRequest($data, $vehicle, $mechanic, $at, false)->serviceOrder()->create([
+        $request = $this->createRequest($data, $vehicle, $mechanic, $at, $underWarranty);
+        $approval?->update(['service_request_id' => $request->id]);
+
+        $order = $request->serviceOrder()->create([
             'uuid' => $uuid,
             'company_id' => $vehicle->company_id,
             'workshop_id' => $data['workshop_id'],
@@ -101,6 +107,27 @@ class ServiceActions
         ActivityLog::record($request, ActivityActionEnum::Create);
 
         return $request;
+    }
+
+    /** Pide a un supervisor trabajar internamente un equipo en garantía. */
+    public function requestWarrantyWork(array $payload, User $mechanic, Carbon $at): void
+    {
+        $data = Validator::make($payload, [
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'reason' => ['required', 'string', 'max:500'],
+        ])->validate();
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+        $this->ensure($vehicle->isUnderWarranty($vehicle->current_km, $at), __('The vehicle is no longer under warranty.'));
+        $this->ensure(
+            ! $vehicle->warrantyApprovals()->where(fn ($query) => $query->where('status', ApprovalStatusEnum::Pending)->orWhere(fn ($query) => $query->available()))->exists(),
+            __('There is already a request for this equipment.'),
+        );
+
+        $approval = $vehicle->warrantyApprovals()->create(['requested_by_id' => $mechanic->id, 'status' => ApprovalStatusEnum::Pending, 'reason' => $data['reason'], 'requested_at' => $at]);
+
+        ActivityLog::record($approval, ActivityActionEnum::Create);
+        $this->notifier->raise(AlertTypeEnum::WarrantyWorkPending, $approval, __(':user asks to work on :plate under warranty: :reason', ['user' => $mechanic->name, 'plate' => $vehicle->plate, 'reason' => $data['reason']]));
     }
 
     public function start(ServiceOrder $order, Carbon $at): void

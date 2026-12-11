@@ -446,15 +446,26 @@ app.on('click', '[data-mileage]', function () {
     openVehicleForm('#mileage-modal', findVehicle(this.dataset.mileage));
 });
 
-// Muestra la rama interna o la de garantía según el kilometraje digitado.
+// Aprobación para trabajar en garantía: la descargada o la solicitud aún sin enviar.
+const warrantyWork = (vehicle) => (operations.some((operation) => operation.status === 'PENDING' && operation.type === 'request_warranty_work' && operation.payload.vehicle_id === vehicle.id)
+    ? 'PENDING' : vehicle.warranty_work);
+
+// Muestra la rama interna, la de agencia o la solicitud de aprobación.
 const toggleBranch = () => {
     const form = $('[data-service-form]');
     const vehicle = findVehicle(form.find('[name="vehicle_id"]').val());
     const warranty = isUnderWarranty(vehicle, Number(form.find('[name="km"]').val() || currentKm(vehicle)));
+    const state = warrantyWork(vehicle);
+    const internal = !warranty || form.find('[name="route"]:checked').val() === 'internal';
+    const asking = warranty && internal && state !== 'APPROVED';
 
-    form.find('[data-warranty-notice]').toggleClass('d-none', !warranty);
-    form.find('[data-external]').toggleClass('d-none', !warranty).prop('disabled', !warranty);
-    form.find('[data-internal]').toggleClass('d-none', warranty).prop('disabled', warranty);
+    form.find('[data-warranty-notice], [data-warranty-choice]').toggleClass('d-none', !warranty);
+    form.find('[data-warranty-state]').text({ APPROVED: texts.warrantyApproved, PENDING: texts.warrantyPending }[state] ?? texts.warrantyNeedsApproval);
+    form.find('#route-internal').prop('disabled', warranty && state === 'PENDING');
+    form.find('[data-service-fields]').toggleClass('d-none', asking).prop('disabled', asking);
+    form.find('[data-warranty-request]').toggleClass('d-none', !asking).prop('disabled', !asking);
+    form.find('[data-external]').toggleClass('d-none', internal).prop('disabled', internal);
+    form.find('[data-internal]').toggleClass('d-none', !internal).prop('disabled', !internal);
 };
 
 app.on('click', '[data-service]', function () {
@@ -470,18 +481,27 @@ app.on('click', '[data-service]', function () {
         $('<input type="checkbox" class="form-check-input m-0" name="job_type_ids">').val(job.id),
         $('<span>').text(job.name),
     )));
+    form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
     toggleBranch();
 });
 
-$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', async function (event) {
+$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
     event.preventDefault();
 
     const values = new FormData(this);
     const vehicle = findVehicle(values.get('vehicle_id'));
-    const payload = { vehicle_id: vehicle.id, type: values.get('type'), km: Number(values.get('km')) };
-    const warranty = isUnderWarranty(vehicle, payload.km);
 
-    if (warranty) {
+    if (values.has('reason')) {
+        hideModal('#service-modal');
+        await queue('request_warranty_work', { vehicle_id: vehicle.id, reason: values.get('reason') }, vehicle.plate);
+
+        return;
+    }
+
+    const payload = { vehicle_id: vehicle.id, type: values.get('type'), km: Number(values.get('km')) };
+    const agency = isUnderWarranty(vehicle, payload.km) && values.get('route') !== 'internal';
+
+    if (agency) {
         Object.assign(payload, { agency: values.get('agency'), date: values.get('date'), cost: values.get('cost') || null, details: values.get('details') || null });
     } else {
         Object.assign(payload, { workshop_id: Number(values.get('workshop_id')), job_type_ids: values.getAll('job_type_ids').map(Number) });
@@ -506,7 +526,7 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', a
     }
 
     hideModal('#service-modal');
-    await queue(warranty ? 'warranty_service' : 'create_service', payload, vehicle.plate);
+    await queue(agency ? 'warranty_service' : 'create_service', payload, vehicle.plate);
 });
 
 // Delegado en el documento: los modales quedan fuera de #field-app.

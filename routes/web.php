@@ -18,6 +18,7 @@ use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\TestNotificationController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\VehicleHistoryController;
+use App\Http\Controllers\WarrantyApprovalController;
 use App\Http\Controllers\WarrantyController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FieldController;
@@ -158,6 +159,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('expenses', 'index')->name('expenses.index');
         Route::post('expenses/{expense}/approve', 'approve')->name('expenses.approve');
         Route::post('expenses/{expense}/reject', 'reject')->name('expenses.reject');
+    });
+
+    Route::middleware($can(PermissionsEnum::ApproveWarrantyWork))->controller(WarrantyApprovalController::class)->group(function (): void {
+        Route::get('warranty-approvals', 'index')->name('warranty-approvals.index');
+        Route::post('warranty-approvals/{approval}/approve', 'approve')->name('warranty-approvals.approve');
+        Route::post('warranty-approvals/{approval}/reject', 'reject')->name('warranty-approvals.reject');
     });
 
     Route::middleware($can(PermissionsEnum::ApproveOdometerReadings))->controller(OdometerReadingController::class)->group(function (): void {

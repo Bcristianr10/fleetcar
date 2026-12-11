@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\SyncOfflineOperation;
 use App\Actions\VoidActions;
+use App\Enums\ApprovalStatusEnum;
 use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
@@ -92,8 +93,10 @@ class FieldController extends Controller
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
                 ->select(['id', 'company_id', 'plate', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
                 ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
+                ->with(['warrantyApprovals' => fn ($query) => $query->whereNull('service_request_id')->where('status', '!=', ApprovalStatusEnum::Rejected)])
                 ->get()->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->toArray(),
+                    ...$vehicle->withoutRelations()->toArray(),
+                    'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
             'job_types' => JobType::orderBy('name')->get(),
