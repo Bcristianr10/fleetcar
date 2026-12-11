@@ -11,6 +11,7 @@ use App\Enums\VoidStatusEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
 use App\Enums\ItemTypeEnum;
+use App\Enums\MeterTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
@@ -260,14 +261,17 @@ class ServiceActions
         foreach ($lines as $line) {
             $item = $line->batch->purchaseOrderLine->item;
 
-            if ($item->type !== ItemTypeEnum::Part || (! $item->lifespan_km && ! $item->lifespan_days)) {
+            // La vida útil en km solo aplica a equipos con odómetro.
+            $lifespanKm = $request->vehicle->meter_type === MeterTypeEnum::Km ? $item->lifespan_km : null;
+
+            if ($item->type !== ItemTypeEnum::Part || (! $lifespanKm && ! $item->lifespan_days)) {
                 continue;
             }
 
             $daily = (float) $request->vehicle->average_daily_km;
             $days = collect([
                 $item->lifespan_days,
-                $item->lifespan_km && $daily > 0 ? (int) floor($item->lifespan_km / $daily) : null,
+                $lifespanKm && $daily > 0 ? (int) floor($lifespanKm / $daily) : null,
             ])->filter()->min();
             $dueOn = $days ? $at->copy()->addDays($days) : null;
 
@@ -287,10 +291,10 @@ class ServiceActions
                 'material_issue_line_id' => $line->id,
                 'installed_on' => $at,
                 'base_km' => $request->mileage,
-                'target_km' => $item->lifespan_km ? $request->mileage + $item->lifespan_km : null,
+                'target_km' => $lifespanKm ? $request->mileage + $lifespanKm : null,
                 'criterion' => match (true) {
-                    $item->lifespan_km && $item->lifespan_days => PartAlertCriterionEnum::Both,
-                    (bool) $item->lifespan_km => PartAlertCriterionEnum::Mileage,
+                    $lifespanKm && $item->lifespan_days => PartAlertCriterionEnum::Both,
+                    (bool) $lifespanKm => PartAlertCriterionEnum::Mileage,
                     default => PartAlertCriterionEnum::Days,
                 },
             ]);

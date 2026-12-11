@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\AssetCategoryEnum;
+use App\Enums\MeterTypeEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\PortalSectionEnum;
 use App\Models\ActivityLog;
@@ -23,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ImportController extends Controller
 {
     private const array COLUMNS = [
-        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km'],
+        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description'],
         'items' => ['name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days'],
     ];
 
@@ -111,13 +113,22 @@ class ImportController extends Controller
             $row['warranty_until_date'] = sprintf('%04d-%02d-%02d', $date[3], $date[2], $date[1]);
         }
 
+        // Acepta el código o el nombre traducido de la categoría.
+        $category = collect(AssetCategoryEnum::cases())->first(fn (AssetCategoryEnum $category): bool => in_array(mb_strtolower((string) $row['category']), [mb_strtolower($category->value), mb_strtolower($category->label())], true));
+        $row['category'] = $category?->value ?? $row['category'];
+        $row['meter_type'] = ($category?->defaultMeter() ?? MeterTypeEnum::Km)->value;
+        $row['current_km'] = $row['meter_type'] === MeterTypeEnum::None->value ? '0' : $row['current_km'];
+
         $data = Validator::make($row, [
+            'category' => ['nullable', Rule::enum(AssetCategoryEnum::class)],
+            'meter_type' => ['required'],
+            'description' => ['nullable', 'string', 'max:150'],
             'plate' => ['required', 'string', 'max:15'],
             'company_id' => ['required'],
             'current_km' => ['required', 'integer', 'min:0', 'max:4000000000'],
             'warranty_until_date' => ['nullable', 'date_format:Y-m-d'],
             'warranty_until_km' => ['nullable', 'integer', 'min:0', 'max:4000000000'],
-        ], attributes: ['plate' => __('Plate'), 'company_id' => __('Company'), 'current_km' => __('Current km')])->validate();
+        ], attributes: ['plate' => __('Plate'), 'company_id' => __('Company'), 'current_km' => __('Current meter reading'), 'category' => __('Category')])->validate();
 
         return Vehicle::where('plate', $data['plate'])->exists() ? null : Vehicle::create($data);
     }

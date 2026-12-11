@@ -3,12 +3,12 @@
 @section('contenido')
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
-        @include('partials.page-header', ['title' => __('Vehicle history'), 'backUrl' => route('vehicles.index'), 'subtitle' => $vehicle->plate.' · '.$vehicle->company->name])
+        @include('partials.page-header', ['title' => __('Vehicle history'), 'backUrl' => route('vehicles.index'), 'subtitle' => collect([$vehicle->plate, $vehicle->category?->label(), $vehicle->description, $vehicle->company->name])->filter()->implode(' · ')])
 
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
-                @foreach ([__('Current km') => number_format($vehicle->current_km), __('Average km per day') => $vehicle->average_daily_km ?? '—',
-                    __('Warranty until (date)') => $vehicle->warranty_until_date?->format('d/m/Y') ?? '—', __('Warranty until (km)') => $vehicle->warranty_until_km !== null ? number_format($vehicle->warranty_until_km) : '—'] as $label => $value)
+                @foreach ([__('Current meter reading') => $vehicle->formatMeter(), __('Average per day') => $vehicle->average_daily_km ?? '—',
+                    __('Warranty until (date)') => $vehicle->warranty_until_date?->format('d/m/Y') ?? '—', __('Warranty until (km or hours)') => $vehicle->warranty_until_km !== null ? $vehicle->formatMeter($vehicle->warranty_until_km) : '—'] as $label => $value)
                     <div class="col-6 col-md-3">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0">{{ $value }}</dd>
@@ -30,7 +30,7 @@
                             <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-center">{{ $order ? $order->status->label() : __('Warranty') }}</span>
                         </a>
                         <div class="small text-body-secondary">
-                            {{ number_format($serviceRequest->mileage) }} km · {{ $serviceRequest->mechanic->name }} · {{ \App\Models\SystemSetting::money($order ? $order->total_cost : $serviceRequest->externalService?->cost) }}
+                            {{ $vehicle->formatMeter($serviceRequest->mileage) }} · {{ $serviceRequest->mechanic->name }} · {{ \App\Models\SystemSetting::money($order ? $order->total_cost : $serviceRequest->externalService?->cost) }}
                         </div>
                         <div class="small">{{ $order ? $order->labors->pluck('jobType.name')->implode(', ') : $serviceRequest->externalService?->agency }}</div>
                     </li>
@@ -45,7 +45,7 @@
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
                             {{ $partAlert->materialIssueLine->batch->purchaseOrderLine->item->name }} {{ $partAlert->materialIssueLine->position ? __($partAlert->materialIssueLine->position) : '' }}
-                            <span class="d-block small text-body-secondary">{{ $partAlert->installed_on->format('d/m/Y') }} · {{ number_format($partAlert->base_km) }} km @if ($partAlert->target_km) → {{ number_format($partAlert->target_km) }} km @endif</span>
+                            <span class="d-block small text-body-secondary">{{ $partAlert->installed_on->format('d/m/Y') }} · {{ $vehicle->formatMeter($partAlert->base_km) }} @if ($partAlert->target_km) → {{ $vehicle->formatMeter($partAlert->target_km) }} @endif</span>
                         </span>
                         <span class="badge bg-body-secondary text-body-secondary align-self-start">{{ $partAlert->alert->status->label() }}</span>
                     </li>
@@ -58,7 +58,7 @@
             <ul class="list-group mb-3">
                 @foreach ($readings as $reading)
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                        <span>{{ number_format($reading->km) }} km <span class="d-block small text-body-secondary">{{ $local($reading->date) }} · {{ $reading->user->name }}</span></span>
+                        <span>{{ $vehicle->formatMeter($reading->km) }} <span class="d-block small text-body-secondary">{{ $local($reading->date) }} · {{ $reading->user->name }}</span></span>
                         <span class="badge bg-body-secondary text-body-secondary align-self-start">{{ $reading->status->label() }}</span>
                     </li>
                 @endforeach

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
 use App\Enums\LocationActionEnum;
+use App\Enums\MeterTypeEnum;
 use App\Models\ActivityLog;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
@@ -13,6 +14,7 @@ use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -125,7 +127,7 @@ class SyncOfflineOperation
         $operation->payload = Arr::except($payload, 'image');
 
         // Las operaciones con kilometraje dejan además su lectura.
-        if (! isset($payload['km'])) {
+        if (! isset($payload['km']) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {
             return [OfflineOperationStatusEnum::Applied, null];
         }
 

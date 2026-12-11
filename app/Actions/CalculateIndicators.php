@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AlertTypeEnum;
+use App\Enums\AssetCategoryEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\OdometerReadingStatusEnum;
@@ -27,32 +28,50 @@ class CalculateIndicators
     {
         $period = $month->startOfMonth();
         $range = [$period, $period->endOfMonth()];
-        $orders = ServiceOrder::with('serviceRequest')->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->get();
+        $orders = ServiceOrder::with('serviceRequest.vehicle')->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->get();
         $byWorkshop = fn (ServiceOrder $order): string => "{$order->workshop_id}-{$order->company_id}";
         $place = fn (ServiceOrder $order): array => ['workshop_id' => $order->workshop_id, 'company_id' => $order->company_id];
 
-        $values = [
+        $category = fn (ServiceOrder $order): ?string => $order->serviceRequest->vehicle->category?->value;
+        $pauses = Pause::with('serviceOrder.serviceRequest.vehicle')->whereBetween('started_at', $range)->get();
+        $outside = ServiceOrderLocationEvent::with('serviceOrder.serviceRequest.vehicle')->where('result', LocationResultEnum::Outside)
+            ->whereBetween('device_date', $range)->get()->unique('service_order_id');
+
+        // Los agregados por taller y empresa se calculan sobre todo o sobre una categoría.
+        $grouped = fn (Collection $orders, Collection $pauses, Collection $outside): array => [
             'ESTIMATED_VS_ACTUAL_TIME' => $orders->where('estimated_minutes', '>', 0)->groupBy($byWorkshop)->map(fn (Collection $group): array => [
                 ...$place($group->first()), 'value' => $group->sum('net_minutes') / $group->sum('estimated_minutes') * 100,
             ]),
             'NET_TIME_BY_JOB_TYPE' => $orders->groupBy($byWorkshop)->map(fn (Collection $group): array => [
                 ...$place($group->first()), 'value' => $group->avg('net_minutes'),
             ]),
+            'PAUSES_BY_REASON' => $pauses->groupBy(fn (Pause $pause): string => $byWorkshop($pause->serviceOrder))->map(fn (Collection $group): array => [
+                ...$place($group->first()->serviceOrder), 'value' => $group->count(),
+            ]),
+            'SERVICES_OUTSIDE_AREA' => $outside->groupBy(fn ($event): string => $byWorkshop($event->serviceOrder))->map(fn (Collection $group): array => [
+                ...$place($group->first()->serviceOrder), 'value' => $group->count(),
+            ]),
+        ];
+
+        $values = array_map(fn (Collection $rows): array => $rows->values()->all(), $grouped($orders, $pauses, $outside) + [
             'COST_PER_VEHICLE' => $orders->groupBy('serviceRequest.vehicle_id')->map(fn (Collection $group, int $vehicleId): array => [
                 'vehicle_id' => $vehicleId, 'company_id' => $group->first()->company_id, 'value' => $group->sum('total_cost'),
             ]),
             'COST_PER_KM' => $this->costPerKm($orders, $range),
             'REPEATED_PART_FAILURES' => $this->repeatedParts($period),
-            'PAUSES_BY_REASON' => Pause::with('serviceOrder')->whereBetween('started_at', $range)->get()
-                ->groupBy(fn (Pause $pause): string => $byWorkshop($pause->serviceOrder))->map(fn (Collection $group): array => [
-                    ...$place($group->first()->serviceOrder), 'value' => $group->count(),
-                ]),
-            'SERVICES_OUTSIDE_AREA' => ServiceOrderLocationEvent::with('serviceOrder')->where('result', LocationResultEnum::Outside)
-                ->whereBetween('device_date', $range)->get()->unique('service_order_id')
-                ->groupBy(fn ($event): string => $byWorkshop($event->serviceOrder))->map(fn (Collection $group): array => [
-                    ...$place($group->first()->serviceOrder), 'value' => $group->count(),
-                ]),
-        ];
+        ]);
+
+        foreach (AssetCategoryEnum::cases() as $case) {
+            $subset = $grouped(
+                $orders->filter(fn (ServiceOrder $order): bool => $category($order) === $case->value),
+                $pauses->filter(fn (Pause $pause): bool => $category($pause->serviceOrder) === $case->value),
+                $outside->filter(fn ($event): bool => $category($event->serviceOrder) === $case->value),
+            );
+
+            foreach ($subset as $code => $rows) {
+                array_push($values[$code], ...$rows->map(fn (array $row): array => [...$row, 'vehicle_category' => $case])->values()->all());
+            }
+        }
 
         DB::transaction(function () use ($values, $period): void {
             foreach (Indicator::all() as $indicator) {
@@ -61,7 +80,7 @@ class CalculateIndicators
                 foreach ($values[$indicator->code] ?? [] as $row) {
                     $value = $indicator->indicatorValues()->create([...$row, 'period' => $period, 'value' => round((float) $row['value'], 2)]);
 
-                    if ($indicator->threshold !== null && $value->value > $indicator->threshold) {
+                    if (! isset($row['vehicle_category']) && $indicator->threshold !== null && $value->value > $indicator->threshold) {
                         $this->alert($indicator, $value, $period);
                     }
                 }

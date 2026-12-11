@@ -95,7 +95,12 @@
             @endif
         </div>
 
+        @include('partials.category-filter')
+
         <form method="get" class="row g-2 mb-3">
+            @if (request('category'))
+                <input type="hidden" name="category" value="{{ request('category') }}">
+            @endif
             <div class="col-12 col-md-4 col-lg-3">
                 <label class="form-label" for="month">@lang('Month')</label>
                 <input type="month" class="form-control" id="month" name="month" value="{{ $month->format('Y-m') }}" data-autosubmit>

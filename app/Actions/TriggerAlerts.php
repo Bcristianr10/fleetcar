@@ -72,8 +72,8 @@ class TriggerAlerts
             ->whereColumn('current_km', '<=', 'warranty_until_km')
             ->whereRaw('warranty_until_km - current_km <= ?', [$margin])
             ->where(fn ($query) => $query->whereNull('warranty_until_date')->orWhereDate('warranty_until_date', '>=', today()))->get()
-            ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, null, __('The warranty of :plate ends at :km km.', [
-                'plate' => $vehicle->plate, 'km' => $vehicle->warranty_until_km,
+            ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, null, __('The warranty of :plate ends at :reading.', [
+                'plate' => $vehicle->plate, 'reading' => $vehicle->formatMeter($vehicle->warranty_until_km),
             ])));
     }
 

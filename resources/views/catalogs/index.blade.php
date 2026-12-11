@@ -10,6 +10,10 @@
             </a>
         @endif
 
+        @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
+            @include('partials.category-filter')
+        @endif
+
         @if ($records->isEmpty())
             @include('partials.empty')
         @else
@@ -30,7 +34,7 @@
                                     <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
                                             {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
-                                            {{ number_format($record->current_km) }} km
+                                            {{ $record->category?->label() ?? __('Uncategorized') }} · {{ $record->formatMeter() }}
                                             @if ($record->isUnderWarranty($record->current_km, now()))
                                                 <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>@lang('Warranty')</span>
                                             @endif

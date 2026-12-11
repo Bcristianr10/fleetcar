@@ -40,7 +40,8 @@ class Vehicle extends Model
     /** Segmenta listados y reportes; sin valor válido no filtra. */
     public function scopeOfCategory(Builder $query, ?string $category): void
     {
-        $query->when(AssetCategoryEnum::tryFrom((string) $category), fn (Builder $query, AssetCategoryEnum $value) => $query->where('category', $value));
+        $query->when($category === 'UNSET', fn (Builder $query) => $query->whereNull('category'))
+            ->when(AssetCategoryEnum::tryFrom((string) $category), fn (Builder $query, AssetCategoryEnum $value) => $query->where('category', $value));
     }
 
     /** Lectura con su unidad (km u horas). */

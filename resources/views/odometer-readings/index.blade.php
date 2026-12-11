@@ -30,8 +30,8 @@
                                 <tr>
                                     <td>{{ $reading->vehicle->plate }}</td>
                                     <td class="text-end" data-order="{{ $reading->km }}">
-                                        {{ number_format($reading->km) }} km
-                                        <div class="small text-body-secondary">@lang('Current: :km', ['km' => number_format($reading->vehicle->current_km)])</div>
+                                        {{ $reading->vehicle->formatMeter($reading->km) }}
+                                        <div class="small text-body-secondary">@lang('Current: :km', ['km' => $reading->vehicle->formatMeter()])</div>
                                         <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $reasons[$reading->id] }}</div>
                                         <div class="small text-body-secondary d-md-none">{{ $reading->justification }}</div>
                                     </td>

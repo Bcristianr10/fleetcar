@@ -33,6 +33,7 @@ class ServiceOrderController extends Controller
         return view('service-orders.index', [
             'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])
                 ->visibleTo($request->user())
+                ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
                 ->where(fn ($query) => $query->where('date', '>=', $this->since())
                     ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
                 ->latest('id')->get(),

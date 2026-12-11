@@ -46,10 +46,13 @@ const isUnusualKm = (vehicle, km) => {
     const known = currentKm(vehicle);
     const lastAt = operations.findLast((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.km !== undefined)?.device_date
         ?? vehicle.last_reading_at;
-    const maximum = Number(snapshot.settings?.max_daily_km || 0);
+    const maximum = vehicle.meter_type === 'HOURS' ? 24 : Number(snapshot.settings?.max_daily_km || 0);
 
     return km < known || Boolean(lastAt && maximum && km - known > maximum * Math.max(1, Math.ceil((Date.now() - Date.parse(lastAt)) / 86400000)));
 };
+
+const hasMeter = (vehicle) => vehicle.meter_type !== 'NONE';
+const meterText = (vehicle, value) => (hasMeter(vehicle) ? `${value.toLocaleString(config.locale)} ${vehicle.meter_type === 'HOURS' ? 'h' : 'km'}` : null);
 
 const isUnderWarranty = (vehicle, km) => {
     const until = vehicle.warranty_until_date?.slice(0, 10);
@@ -232,9 +235,9 @@ const render = () => {
         return $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">').append(
             $('<div class="me-auto">').append(
                 $('<div class="fw-semibold">').text(vehicle.plate),
-                $('<div class="small text-body-secondary">').text([`${km.toLocaleString(config.locale)} km`, isUnderWarranty(vehicle, km) ? texts.warranty : null].filter(Boolean).join(' · ')),
+                $('<div class="small text-body-secondary">').text([meterText(vehicle, km), isUnderWarranty(vehicle, km) ? texts.warranty : null].filter(Boolean).join(' · ')),
             ),
-            button('data-mileage', 'fa-gauge-high', texts.record),
+            hasMeter(vehicle) ? button('data-mileage', 'fa-gauge-high', texts.record) : null,
             button('data-service', 'fa-screwdriver-wrench', texts.newService),
         );
     }));
@@ -428,6 +431,11 @@ const openVehicleForm = (selector, vehicle) => {
     form.find('[name="km"]').attr('placeholder', currentKm(vehicle));
     form.find('[data-plate]').text(vehicle.plate);
     form.find('[data-form-error]').addClass('d-none');
+    // Sin medidor no se pide lectura ni foto.
+    form.find('[data-meter]').toggleClass('d-none', !hasMeter(vehicle));
+    form.find('[name="km"], [name="photo"]').prop('required', hasMeter(vehicle));
+    form.find('[name="km"]').val(hasMeter(vehicle) ? '' : currentKm(vehicle));
+    form.find('[data-meter-label]').text(vehicle.meter_type === 'HOURS' ? texts.currentHours : texts.currentKm);
     toggleAnomaly(form);
     showModal(selector);
 
@@ -488,7 +496,9 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', a
     payload.justification = values.get('justification') || null;
 
     try {
-        payload.image = await compress(values.get('photo'));
+        if (hasMeter(vehicle)) {
+            payload.image = await compress(values.get('photo'));
+        }
     } catch {
         $(this).find('[data-service-error]').text(texts.photoFailed).removeClass('d-none');
 

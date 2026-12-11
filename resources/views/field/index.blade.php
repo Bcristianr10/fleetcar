@@ -12,6 +12,8 @@
         'saved' => __('Saved on the phone.'),
         'lower' => __('Unusual mileage. An approver will review it.'),
         'record' => __('Record mileage'),
+        'currentKm' => __('Current km'),
+        'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
@@ -95,7 +97,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="vehicle_id">
-                    <label class="form-label" for="km">@lang('Current km')</label>
+                    <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control" id="km" name="km" required>
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="justification">@lang('Justification')</label>
@@ -129,13 +131,15 @@
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="form-label" for="service-km">@lang('Current km')</label>
+                    <div data-meter>
+                    <label class="form-label" for="service-km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
                     <div class="form-label mt-3">@lang('Odometer photo')</div>
                     <x-photo-field name="photo" required class="mb-3" />
+                    </div>
 
                     <fieldset data-internal>
                         <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>

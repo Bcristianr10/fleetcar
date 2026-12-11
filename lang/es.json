@@ -727,5 +727,19 @@
     "View finance report": "Ver reporte de Finanzas",
     "View parts analytics": "Ver analítica de repuestos",
     "Request emergency purchases": "Solicitar compras de emergencia",
-    "Signature required to close": "Firma obligatoria para cerrar"
+    "Signature required to close": "Firma obligatoria para cerrar",
+    "Category": "Categoría",
+    "Uncategorized": "Sin categoría",
+    "Plate or code": "Placa o código",
+    "Meter": "Medidor",
+    "According to the category": "Según la categoría",
+    "Current meter reading": "Lectura actual del medidor",
+    "Warranty until (km or hours)": "Garantía hasta (km u horas)",
+    "Average per day": "Promedio por día",
+    "Meter reading": "Lectura del medidor",
+    "The warranty of :plate ends at :reading.": "La garantía de :plate termina a las :reading.",
+    ":km :unit less than the current reading.": ":km :unit menos que la lectura actual.",
+    ":km :unit more than the current reading.": ":km :unit más que la lectura actual.",
+    ":km :unit more in :days day(s); the limit is :limit :unit.": ":km :unit más en :days día(s); el límite es :limit :unit.",
+    "Current hours": "Horas actuales"
 }

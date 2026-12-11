@@ -59,7 +59,7 @@
         <table class="summary">
             @foreach (collect([
                 __('Vehicle') => $order->serviceRequest->vehicle->plate,
-                __('Mileage') => number_format($order->serviceRequest->mileage).' km',
+                __('Meter reading') => $order->serviceRequest->vehicle->formatMeter($order->serviceRequest->mileage),
                 __('Type') => $order->serviceRequest->type->label(),
                 __('Mechanics') => $order->serviceRequest->mechanic->name,
                 __('Start') => $local($order->started_at),

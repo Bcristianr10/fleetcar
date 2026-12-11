@@ -90,7 +90,7 @@ class FieldController extends Controller
                     ]),
                 ]),
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
-                ->select(['id', 'company_id', 'plate', 'current_km', 'warranty_until_date', 'warranty_until_km'])
+                ->select(['id', 'company_id', 'plate', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
                 ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
                 ->get()->map(fn (Vehicle $vehicle): array => [
                     ...$vehicle->toArray(),
@@ -130,7 +130,7 @@ class FieldController extends Controller
             ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
                 'type' => OfflineOperationTypeEnum::OdometerReading->value,
                 'vehicle_id' => $reading->vehicle_id,
-                'details' => trim("{$reading->km} km · {$reading->status->label()} {$reading->rejection_reason}"),
+                'details' => trim("{$reading->vehicle->formatMeter($reading->km)} · {$reading->status->label()} {$reading->rejection_reason}"),
                 'device_date' => $reading->date->toIso8601String(),
             ]);
     }

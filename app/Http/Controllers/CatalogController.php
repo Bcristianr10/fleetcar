@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\AssetCategoryEnum;
+use App\Enums\MeterTypeEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
 use App\Helpers\Ean13;
@@ -39,7 +41,9 @@ class CatalogController extends Controller
 
         return view('catalogs.index', [
             'section' => $section,
-            'records' => $model::query()->orderBy($section === PortalSectionEnum::Vehicles ? 'plate' : 'name')->get(),
+            'records' => $section === PortalSectionEnum::Vehicles
+                ? Vehicle::ofCategory($request->query('category'))->orderBy('plate')->get()
+                : $model::query()->orderBy('name')->get(),
             // Vehículos con una orden sin cerrar.
             'openOrders' => $section === PortalSectionEnum::Vehicles
                 ? ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->pluck('vehicle_id')->flip()
@@ -134,7 +138,13 @@ class CatalogController extends Controller
     private function save(Request $request, Model $record, PortalSectionEnum $section): RedirectResponse
     {
         if ($section === PortalSectionEnum::Vehicles) {
-            $request->merge(['plate' => str($request->input('plate'))->upper()->replace(' ', '')->value()]);
+            $meter = $request->input('meter_type') ?: (AssetCategoryEnum::tryFrom((string) $request->input('category'))?->defaultMeter() ?? MeterTypeEnum::Km)->value;
+            $request->merge([
+                'plate' => str($request->input('plate'))->upper()->replace(' ', '')->value(),
+                'meter_type' => $meter,
+                // Sin medidor no hay lectura inicial que pedir.
+                ...($meter === MeterTypeEnum::None->value && ! $record->exists ? ['current_km' => 0] : []),
+            ]);
         }
 
         $fields = collect($this->fields($section, $record));
@@ -218,12 +228,15 @@ class CatalogController extends Controller
                 'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Vehicles => [
-                'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
+                'plate' => $field(__('Plate or code'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
+                'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
+                'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
+                'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
                 // Después del alta solo cambia con lecturas de odómetro.
-                ...($record->exists ? [] : ['current_km' => $integer(__('Current km'), true)]),
+                ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true)]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
-                'warranty_until_km' => $integer(__('Warranty until (km)')),
+                'warranty_until_km' => $integer(__('Warranty until (km or hours)')),
             ],
             PortalSectionEnum::JobTypes => [
                 'name' => $name,

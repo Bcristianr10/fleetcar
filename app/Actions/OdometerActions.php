@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
+use App\Enums\MeterTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Models\ActivityLog;
@@ -27,7 +28,7 @@ class OdometerActions
     public function validate(Vehicle $vehicle, int $km, CarbonInterface $at): OdometerReadingStatusEnum
     {
         $lastDate = $this->validReadings($vehicle)->latest('date')->first()?->date;
-        $maximum = $this->maxDailyKm();
+        $maximum = $this->maxDaily($vehicle);
         $isUnusual = $km < $vehicle->current_km
             || ($lastDate !== null && $maximum > 0 && $km - $vehicle->current_km > $maximum * $this->days($lastDate, $at));
 
@@ -38,21 +39,22 @@ class OdometerActions
     public function holdReason(OdometerReading $reading): string
     {
         $difference = $reading->km - $reading->vehicle->current_km;
+        $unit = $reading->vehicle->meter_type->unit();
 
         if ($difference < 0) {
-            return __(':km km less than the current mileage.', ['km' => number_format(-$difference)]);
+            return __(':km :unit less than the current reading.', ['km' => number_format(-$difference), 'unit' => $unit]);
         }
 
         $lastDate = $this->validReadings($reading->vehicle)->where('date', '<=', $reading->date)->latest('date')->first()?->date;
-        $maximum = $this->maxDailyKm();
+        $maximum = $this->maxDaily($reading->vehicle);
 
         if ($lastDate === null || $maximum <= 0) {
-            return __(':km km more than the current mileage.', ['km' => number_format($difference)]);
+            return __(':km :unit more than the current reading.', ['km' => number_format($difference), 'unit' => $unit]);
         }
 
         $days = $this->days($lastDate, $reading->date);
 
-        return __(':km km more in :days day(s); the limit is :limit km.', ['km' => number_format($difference), 'days' => $days, 'limit' => number_format($maximum * $days)]);
+        return __(':km :unit more in :days day(s); the limit is :limit :unit.', ['km' => number_format($difference), 'days' => $days, 'limit' => number_format($maximum * $days), 'unit' => $unit]);
     }
 
     /** Se llama dentro de la transacción de sincronización. */
@@ -144,7 +146,7 @@ class OdometerActions
             $vehicle->update(['current_km' => $reading->km]);
         }
 
-        $maximum = $this->maxDailyKm();
+        $maximum = $this->maxDaily($vehicle);
         $totalKm = $totalDays = 0;
         $readings = $this->validReadings($vehicle)->where('date', '>=', now()->subYear())->orderBy('date')->get();
 
@@ -212,9 +214,10 @@ class OdometerActions
         return $vehicle->odometerReadings()->where('status', OdometerReadingStatusEnum::Valid);
     }
 
-    private function maxDailyKm(): int
+    /** Un horómetro no puede sumar más de 24 horas por día. */
+    private function maxDaily(Vehicle $vehicle): int
     {
-        return (int) SystemSetting::find('max_daily_km')?->value;
+        return $vehicle->meter_type === MeterTypeEnum::Hours ? 24 : (int) SystemSetting::find('max_daily_km')?->value;
     }
 
     private function days(CarbonInterface $from, CarbonInterface $to): int
