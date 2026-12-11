@@ -118,7 +118,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Signature => $this->control->signature($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
-            OfflineOperationTypeEnum::Close => $this->services->close($this->order($operation), $at),
+            OfflineOperationTypeEnum::Close => $this->services->close($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
         };

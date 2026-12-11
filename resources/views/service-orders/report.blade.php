@@ -62,6 +62,7 @@
                 __('Meter reading') => $order->serviceRequest->vehicle->formatMeter($order->serviceRequest->mileage),
                 __('Type') => $order->serviceRequest->type->label(),
                 __('Mechanics') => $order->serviceRequest->mechanic->name,
+                ...($order->delivered_to ? [__('Delivered to') => $order->delivered_to] : []),
                 __('Start') => $local($order->started_at),
                 __('Finish') => $local($order->finished_at),
             ])->chunk(3) as $row)

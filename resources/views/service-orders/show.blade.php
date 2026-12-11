@@ -12,7 +12,7 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Status') => $order->status->label(), __('Mechanics') => $order->serviceRequest->mechanic->name, __('Start') => $local($order->started_at),
-                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => \App\Models\SystemSetting::money($order->total_cost)] as $label => $value)
+                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => \App\Models\SystemSetting::money($order->total_cost)] + ($order->delivered_to ? [__('Delivered to') => $order->delivered_to] : []) as $label => $value)
                     <div class="col-6 col-md-4">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0">{{ $value }}</dd>

@@ -741,5 +741,7 @@
     ":km :unit less than the current reading.": ":km :unit menos que la lectura actual.",
     ":km :unit more than the current reading.": ":km :unit más que la lectura actual.",
     ":km :unit more in :days day(s); the limit is :limit :unit.": ":km :unit más en :days día(s); el límite es :limit :unit.",
-    "Current hours": "Horas actuales"
+    "Current hours": "Horas actuales",
+    "Delivered to (optional)": "Entregado a (opcional)",
+    "Delivered to": "Entregado a"
 }

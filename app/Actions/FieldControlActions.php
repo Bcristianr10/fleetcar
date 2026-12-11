@@ -154,8 +154,13 @@ class FieldControlActions
         $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
     }
 
+    /** La firma de entrega solo bloquea el cierre si la configuración la exige (puede retirar un tercero). */
     public function ensureSignature(ServiceOrder $order): void
     {
+        if (SystemSetting::find('signature_required')?->value !== '1') {
+            return;
+        }
+
         $this->ensure($order->signatures()->where('stage', CheckStageEnum::CheckOut)->exists(), __('The signature is required to close the order.'));
     }
 

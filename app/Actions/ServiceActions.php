@@ -208,14 +208,16 @@ class ServiceActions
     }
 
     /** Cierre formal: programa las alertas de las piezas instaladas. */
-    public function close(ServiceOrder $order, Carbon $at): void
+    public function close(ServiceOrder $order, Carbon $at, array $payload = []): void
     {
+        $data = Validator::make($payload, ['delivered_to' => ['nullable', 'string', 'max:150']])->validate();
+
         $this->ensure($order->finished_at !== null && $order->status === ServiceOrderStatusEnum::InProgress, __('The order status does not allow this action.'));
         $this->control->ensureChecklist($order, CheckStageEnum::CheckOut);
         $this->control->ensureEvidence($order);
         $this->control->ensureSignature($order);
         $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
-        $order->update(['status' => ServiceOrderStatusEnum::Closed]);
+        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'delivered_to' => $data['delivered_to'] ?? null]);
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
         $this->schedulePartAlerts($order, $lines, $at);

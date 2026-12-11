@@ -167,6 +167,25 @@
         </div>
     </div>
 
+    <div class="modal fade" id="close-modal" tabindex="-1" aria-labelledby="close-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content bg-surface" data-close-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="close-title">@lang('Close order')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="delivered-to">@lang('Delivered to (optional)')</label>
+                    <input type="text" class="form-control" id="delivered-to" name="delivered_to" maxlength="150" autocomplete="off">
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Close order')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="modal fade" id="void-modal" tabindex="-1" aria-labelledby="void-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content bg-surface" data-void-form>

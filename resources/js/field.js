@@ -538,7 +538,7 @@ $(document).on('click', '[data-order-action]', async function () {
         const missing = [
             missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
             order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
-            order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
+            snapshot?.settings?.signature_required !== '1' || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
         ].filter(Boolean);
 
         if (missing.length) {
@@ -546,6 +546,13 @@ $(document).on('click', '[data-order-action]', async function () {
 
             return;
         }
+
+        const form = $('[data-close-form]');
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+        showModal('#close-modal');
+
+        return;
     }
 
     if (type === 'return_material') {
@@ -594,6 +601,16 @@ $(document).on('click', '[data-order-action]', async function () {
     } else {
         await queue(type, payload, order.plate);
     }
+});
+
+$('[data-close-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = Object.fromEntries(new FormData(this));
+    const order = openOrders().find((item) => item.uuid === values.order_uuid);
+
+    hideModal('#close-modal');
+    await queue('close_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, delivered_to: values.delivered_to.trim() || null }, order.plate);
 });
 
 $('[data-void-form]').on('submit', async function (event) {
