@@ -10,6 +10,7 @@ use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\ChecklistTemplate;
 use App\Models\JobType;
 use App\Models\OdometerReading;
@@ -58,12 +59,14 @@ class FieldController extends Controller
                     'status' => $order->finished_at ? 'FINISHED' : $order->status->value,
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
+                    'site' => $order->site->value,
+                    'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
-                    // Solo cuentan las fotos del final del trabajo.
-                    'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->finished_at && $evidence->device_date >= $order->finished_at)->values()->map(fn ($evidence): array => [
+                    // Solo cuentan las fotos del final del trabajo; en un rescate se ven todas.
+                    'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->site === ServiceSiteEnum::Road || ($order->finished_at && $evidence->device_date >= $order->finished_at))->values()->map(fn ($evidence): array => [
                         'id' => $evidence->id,
                         'type' => $evidence->type->value,
                         'url' => route('service-orders.evidence', $evidence, absolute: false),

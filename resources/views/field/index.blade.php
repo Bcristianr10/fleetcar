@@ -34,6 +34,8 @@
         'results' => collect(\App\Enums\ChecklistResultEnum::cases())->mapWithKeys(fn ($result) => [$result->value => $result->label()]),
         'newService' => __('New service'),
         'warranty' => __('Under warranty'),
+        'rescue' => __('Roadside rescue'),
+        'needBeforeAfter' => __('A roadside rescue needs photos before and after.'),
         'warrantyApproved' => __('In-house work approved by a supervisor.'),
         'warrantyPending' => __('In-house work is waiting for approval.'),
         'warrantyNeedsApproval' => __('Working in-house needs a supervisor approval.'),
@@ -158,6 +160,10 @@
                         <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>
                         <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
+                        <label class="form-check portal-icon-btn d-flex align-items-center gap-2 mb-3 ps-0">
+                            <input type="checkbox" class="form-check-input m-0" name="rescue" value="1">
+                            <span><i class="fa-solid fa-road me-1"></i>@lang('Roadside rescue (outside the workshop)')</span>
+                        </label>
                         <div class="form-label">@lang('Jobs')</div>
                         <div class="list-group" data-jobs></div>
                     </fieldset>

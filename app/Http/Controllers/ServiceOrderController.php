@@ -88,7 +88,7 @@ class ServiceOrderController extends Controller
         return Pdf::loadView('service-orders.report', [
             'order' => $order,
             'logo' => $logoFile ? 'data:image/svg+xml;base64,'.base64_encode(File::get($logoFile->getPathname())) : null,
-            'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date)])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
+            'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date), 'location' => $evidence->latitude !== null ? "{$evidence->latitude}, {$evidence->longitude}" : null])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
             'signatures' => $order->signatures->map(fn (ServiceOrderSignature $signature): array => ['src' => $image($signature->disk, $signature->signature_url), 'name' => $signature->signer_name, 'document' => $signature->signer_document, 'date' => $local($signature->date)]),
         ])->setPaper('a4')->stream("orden-{$order->number}-{$order->serviceRequest->vehicle->plate}.pdf");
     }

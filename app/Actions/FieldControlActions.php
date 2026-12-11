@@ -9,6 +9,7 @@ use App\Enums\EvidenceTypeEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\Alert;
 
 use App\Models\ChecklistTemplate;
@@ -111,7 +112,8 @@ class FieldControlActions
         $inconclusive = $maxAccuracy > 0 && $accuracy > $maxAccuracy && $distance + $accuracy > $workshop->radius_meters;
 
         $result = match (true) {
-            ! $workshop->requires_location, $distance === null, $inconclusive => LocationResultEnum::NotValidated,
+            // Un rescate en ruta no se compara con el área del taller.
+            $order->site === ServiceSiteEnum::Road, ! $workshop->requires_location, $distance === null, $inconclusive => LocationResultEnum::NotValidated,
             $distance <= $workshop->radius_meters => LocationResultEnum::Inside,
             $distance <= $workshop->radius_meters + $workshop->tolerance_meters => LocationResultEnum::Tolerance,
             default => LocationResultEnum::Outside,
@@ -152,6 +154,13 @@ class FieldControlActions
         $minimum = (int) SystemSetting::find('min_evidence_photos')?->value;
 
         $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+
+        if ($order->site === ServiceSiteEnum::Road) {
+            $this->ensure(
+                $order->evidences()->whereIn('type', [EvidenceTypeEnum::Before, EvidenceTypeEnum::After])->distinct()->count('type') === 2,
+                __('A roadside rescue needs photos before and after.'),
+            );
+        }
     }
 
     /** La firma de entrega solo bloquea el cierre si la configuración la exige (puede retirar un tercero). */

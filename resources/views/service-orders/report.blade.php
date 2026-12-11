@@ -123,7 +123,7 @@
                         @foreach ($pair as $photo)
                             <td class="nobreak">
                                 <img src="{{ $photo['src'] }}" alt="">
-                                <div class="caption">{{ $photo['type'] }} · {{ $photo['date'] }}</div>
+                                <div class="caption">{{ $photo['type'] }} · {{ $photo['date'] }}@if ($photo['location']) · GPS {{ $photo['location'] }}@endif</div>
                             </td>
                         @endforeach
                         @if ($pair->count() === 1)<td></td>@endif

@@ -18,6 +18,7 @@ use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\ActivityLog;
 use App\Models\JobType;
 use App\Models\PartAlert;
@@ -47,6 +48,7 @@ class ServiceActions
             'workshop_id' => ['required', 'integer'],
             'job_type_ids' => ['required', 'array', 'min:1'],
             'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
+            'site' => ['nullable', Rule::enum(ServiceSiteEnum::class)],
         ]);
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
 
@@ -73,6 +75,7 @@ class ServiceActions
             'company_id' => $vehicle->company_id,
             'workshop_id' => $data['workshop_id'],
             'status' => ServiceOrderStatusEnum::Open,
+            'site' => $data['site'] ?? ServiceSiteEnum::Workshop,
             'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
             'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
         ]);

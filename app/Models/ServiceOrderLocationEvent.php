@@ -46,6 +46,7 @@ class ServiceOrderLocationEvent extends Model
 
         return match (true) {
             $this->latitude === null => __('The device did not send its location.'),
+            $this->serviceOrder->site === \App\Enums\ServiceSiteEnum::Road => __('Roadside rescue: not compared with the workshop.'),
             ! $workshop->requires_location => __('The workshop does not require location.'),
             $this->distance_meters === null => __('The workshop has no location on the map.'),
             $maximum > 0 && $accuracy > $maximum => __('Imprecise GPS: ±:accuracy m (maximum :maximum m).', ['accuracy' => $accuracy, 'maximum' => $maximum]),

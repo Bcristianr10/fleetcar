@@ -10,6 +10,7 @@ use App\Models\ActivityLog;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
 use App\Models\ServiceRequest;
@@ -106,7 +107,7 @@ class SyncOfflineOperation
 
         $result = match (OfflineOperationTypeEnum::from($operation->type)) {
             OfflineOperationTypeEnum::OdometerReading => null,
-            OfflineOperationTypeEnum::CreateService => $this->services->createOrder($payload, $user, $at, $operation->uuid),
+            OfflineOperationTypeEnum::CreateService => $this->open($operation),
             OfflineOperationTypeEnum::Warranty => $this->services->registerWarranty($payload, $user, $at),
             OfflineOperationTypeEnum::WarrantyRequest => $this->services->requestWarrantyWork($payload, $user, $at),
             OfflineOperationTypeEnum::Start => $this->timed($operation, LocationActionEnum::Start),
@@ -119,7 +120,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Signature => $this->control->signature($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
-            OfflineOperationTypeEnum::Close => $this->services->close($this->order($operation), $at, $payload),
+            OfflineOperationTypeEnum::Close => $this->close($operation),
             OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
         };
@@ -139,6 +140,29 @@ class SyncOfflineOperation
         });
 
         return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Suspicious ? __('The mileage is waiting for approval.') : null];
+    }
+
+    /** En un rescate en ruta también se guarda dónde se abrió y dónde se cerró la orden. */
+    private function open(OfflineOperation $operation): ServiceOrder
+    {
+        $order = $this->services->createOrder($operation->payload, $operation->user, $operation->device_date, $operation->uuid);
+        $this->recordRoadLocation($order, $operation, LocationActionEnum::Open);
+
+        return $order;
+    }
+
+    private function close(OfflineOperation $operation): void
+    {
+        $order = $this->order($operation);
+        $this->services->close($order, $operation->device_date, $operation->payload);
+        $this->recordRoadLocation($order, $operation, LocationActionEnum::Close);
+    }
+
+    private function recordRoadLocation(ServiceOrder $order, OfflineOperation $operation, LocationActionEnum $action): void
+    {
+        if ($order->site === ServiceSiteEnum::Road) {
+            $this->control->location($order, $operation->user, $operation->device_date, $action, $operation->payload);
+        }
     }
 
     /** Acciones del cronómetro: cambian la orden y registran dónde ocurrieron. */

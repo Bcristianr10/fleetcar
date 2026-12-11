@@ -3,7 +3,7 @@
 @section('contenido')
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
+        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name.($order->site === \App\Enums\ServiceSiteEnum::Road ? ' · '.$order->site->label() : '')])
 
         @if ($order->finished_at)
             <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
@@ -167,7 +167,14 @@
                         <a href="{{ route('service-orders.evidence', $evidence) }}" target="_blank">
                             <img class="img-fluid rounded-3 border" src="{{ route('service-orders.evidence', $evidence) }}" alt="{{ $evidence->type->label() }}" loading="lazy">
                         </a>
-                        <figcaption class="small text-body-secondary">{{ $evidence->type->label() }} · {{ $local($evidence->device_date) }}</figcaption>
+                        <figcaption class="small text-body-secondary">
+                            {{ $evidence->type->label() }} · {{ $local($evidence->device_date) }}
+                            @if ($evidence->latitude !== null)
+                                <a class="d-flex align-items-center gap-1 portal-icon-btn text-break" href="https://www.openstreetmap.org/?mlat={{ $evidence->latitude }}&mlon={{ $evidence->longitude }}&zoom=17" target="_blank" rel="noopener noreferrer">
+                                    <i class="fa-solid fa-location-dot"></i>{{ $evidence->latitude }}, {{ $evidence->longitude }}
+                                </a>
+                            @endif
+                        </figcaption>
                     </figure>
                 @endforeach
             </div>
@@ -185,13 +192,15 @@
             </div>
         @endif
 
-        @if ($order->locationEvents->isNotEmpty())
+        @php($located = $order->evidences->whereNotNull('latitude'))
+        @if ($order->locationEvents->isNotEmpty() || $located->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Location')</h2>
             @php($points = $order->locationEvents->whereNotNull('latitude')->values())
-            @if ($points->isNotEmpty())
+            @if ($points->isNotEmpty() || $located->isNotEmpty())
                 <div class="portal-map rounded-3 border mb-2" data-order-map="{{ json_encode([
                     'workshop' => $order->workshop->latitude !== null ? ['latitude' => (float) $order->workshop->latitude, 'longitude' => (float) $order->workshop->longitude, 'radius' => $order->workshop->radius_meters] : null,
-                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)]),
+                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)])
+                        ->concat($located->map(fn ($evidence) => ['latitude' => (float) $evidence->latitude, 'longitude' => (float) $evidence->longitude, 'label' => __('Photo').' · '.$evidence->type->label().' · '.$local($evidence->device_date)]))->values(),
                 ]) }}"></div>
             @endif
             <ul class="list-group mb-3">
