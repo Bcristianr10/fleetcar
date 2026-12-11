@@ -24,7 +24,7 @@ class CalculateIndicators
 {
     public function __construct(private Notifier $notifier) {}
 
-    public function handle(CarbonImmutable $month): void
+    public function handle(CarbonImmutable $month, bool $notify = true): void
     {
         $period = $month->startOfMonth();
         $range = [$period, $period->endOfMonth()];
@@ -73,14 +73,14 @@ class CalculateIndicators
             }
         }
 
-        DB::transaction(function () use ($values, $period): void {
+        DB::transaction(function () use ($values, $period, $notify): void {
             foreach (Indicator::all() as $indicator) {
                 $indicator->indicatorValues()->whereDate('period', $period)->delete();
 
                 foreach ($values[$indicator->code] ?? [] as $row) {
                     $value = $indicator->indicatorValues()->create([...$row, 'period' => $period, 'value' => round((float) $row['value'], 2)]);
 
-                    if (! isset($row['vehicle_category']) && $indicator->threshold !== null && $value->value > $indicator->threshold) {
+                    if ($notify && ! isset($row['vehicle_category']) && $indicator->threshold !== null && $value->value > $indicator->threshold) {
                         $this->alert($indicator, $value, $period);
                     }
                 }

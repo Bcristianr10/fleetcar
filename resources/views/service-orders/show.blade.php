@@ -5,6 +5,13 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name.($order->site === \App\Enums\ServiceSiteEnum::Road ? ' · '.$order->site->label() : '')])
 
+        @if ($order->serviceRequest->is_retroactive)
+            <div class="alert alert-secondary d-flex align-items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>@lang('Historical record entered by :user.', ['user' => $order->serviceRequest->recordedBy?->name ?? '—'])</span>
+            </div>
+        @endif
+
         @if ($order->finished_at)
             <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
         @endif

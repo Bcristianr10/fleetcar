@@ -29,6 +29,7 @@ use App\Http\Controllers\InventoryAnalyticsController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OdometerReadingController;
+use App\Http\Controllers\PastServiceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ServiceOrderController;
@@ -144,6 +145,11 @@ Route::middleware('auth')->group(function (): void {
         Route::post('sync-conflicts/{operation}/discard', 'discard')->name('sync-conflicts.discard');
     });
 
+    // Antes que service-orders/{order}, para que "past" no se lea como una orden.
+    Route::middleware($can(PermissionsEnum::RegisterPastServices))->controller(PastServiceController::class)->group(function (): void {
+        Route::get('service-orders/past/create', 'create')->name('service-orders.past.create');
+        Route::post('service-orders/past', 'store')->name('service-orders.past.store');
+    });
     Route::middleware($can(PermissionsEnum::ViewServiceOrders))->controller(ServiceOrderController::class)->group(function (): void {
         Route::get('service-orders', 'index')->name('service-orders.index');
         Route::get('service-orders/{order}', 'show')->name('service-orders.show');

@@ -860,5 +860,12 @@
     "From": "Desde",
     "To": "Hasta",
     "Mark parts as high rotation in the item catalog.": "Marca los repuestos de alta rotación en el catálogo de artículos.",
-    "High rotation part": "Repuesto de alta rotación"
+    "High rotation part": "Repuesto de alta rotación",
+    "That workshop does not serve the company of the equipment.": "Ese taller no atiende a la empresa del equipo.",
+    "Register past service": "Registrar servicio pasado",
+    "It is saved as closed. Stock is not changed and no overdue alerts are sent.": "Se guarda como cerrado. No cambia el inventario ni se envían alertas vencidas.",
+    "Minutes worked": "Minutos trabajados",
+    "Materials and other costs": "Materiales y otros costos",
+    "Historical": "Histórico",
+    "Historical record entered by :user.": "Registro histórico ingresado por :user."
 }

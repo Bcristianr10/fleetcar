@@ -2,7 +2,8 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Service orders')])
+        @include('partials.page-header', ['title' => __('Service orders')] + (auth()->user()->can(\App\Enums\PermissionsEnum::RegisterPastServices->value)
+            ? ['actionUrl' => route('service-orders.past.create'), 'actionLabel' => __('Register past service'), 'actionIcon' => 'fa-clock-rotate-left', 'actionOutline' => true] : []))
         @include('partials.since-filter')
         @include('partials.category-filter')
 
@@ -58,6 +59,9 @@
                                             <i class="fa-solid {{ $order ? 'fa-screwdriver-wrench' : 'fa-shield-halved' }} me-1"></i>
                                             {{ $order ? ($order->finished_at && $order->status === \App\Enums\ServiceOrderStatusEnum::InProgress ? __('Finished') : $order->status->label()) : __('Warranty') }}
                                         </span>
+                                        @if ($serviceRequest->is_retroactive)
+                                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-clock-rotate-left me-1"></i>@lang('Historical')</span>
+                                        @endif
                                     </td>
                                     <td class="d-none d-md-table-cell">{{ $serviceRequest->type->label() }}</td>
                                     <td class="d-none d-md-table-cell">{{ $serviceRequest->mechanic->name }}</td>

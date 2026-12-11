@@ -34,11 +34,11 @@ class MaintenanceSchedule
     }
 
     /** Al cerrar una orden, los planes de sus trabajos quedan cumplidos. */
-    public function complete(ServiceOrder $order, CarbonInterface $at): void
+    public function complete(ServiceOrder $order, CarbonInterface $at): Collection
     {
         $request = $order->serviceRequest;
 
-        MaintenancePlan::where('vehicle_id', $request->vehicle_id)
+        return MaintenancePlan::where('vehicle_id', $request->vehicle_id)
             ->whereIn('job_type_id', $order->labors()->pluck('job_type_id'))->get()
             // Un registro antiguo no retrocede un mantenimiento más reciente.
             ->filter(fn (MaintenancePlan $plan): bool => $plan->last_done_on === null || $plan->last_done_on->toDateString() <= $at->toDateString())
