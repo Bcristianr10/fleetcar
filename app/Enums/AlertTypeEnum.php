@@ -24,6 +24,7 @@ enum AlertTypeEnum: string
     case NotificationFailed = 'NOTIFICATION_FAILED';
     case LoanDueSoon = 'LOAN_DUE_SOON';
     case LoanOverdue = 'LOAN_OVERDUE';
+    case MaintenanceDue = 'MAINTENANCE_DUE';
     case Test = 'TEST';
 
     /** Nombre guardado en la base (en inglés; se traduce al mostrar). */
@@ -49,6 +50,7 @@ enum AlertTypeEnum: string
             self::NotificationFailed => 'Notification could not be sent',
             self::LoanDueSoon => 'Loaned equipment due soon',
             self::LoanOverdue => 'Loaned equipment overdue',
+            self::MaintenanceDue => 'Preventive maintenance due',
             self::Test => 'Test notification',
         };
     }
@@ -68,6 +70,7 @@ enum AlertTypeEnum: string
         return match ($this) {
             self::PartReplacement => 15,
             self::LoanDueSoon => 3,
+            self::MaintenanceDue => 7,
             self::BatchExpiration, self::WarrantyExpiration => 30,
             default => 0,
         };

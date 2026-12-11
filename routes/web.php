@@ -5,6 +5,7 @@ use App\Enums\PortalGroupEnum;
 use App\Enums\PortalSectionEnum;
 use App\Http\Controllers\AssetLoanController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\MaintenanceController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\StockAdjustmentController;
 use App\Enums\RolesEnum;
@@ -91,6 +92,17 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewAssetLoans))->controller(AssetLoanController::class)->group(function (): void {
         Route::get('asset-loans', 'index')->name('asset-loans.index');
         Route::get('asset-loans/{loan}', 'show')->name('asset-loans.show');
+    });
+    Route::middleware($can(PermissionsEnum::ViewMaintenanceCalendar))->controller(MaintenanceController::class)->group(function (): void {
+        Route::get('maintenance', 'index')->name('maintenance.index');
+        Route::get('maintenance/plans', 'list')->name('maintenance.plans');
+    });
+    Route::middleware($can(PermissionsEnum::ManageMaintenancePlans))->controller(MaintenanceController::class)->group(function (): void {
+        Route::get('maintenance/plans/create', 'create')->name('maintenance.create');
+        Route::post('maintenance/plans', 'store')->name('maintenance.store');
+        Route::get('maintenance/plans/{plan}/edit', 'edit')->name('maintenance.edit');
+        Route::put('maintenance/plans/{plan}', 'update')->name('maintenance.update');
+        Route::delete('maintenance/plans/{plan}', 'destroy')->name('maintenance.destroy');
     });
     Route::get('vehicles', [CatalogController::class, 'index'])->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.index');
     Route::get('vehicles/{vehicle}/history', VehicleHistoryController::class)->middleware($can(PermissionsEnum::ViewVehicles))->name('vehicles.history');

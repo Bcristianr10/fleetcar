@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\AlertStatusEnum;
+use App\Models\Alert;
+use App\Models\MaintenancePlan;
+use App\Models\ServiceOrder;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+
+/** Fechas del mantenimiento preventivo: por días, por uso del equipo, o lo que llegue primero. */
+class MaintenanceSchedule
+{
+    /** Recalcula la próxima fecha; el uso se proyecta con el promedio diario del equipo. */
+    public function refresh(MaintenancePlan $plan): void
+    {
+        $vehicle = $plan->vehicle()->first();
+        $daily = (float) $vehicle->average_daily_km;
+        $remaining = $plan->interval_meter ? (int) $plan->last_done_meter + $plan->interval_meter - $vehicle->current_km : null;
+
+        $next = collect([
+            $plan->interval_days ? CarbonImmutable::parse($plan->last_done_on ?? today())->addDays($plan->interval_days) : null,
+            match (true) {
+                $remaining === null => null,
+                $remaining <= 0 => CarbonImmutable::today(),
+                $daily > 0 => CarbonImmutable::today()->addDays((int) floor($remaining / $daily)),
+                default => null,
+            },
+        ])->filter()->min();
+
+        $plan->update(['next_due_on' => $next]);
+    }
+
+    /** Al cerrar una orden, los planes de sus trabajos quedan cumplidos. */
+    public function complete(ServiceOrder $order, CarbonInterface $at): void
+    {
+        $request = $order->serviceRequest;
+
+        MaintenancePlan::where('vehicle_id', $request->vehicle_id)
+            ->whereIn('job_type_id', $order->labors()->pluck('job_type_id'))->get()
+            // Un registro antiguo no retrocede un mantenimiento más reciente.
+            ->filter(fn (MaintenancePlan $plan): bool => $plan->last_done_on === null || $plan->last_done_on->toDateString() <= $at->toDateString())
+            ->each(function (MaintenancePlan $plan) use ($request, $at): void {
+                $plan->update(['last_done_on' => $at->toDateString(), 'last_done_meter' => $request->mileage]);
+                $request->update(['maintenance_plan_id' => $plan->id]);
+                $this->closeAlerts($plan, AlertStatusEnum::Handled);
+                $this->refresh($plan);
+            });
+    }
+
+    public function closeAlerts(MaintenancePlan $plan, AlertStatusEnum $status): void
+    {
+        Alert::where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
+            ->whereIn('status', [AlertStatusEnum::Scheduled, AlertStatusEnum::Triggered])
+            ->update(['status' => $status, 'handled_at' => now()]);
+    }
+
+    /**
+     * Fechas en que cada plan cae dentro del mes. Lo atrasado se muestra en el mes actual.
+     *
+     * @param  Collection<int, MaintenancePlan>  $plans  con su vehículo cargado
+     * @return Collection<int, array{date: CarbonImmutable, plan: MaintenancePlan, overdue: bool}>
+     */
+    public function month(Collection $plans, CarbonImmutable $month): Collection
+    {
+        $today = CarbonImmutable::today();
+        $end = $month->endOfMonth();
+
+        return $plans->flatMap(function (MaintenancePlan $plan) use ($month, $end, $today): array {
+            if ($plan->next_due_on === null) {
+                return [];
+            }
+
+            $date = CarbonImmutable::parse($plan->next_due_on);
+            $rows = [];
+
+            if ($date->lt($today)) {
+                if ($month->isSameMonth($today)) {
+                    $rows[] = ['date' => $date, 'plan' => $plan, 'overdue' => true];
+                }
+
+                // Las siguientes se proyectan como si se hiciera hoy.
+                $date = $today;
+            }
+
+            $step = $this->stepDays($plan);
+
+            if ($rows !== [] && $step !== null) {
+                $date = $date->addDays($step);
+            }
+
+            while ($date->lte($end)) {
+                if ($date->gte($month) && ! ($rows !== [] && $rows[0]['date']->equalTo($date))) {
+                    $rows[] = ['date' => $date, 'plan' => $plan, 'overdue' => false];
+                }
+
+                if ($step === null) {
+                    break;
+                }
+
+                $date = $date->addDays($step);
+            }
+
+            return $rows;
+        })->sortBy('date')->values();
+    }
+
+    private function stepDays(MaintenancePlan $plan): ?int
+    {
+        $daily = (float) $plan->vehicle->average_daily_km;
+
+        return collect([
+            $plan->interval_days,
+            $plan->interval_meter && $daily > 0 ? max(1, (int) floor($plan->interval_meter / $daily)) : null,
+        ])->filter()->min();
+    }
+}

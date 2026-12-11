@@ -7,6 +7,7 @@ use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\AssetLoan;
 use App\Models\Batch;
+use App\Models\MaintenancePlan;
 use App\Models\Vehicle;
 use App\Models\SystemSetting;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /** Tarea diaria: programa los vencimientos y dispara las alertas que llegaron a su fecha. */
 class TriggerAlerts
 {
-    public function __construct(private Notifier $notifier) {}
+    public function __construct(private Notifier $notifier, private MaintenanceSchedule $maintenance) {}
 
     public function handle(): int
     {
@@ -58,10 +59,27 @@ class TriggerAlerts
 
         $this->scheduleMileageWarranties($warranties);
         $this->scheduleLoans();
+        $this->scheduleMaintenance();
 
         Vehicle::whereBetween('warranty_until_date', [today()->toDateString(), today()->addDays((int) $warranties->lead_days)->endOfDay()])->get()
             ->each(fn (Vehicle $vehicle) => $this->schedule($warranties, $vehicle, $vehicle->warranty_until_date, __('The warranty of :plate ends on :date.', [
                 'plate' => $vehicle->plate, 'date' => $vehicle->warranty_until_date->format('d/m/Y'),
+            ])));
+    }
+
+    /** Un aviso por ciclo de cada plan, aunque la fecha proyectada se mueva con el uso. */
+    private function scheduleMaintenance(): void
+    {
+        $type = $this->notifier->type(AlertTypeEnum::MaintenanceDue);
+        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->where('active', true)->get();
+        // Las fechas por uso cambian con las lecturas nuevas.
+        $plans->each(fn (MaintenancePlan $plan) => $this->maintenance->refresh($plan));
+
+        $plans->filter(fn (MaintenancePlan $plan): bool => $plan->next_due_on?->lte(today()->addDays((int) $type->lead_days)) ?? false)
+            ->reject(fn (MaintenancePlan $plan): bool => $type->alerts()->where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
+                ->where('status', '!=', AlertStatusEnum::Cancelled)->whereDate('created_on', '>', $plan->last_done_on ?? '1970-01-01')->exists())
+            ->each(fn (MaintenancePlan $plan) => $this->schedule($type, $plan, $plan->next_due_on, __(':plate needs ":job" on :date.', [
+                'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'date' => $plan->next_due_on->format('d/m/Y'),
             ])));
     }
 

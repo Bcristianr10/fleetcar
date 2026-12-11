@@ -52,6 +52,7 @@ class Alert extends Model
             'vehicles' => [PermissionsEnum::ViewVehicles],
             'indicators' => [PermissionsEnum::ViewIndicators, PermissionsEnum::ExecuteServiceOrders],
             'asset_loans' => [PermissionsEnum::ViewAssetLoans],
+            'maintenance_plans' => [PermissionsEnum::ViewMaintenanceCalendar],
             default => [],
         };
 
@@ -86,6 +87,7 @@ class Alert extends Model
             'batches' => route('inventory.index'),
             'vehicles' => Vehicle::find($this->entity_id) ? route('vehicles.history', $this->entity_id) : null,
             'indicators' => route('indicators.index'),
+            'maintenance_plans' => route('maintenance.index'),
             'asset_loans' => AssetLoan::find($this->entity_id) ? route('asset-loans.show', $this->entity_id) : null,
         };
     }

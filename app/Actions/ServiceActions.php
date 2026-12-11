@@ -37,7 +37,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control, private Notifier $notifier) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance) {}
 
     /** Orden interna para un vehículo sin garantía. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
@@ -221,6 +221,7 @@ class ServiceActions
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
         $this->schedulePartAlerts($order, $lines, $at);
+        $this->maintenance->complete($order, $at);
 
         ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
     }
