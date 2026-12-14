@@ -23,4 +23,4 @@
 `ServiceActions`, `WarrantyApprovalController`, `RegisterPastService`. Pantallas `/warranty-approvals` y `/service-orders/past/create`.
 
 ## Carga masiva desde Excel
-`php artisan db:seed --class=HistorySeeder` lee `storage/app/private/import/repairs.xlsx` y `program.xlsx` (fuera de git). Se puede repetir sin duplicar, no mueve inventario ni envía avisos. Los repuestos usados van a `historical_part_usages` y cuentan en la rotación. Los supuestos están en el comentario de la clase.
+En **Administración → Carga inicial** (solo administrador) se suben el archivo de reparaciones y el de programa de mantenimiento (`ImportHistory`). Los archivos no se guardan. Se puede repetir sin duplicar, no mueve inventario ni envía avisos. Los repuestos usados van a `historical_part_usages` y cuentan en la rotación. Los supuestos están en el comentario de la clase. Lo ya cargado no se actualiza al volver a subir un archivo: solo entra lo nuevo.

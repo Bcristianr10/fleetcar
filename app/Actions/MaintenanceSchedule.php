@@ -106,7 +106,7 @@ class MaintenanceSchedule
     /** Un plan vencido por datos antiguos queda con un aviso ya atendido, para que no se dispare. */
     public function silenceOverdue(MaintenancePlan $plan): void
     {
-        if (! $plan->next_due_on?->lt(today())) {
+        if (! $plan->next_due_on?->lt(today()) || Alert::where(['entity' => $plan->getTable(), 'entity_id' => $plan->id, 'status' => AlertStatusEnum::Handled])->whereDate('due_on', $plan->next_due_on)->exists()) {
             return;
         }
 

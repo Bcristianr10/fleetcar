@@ -29,6 +29,7 @@ enum PortalSectionEnum: string
     case Inventory = 'inventory';
     case Transfers = 'transfers';
     case Finance = 'finance';
+    case InitialLoad = 'initial-load';
     case Analytics = 'analytics';
     // Grupo Decisiones.
     case Approvals = 'approvals';
@@ -72,6 +73,7 @@ enum PortalSectionEnum: string
             self::Receipts => __('Receipts'),
             self::Transfers => __('Transfers'),
             self::Finance => __('Finance'),
+            self::InitialLoad => __('Initial load'),
             self::Analytics => __('Rotation'),
             self::Suppliers => __('Suppliers'),
             self::Items => __('Items'),
@@ -111,6 +113,7 @@ enum PortalSectionEnum: string
             self::Receipts => 'fa-truck-ramp-box',
             self::Transfers => 'fa-right-left',
             self::Finance => 'fa-file-invoice-dollar',
+            self::InitialLoad => 'fa-file-import',
             self::Analytics => 'fa-chart-column',
             self::Suppliers => 'fa-handshake',
             self::Items => 'fa-gears',
@@ -139,7 +142,7 @@ enum PortalSectionEnum: string
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance, self::Analytics => PortalGroupEnum::Purchasing,
             self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
-            self::Users, self::Roles, self::Permissions, self::Settings => PortalGroupEnum::Administration,
+            self::Users, self::Roles, self::Permissions, self::Settings, self::InitialLoad => PortalGroupEnum::Administration,
             self::Vehicles, self::Maintenance, self::AssetLoans => PortalGroupEnum::Fleet,
             default => null,
         };
@@ -160,6 +163,7 @@ enum PortalSectionEnum: string
             self::Inventory => __('Available stock by batch and workshop.'),
             self::Transfers => __('Move stock between workshops.'),
             self::Finance => __('Credit purchases for the month-end cut-off.'),
+            self::InitialLoad => __('Load the history from Excel.'),
             self::Analytics => __('How parts move through the workshops.'),
             self::Suppliers => __('Who you buy from.'),
             self::Items => __('Supplies and parts.'),
@@ -213,7 +217,7 @@ enum PortalSectionEnum: string
             self::Checklists => PermissionsEnum::ManageChecklists,
             self::Users => PermissionsEnum::ViewUsers,
             // Solo para el administrador.
-            self::ActivityLog, self::AlertTypes, self::NotificationTemplates, self::Roles, self::Permissions, self::Settings => null,
+            self::ActivityLog, self::AlertTypes, self::NotificationTemplates, self::Roles, self::Permissions, self::Settings, self::InitialLoad => null,
         };
     }
 

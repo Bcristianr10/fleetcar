@@ -25,6 +25,7 @@ use App\Http\Controllers\FieldController;
 use App\Http\Controllers\FinanceReportController;
 use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IndicatorController;
+use App\Http\Controllers\InitialLoadController;
 use App\Http\Controllers\InventoryAnalyticsController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NotificationController;
@@ -222,6 +223,8 @@ Route::middleware('auth')->group(function (): void {
             });
         }
 
+        Route::get('initial-load', [InitialLoadController::class, 'index'])->name('initial-load.index');
+        Route::post('initial-load', [InitialLoadController::class, 'store'])->name('initial-load.store');
         Route::get('roles/create', [AdminController::class, 'create'])->name('roles.create');
         Route::post('roles', [AdminController::class, 'store'])->name('roles.store');
         Route::delete('roles/{id}', [AdminController::class, 'destroy'])->name('roles.destroy');

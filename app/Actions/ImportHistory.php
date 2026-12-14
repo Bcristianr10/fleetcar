@@ -1,9 +1,7 @@
 <?php
 
-namespace Database\Seeders;
+namespace App\Actions;
 
-use App\Actions\CalculateIndicators;
-use App\Actions\MaintenanceSchedule;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\MeterTypeEnum;
@@ -21,22 +19,22 @@ use App\Models\Vehicle;
 use App\Models\Workshop;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use OpenSpout\Reader\XLSX\Reader;
 use Ramsey\Uuid\Uuid;
-use RuntimeException;
+use Throwable;
 
 /**
- * Carga el histórico de Excel: storage/app/private/import/repairs.xlsx y program.xlsx.
+ * Carga inicial del histórico a partir de los dos archivos de Excel (programa y reparaciones).
  * Se puede repetir: lo ya cargado no se duplica. No mueve inventario ni envía avisos.
  *
  * Supuestos: las placas del programa son mulas; si una placa cambia de tipo o de empresa vale el
  * registro más reciente; "Supply Truck" es equipo liviano; sin empresa conocida, PTYSS; Truck Park
  * es el taller propio y Cardoze & Lindo queda anotado en la orden.
  */
-class HistorySeeder extends Seeder
+class ImportHistory
 {
     private const string PREVENTIVE_SERVICE = 'Mantenimiento preventivo';
 
@@ -65,17 +63,21 @@ class HistorySeeder extends Seeder
 
     private Workshop $workshop;
 
-    public function run(): void
+    public function __construct(private MaintenanceSchedule $schedule, private CalculateIndicators $indicators) {}
+
+    /** @return array{vehicles: int, orders: int, parts: int, rejected: list<string>} */
+    public function handle(string $programPath, string $repairsPath, User $user): array
     {
-        $this->call([RolesAndPermissionsSeeder::class, SystemSettingSeeder::class, CatalogSeeder::class]);
+        $this->rejected = $this->vehicles = $this->items = $this->orderByRepair = [];
 
-        $program = $this->sheet('program.xlsx', 'CONTROL');
-        $repairs = $this->sheet('repairs.xlsx', 'REPARACION PTYSS');
-        $details = $this->sheet('repairs.xlsx', 'Mantenimiento');
+        $program = $this->sheet($programPath, 'CONTROL', 'program');
+        $repairs = $this->sheet($repairsPath, 'REPARACION PTYSS', 'repairs');
+        $details = $this->sheet($repairsPath, 'Mantenimiento', 'repairs');
 
-        DB::transaction(function () use ($program, $repairs, $details): void {
+        DB::transaction(function () use ($program, $repairs, $details, $user): void {
             $this->mechanic = User::firstOrCreate(['email' => 'historico@fleetcar.local'], ['name' => 'Histórico', 'active' => false, 'is_internal' => true]);
             $this->workshop = Workshop::firstOrCreate(['name' => 'Truck Park'], ['radius_meters' => 200, 'tolerance_meters' => 50, 'requires_location' => false]);
+            $user->workshops()->syncWithoutDetaching([$this->workshop->id]);
 
             $job = fn (string $name): JobType => JobType::firstOrCreate(['name' => $name], ['flat_rate' => 0]);
             $service = $job(self::PREVENTIVE_SERVICE);
@@ -94,56 +96,66 @@ class HistorySeeder extends Seeder
         });
 
         $this->recalculateIndicators();
-        $this->call(AdminUserSeeder::class);
 
-        $this->command?->info(sprintf('Vehículos: %d. Órdenes históricas: %d. Repuestos: %d líneas.', Vehicle::count(), ServiceOrder::whereRelation('serviceRequest', 'is_retroactive', true)->count(), HistoricalPartUsage::count()));
-        collect($this->rejected)->each(fn (string $line) => $this->command?->warn($line));
+        return [
+            'vehicles' => count($this->vehicles),
+            'orders' => ServiceOrder::whereRelation('serviceRequest', 'is_retroactive', true)->count(),
+            'parts' => HistoricalPartUsage::count(),
+            'rejected' => $this->rejected,
+        ];
     }
 
-    /** @return Collection<int, array<string, mixed>> filas indexadas por número, con el encabezado como clave */
-    private function sheet(string $file, string $name): Collection
+    /**
+     * @param  string  $field  campo del formulario al que se asigna el error
+     * @return Collection<int, array<string, mixed>> filas indexadas por número, con el encabezado como clave
+     */
+    private function sheet(string $path, string $name, string $field): Collection
     {
-        $path = storage_path("app/private/import/{$file}");
-        throw_unless(is_file($path), RuntimeException::class, "Falta {$path}");
-
-        $reader = new Reader;
-        $reader->open($path);
         $rows = collect();
 
-        foreach ($reader->getSheetIterator() as $sheet) {
-            if ($sheet->getName() !== $name) {
-                continue;
-            }
+        try {
+            $reader = new Reader;
+            $reader->open($path);
 
-            $header = null;
-
-            foreach ($sheet->getRowIterator() as $number => $row) {
-                $values = array_map(fn (mixed $value): mixed => is_string($value) ? trim(preg_replace('/\s+/u', ' ', $value)) : $value, $row->toArray());
-
-                if ($header === null) {
-                    $header = array_map(fn (mixed $value): string => mb_strtoupper((string) $value), $values);
-
+            foreach ($reader->getSheetIterator() as $sheet) {
+                if ($sheet->getName() !== $name) {
                     continue;
                 }
 
-                $assoc = [];
+                $header = null;
 
-                foreach ($header as $index => $title) {
-                    $title === '' || $assoc[$title] = $values[$index] ?? '';
-                }
+                foreach ($sheet->getRowIterator() as $number => $row) {
+                    $values = array_map(fn (mixed $value): mixed => is_string($value) ? trim(preg_replace('/\s+/u', ' ', $value)) : $value, $row->toArray());
 
-                if (array_filter($assoc, fn (mixed $value): bool => $value !== '') !== []) {
-                    $rows->put($number, $assoc);
+                    if ($header === null) {
+                        $header = array_map(fn (mixed $value): string => mb_strtoupper((string) $value), $values);
+
+                        continue;
+                    }
+
+                    $assoc = [];
+
+                    foreach ($header as $index => $title) {
+                        $title === '' || $assoc[$title] = $values[$index] ?? '';
+                    }
+
+                    if (array_filter($assoc, fn (mixed $value): bool => $value !== '') !== []) {
+                        $rows->put($number, $assoc);
+                    }
                 }
             }
+
+            $reader->close();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            throw ValidationException::withMessages([$field => __('The file is not a valid Excel workbook.')]);
         }
 
-        $reader->close();
-        throw_if($rows->isEmpty(), RuntimeException::class, "La hoja {$name} de {$file} no tiene datos.");
+        throw_if($rows->isEmpty(), ValidationException::withMessages([$field => __('The sheet ":name" is missing or empty.', ['name' => $name])]));
 
         return $rows;
     }
-
     /** Busca la columna por el comienzo de su título. */
     private function value(array $row, string $column): mixed
     {
@@ -317,7 +329,7 @@ class HistorySeeder extends Seeder
             $job = $isService ? $service : $corrective;
 
             $order = ServiceOrder::with('serviceRequest')
-                ->whereHas('serviceRequest', fn ($query) => $query->where('vehicle_id', $vehicle->id)->whereDate('date', $at->toDateString()))
+                ->whereHas('serviceRequest', fn ($query) => $query->where('vehicle_id', $vehicle->id)->where('is_retroactive', true)->whereDate('date', $at->toDateString()))
                 ->first();
 
             if ($order) {
@@ -354,6 +366,8 @@ class HistorySeeder extends Seeder
 
     private function loadParts(Collection $details): void
     {
+        $occurrences = [];
+
         foreach ($details as $number => $row) {
             $name = (string) $this->value($row, 'INSUMOS');
             $quantity = (float) $this->value($row, 'CANTIDAD');
@@ -371,7 +385,10 @@ class HistorySeeder extends Seeder
                 continue;
             }
 
-            HistoricalPartUsage::firstOrCreate(['source_ref' => "detail:{$number}"], [
+            $key = "{$this->value($row, 'ID')}|{$vehicle->plate}|{$at->toDateString()}|".mb_strtolower($name);
+            $occurrences[$key] = ($occurrences[$key] ?? 0) + 1;
+
+            HistoricalPartUsage::firstOrCreate(['source_ref' => md5("{$key}|{$occurrences[$key]}")], [
                 'vehicle_id' => $vehicle->id,
                 'item_id' => $this->item($name)->id,
                 'service_order_id' => $this->orderByRepair[(string) $this->value($row, 'ID')] ?? null,
@@ -428,19 +445,17 @@ class HistorySeeder extends Seeder
     /** @param  array<int, array{at: CarbonImmutable, mileage: int}>  $lastService */
     private function updatePlans(JobType $service, array $lastService): void
     {
-        $schedule = app(MaintenanceSchedule::class);
-
         MaintenancePlan::where('job_type_id', $service->id)->whereNotNull('vehicle_id')->get()
-            ->each(function (MaintenancePlan $plan) use ($lastService, $schedule): void {
+            ->each(function (MaintenancePlan $plan) use ($lastService): void {
                 $last = $lastService[$plan->vehicle_id] ?? null;
 
-                if ($last === null) {
+                if ($last === null || $plan->serviceRequests()->where('is_retroactive', false)->exists()) {
                     return;
                 }
 
                 $plan->update(['last_done_on' => $last['at']->toDateString(), 'last_done_meter' => $last['mileage'] ?: $plan->vehicle->current_km]);
-                $schedule->refresh($plan);
-                $schedule->silenceOverdue($plan);
+                $this->schedule->refresh($plan);
+                $this->schedule->silenceOverdue($plan);
             });
     }
 
@@ -448,6 +463,6 @@ class HistorySeeder extends Seeder
     {
         ServiceOrder::whereNotNull('finished_at')->get()
             ->map(fn (ServiceOrder $order): string => $order->finished_at->format('Y-m'))->unique()
-            ->each(fn (string $month) => app(CalculateIndicators::class)->handle(CarbonImmutable::createFromFormat('!Y-m', $month), notify: false));
+            ->each(fn (string $month) => $this->indicators->handle(CarbonImmutable::createFromFormat('!Y-m', $month), notify: false));
     }
 }

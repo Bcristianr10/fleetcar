@@ -879,5 +879,18 @@
     "This plan follows its category. To change the frequency, edit the category plan, or create a plan for this equipment alone.": "Este plan sigue a su categoría. Para cambiar la frecuencia, edita el plan de la categoría o crea un plan solo para este equipo.",
     "A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.": "El plan de un equipo reemplaza al de la categoría para el mismo trabajo. El plan de una categoría aplica a todos los equipos de esa categoría.",
     "Notes": "Notas",
-    "Parts from the historical record": "Repuestos del registro histórico"
+    "Parts from the historical record": "Repuestos del registro histórico",
+    "The file is not a valid Excel workbook.": "El archivo no es un libro de Excel válido.",
+    "The sheet \":name\" is missing or empty.": "La hoja \":name\" no está o está vacía.",
+    "Initial load": "Carga inicial",
+    "Load the history from Excel.": "Carga el histórico desde Excel.",
+    "Repair report": "Reporte de reparaciones",
+    "Maintenance program": "Programa de mantenimiento",
+    "Loaded: :vehicles equipment, :orders historical orders and :parts part lines.": "Cargado: :vehicles equipos, :orders órdenes históricas y :parts líneas de repuestos.",
+    "Upload the two Excel files to create equipment, historical orders and used parts.": "Sube los dos archivos de Excel para crear equipos, órdenes históricas y repuestos usados.",
+    "Load the history now?": "¿Cargar el histórico ahora?",
+    "Load": "Cargar",
+    "Sheets \":sheets\".": "Hojas \":sheets\".",
+    "It can take a minute. Stock is not changed and no alerts are sent. Uploading again only adds what is new.": "Puede tardar un minuto. No cambia el inventario ni envía alertas. Volver a subir solo agrega lo nuevo.",
+    "Rows that were not loaded": "Filas que no se cargaron"
 }
