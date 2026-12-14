@@ -905,5 +905,10 @@
     "Engines used by tractor units.": "Motores de los cabezales.",
     "Completed": "Realizados",
     "View order": "Ver orden",
-    "Upcoming work": "Programados"
+    "Upcoming work": "Programados",
+    "On schedule": "Al día",
+    "Active plans": "Planes activos",
+    "Category plans": "Planes por categoría",
+    "By equipment": "Por equipo",
+    "By category": "Por categoría"
 }
