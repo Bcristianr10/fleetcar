@@ -899,5 +899,8 @@
     "Operational status": "Estado operativo",
     "Engine type": "Tipo de motor",
     "Chassis number": "Número de chasis",
-    "Fleet status": "Estado de la flota"
+    "Fleet status": "Estado de la flota",
+    "Engine types": "Tipos de motor",
+    "Manage engine types": "Gestionar tipos de motor",
+    "Engines used by tractor units.": "Motores de los cabezales."
 }

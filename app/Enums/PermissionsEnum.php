@@ -20,6 +20,7 @@ enum PermissionsEnum: string
     case ViewVehicles = 'view-vehicles';
     case ManageVehicles = 'manage-vehicles';
     case ManageJobTypes = 'manage-job-types';
+    case ManageEngineTypes = 'manage-engine-types';
     case ManageChecklists = 'manage-checklists';
     case ViewIndicators = 'view-indicators';
     case ManageIndicators = 'manage-indicators';
@@ -64,6 +65,7 @@ enum PermissionsEnum: string
             self::ViewVehicles => __('View vehicles'),
             self::ManageVehicles => __('Manage vehicles'),
             self::ManageJobTypes => __('Manage job types'),
+            self::ManageEngineTypes => __('Manage engine types'),
             self::ManageChecklists => __('Manage checklists'),
             self::ViewIndicators => __('View indicators'),
             self::ManageIndicators => __('Manage indicator thresholds'),

@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
-use App\Enums\EngineTypeEnum;
 use App\Enums\OperationalStatusEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\PortalSectionEnum;
 use App\Models\ActivityLog;
 use App\Models\Company;
+use App\Models\EngineType;
 use App\Models\Item;
 use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
@@ -123,10 +123,10 @@ class ImportController extends Controller
 
         $status = collect(OperationalStatusEnum::cases())->first(fn (OperationalStatusEnum $status): bool => in_array(mb_strtolower((string) $row['operational_status']), [mb_strtolower($status->value), mb_strtolower($status->label())], true));
         $row['operational_status'] = $status?->value ?? $row['operational_status'] ?? OperationalStatusEnum::Operative->value;
-        $row['engine_type'] = $row['engine_type'] ? mb_strtoupper($row['engine_type']) : null;
+        $row['engine_type_id'] = $row['engine_type'] ? EngineType::findByName($row['engine_type'])?->id ?? 0 : null;
 
         $data = Validator::make($row, [
-            'engine_type' => ['nullable', Rule::enum(EngineTypeEnum::class)],
+            'engine_type_id' => ['nullable', 'exists:engine_types,id'],
             'chassis_number' => ['nullable', 'string', 'max:20'],
             'operational_status' => ['required', Rule::enum(OperationalStatusEnum::class)],
             'category' => ['nullable', Rule::enum(AssetCategoryEnum::class)],
@@ -137,7 +137,7 @@ class ImportController extends Controller
             'current_km' => ['required', 'integer', 'min:0', 'max:4000000000'],
             'warranty_until_date' => ['nullable', 'date_format:Y-m-d'],
             'warranty_until_km' => ['nullable', 'integer', 'min:0', 'max:4000000000'],
-        ], attributes: ['plate' => __('Plate'), 'company_id' => __('Company'), 'current_km' => __('Current meter reading'), 'category' => __('Category')])->validate();
+        ], attributes: ['engine_type_id' => __('Engine type'), 'plate' => __('Plate'), 'company_id' => __('Company'), 'current_km' => __('Current meter reading'), 'category' => __('Category')])->validate();
 
         return Vehicle::where('plate', $data['plate'])->exists() ? null : Vehicle::create($data);
     }

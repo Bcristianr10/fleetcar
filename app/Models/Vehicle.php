@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Actions\MaintenanceSchedule;
 use App\Enums\AssetCategoryEnum;
-use App\Enums\EngineTypeEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OperationalStatusEnum;
 use Carbon\CarbonInterface;
@@ -16,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type', 'chassis_number'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -38,7 +37,6 @@ class Vehicle extends Model
             'category' => AssetCategoryEnum::class,
             'meter_type' => MeterTypeEnum::class,
             'operational_status' => OperationalStatusEnum::class,
-            'engine_type' => EngineTypeEnum::class,
         ];
     }
 
@@ -61,7 +59,7 @@ class Vehicle extends Model
         // El motor solo aplica a cabezales.
         static::saving(function (self $vehicle): void {
             if ($vehicle->category !== AssetCategoryEnum::Tractor) {
-                $vehicle->engine_type = null;
+                $vehicle->engine_type_id = null;
             }
         });
 
@@ -70,6 +68,11 @@ class Vehicle extends Model
                 app(MaintenanceSchedule::class)->syncVehicle($vehicle);
             }
         });
+    }
+
+    public function engineType(): BelongsTo
+    {
+        return $this->belongsTo(EngineType::class, 'engine_type_id');
     }
 
     public function maintenancePlans(): HasMany

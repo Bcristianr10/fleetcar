@@ -5,7 +5,7 @@
 
 ## Ficha del equipo
 - **Estado operativo** (`operational_status`): operativo o inoperativo, se cambia en la ficha. "En taller" no se guarda: sale de tener una orden abierta, y manda sobre el estado en el tablero.
-- **Tipo de motor** (`engine_type`): solo para cabezales; al cambiar de categoría se borra.
+- **Tipo de motor** (`engine_type_id`): solo para cabezales; al cambiar de categoría se borra. La lista se mantiene en **Catálogos → Tipos de motor** (permiso `manage-engine-types`); uno en uso no se elimina, se desactiva.
 - **Número de chasis** (`chassis_number`): opcional.
 - El tablero muestra el estado de la flota a quien puede ver vehículos, con el filtro de categoría.
 - La importación por CSV admite las columnas `engine_type`, `chassis_number` y `operational_status`.

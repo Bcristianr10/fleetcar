@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
-use App\Enums\EngineTypeEnum;
 use App\Enums\OperationalStatusEnum;
 use App\Enums\PaymentTermsEnum;
 use App\Enums\CheckStageEnum;
@@ -19,6 +18,7 @@ use App\Models\AssetLoan;
 use App\Models\ChecklistTemplate;
 use App\Models\ChecklistTemplateItem;
 use App\Models\Company;
+use App\Models\EngineType;
 use App\Models\Item;
 use App\Models\JobType;
 use App\Models\Supplier;
@@ -46,7 +46,7 @@ class CatalogController extends Controller
         return view('catalogs.index', [
             'section' => $section,
             'records' => $section === PortalSectionEnum::Vehicles
-                ? Vehicle::ofCategory($request->query('category'))->orderBy('plate')->get()
+                ? Vehicle::with('engineType')->ofCategory($request->query('category'))->orderBy('plate')->get()
                 : $model::query()->orderBy('name')->get(),
             // Vehículos con una orden sin cerrar.
             'openOrders' => $section === PortalSectionEnum::Vehicles
@@ -192,6 +192,7 @@ class CatalogController extends Controller
             PortalSectionEnum::Workshops => Workshop::class,
             PortalSectionEnum::Vehicles => Vehicle::class,
             PortalSectionEnum::JobTypes => JobType::class,
+            PortalSectionEnum::EngineTypes => EngineType::class,
             PortalSectionEnum::Checklists => ChecklistTemplate::class,
         }, $section];
     }
@@ -242,7 +243,7 @@ class CatalogController extends Controller
                 'plate' => $field(__('Plate or code'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
                 'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
                 'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
-                'engine_type' => [...$field(__('Engine type'), 'select', ['nullable', Rule::enum(EngineTypeEnum::class)], ['' => '—'] + EngineTypeEnum::options()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
+                'engine_type_id' => [...$field(__('Engine type'), 'select', ['nullable', 'exists:engine_types,id'], ['' => '—'] + EngineType::where('active', true)->orWhere('id', $record->engine_type_id)->orderBy('name')->pluck('name', 'id')->all()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
                 'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
                 'operational_status' => $field(__('Operational status'), 'select', ['required', Rule::enum(OperationalStatusEnum::class)], OperationalStatusEnum::options()),
                 'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
@@ -251,6 +252,10 @@ class CatalogController extends Controller
                 ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true)]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
                 'warranty_until_km' => $integer(__('Warranty until (km or hours)')),
+            ],
+            PortalSectionEnum::EngineTypes => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('engine_types', 'name')->ignore($record->getKey())]),
+                'active' => $active,
             ],
             PortalSectionEnum::JobTypes => [
                 'name' => $name,

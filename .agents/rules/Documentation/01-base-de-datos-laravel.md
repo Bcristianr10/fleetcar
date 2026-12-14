@@ -580,7 +580,7 @@ Camión: km actual, promedio diario y garantía.
 | `meter_type` | VARCHAR(10) | no | KM, HOURS, NONE |
 | `description` | VARCHAR(150) | sí | |
 | `operational_status` | VARCHAR(15) | no | OPERATIVE (por defecto), INOPERATIVE; con índice |
-| `engine_type` | VARCHAR(20) | sí | INTERNATIONAL, FREELANDER, OTHER; solo cabezales |
+| `engine_type_id` | BIGINT UNSIGNED | sí | FK → `engine_types` (restrictOnDelete); solo cabezales |
 | `chassis_number` | VARCHAR(20) | sí | número de chasis interno |
 
 Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
@@ -607,6 +607,20 @@ $table->unsignedInteger('warranty_until_km')->nullable();
 - `partAlerts()` → `hasMany(PartAlert::class, 'vehicle_id')`
 - `odometerReadings()` → `hasMany(OdometerReading::class, 'vehicle_id')`
 - `indicatorValues()` → `hasMany(IndicatorValue::class, 'vehicle_id')`
+
+### `engine_types` — modelo `EngineType`
+
+Catálogo de motores de los cabezales.
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | no | PK |
+| `name` | VARCHAR(60) | no | único |
+| `active` | BOOLEAN | no | los inactivos no se ofrecen en equipos nuevos |
+
+**Relaciones Eloquent:**
+
+- `vehicles()` → `hasMany(Vehicle::class, 'engine_type_id')`
 
 ### `service_requests` — modelo `ServiceRequest`
 

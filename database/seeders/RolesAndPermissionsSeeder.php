@@ -37,6 +37,7 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ManageWorkshops->value,
             PermissionsEnum::ManageVehicles->value,
             PermissionsEnum::ManageJobTypes->value,
+            PermissionsEnum::ManageEngineTypes->value,
             PermissionsEnum::ManageChecklists->value,
             PermissionsEnum::ViewPurchaseOrders->value,
             PermissionsEnum::ManagePurchaseOrders->value,

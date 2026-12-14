@@ -3,13 +3,13 @@
 namespace App\Actions;
 
 use App\Enums\AssetCategoryEnum;
-use App\Enums\EngineTypeEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
 use App\Models\Company;
+use App\Models\EngineType;
 use App\Models\HistoricalPartUsage;
 use App\Models\Item;
 use App\Models\JobType;
@@ -250,7 +250,7 @@ class ImportHistory
         foreach ($info as $plate => $data) {
             $category = $data['category'] ?? null;
             $chassis = $data['chassis'] ?? null;
-            $engine = isset($data['engine']) ? (EngineTypeEnum::tryFrom(mb_strtoupper($data['engine'])) ?? EngineTypeEnum::Other) : null;
+            $engine = isset($data['engine']) ? $this->engine($data['engine']) : null;
 
             $vehicle = $this->vehicles[$plate] = Vehicle::firstOrCreate(['plate' => (string) $plate], [
                 'company_id' => $this->company($data['company'] ?? 'PTYSS')->id,
@@ -263,10 +263,17 @@ class ImportHistory
             $written = collect([$chassis ? "Chasis N° {$chassis}" : null, $data['engine'] ?? null])->filter()->implode(' · ');
             $vehicle->fill([
                 'chassis_number' => $vehicle->chassis_number ?? ($chassis ? mb_substr($chassis, 0, 20) : null),
-                'engine_type' => $vehicle->engine_type ?? $engine,
+                'engine_type_id' => $vehicle->engine_type_id ?? $engine?->id,
                 'description' => $vehicle->description === $written ? null : $vehicle->description,
             ])->save();
         }
+    }
+
+    private function engine(string $name): EngineType
+    {
+        $name = str($name)->lower()->limit(57)->ucfirst()->value();
+
+        return EngineType::findByName($name) ?? EngineType::create(['name' => $name]);
     }
 
     /** Crea la orden histórica si no existía y devuelve su id. */
