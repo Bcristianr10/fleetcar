@@ -111,6 +111,11 @@ class ServiceOrder extends Model
         return $this->hasMany(ServiceOrderLocationEvent::class, 'service_order_id');
     }
 
+    public function historicalPartUsages(): HasMany
+    {
+        return $this->hasMany(HistoricalPartUsage::class, 'service_order_id');
+    }
+
     public function materialReturns(): HasMany
     {
         return $this->hasMany(MaterialReturn::class, 'service_order_id');

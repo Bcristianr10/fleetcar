@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
-use App\Enums\AlertTypeEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\ServiceOrderStatusEnum;
@@ -25,7 +24,7 @@ use Illuminate\Support\Str;
  */
 class RegisterPastService
 {
-    public function __construct(private MaintenanceSchedule $maintenance, private Notifier $notifier, private CalculateIndicators $indicators) {}
+    public function __construct(private MaintenanceSchedule $maintenance, private CalculateIndicators $indicators) {}
 
     /** @param  array<string, mixed>  $data  ya validados */
     public function handle(array $data, User $recorder): ServiceOrder
@@ -113,28 +112,13 @@ class RegisterPastService
         }
     }
 
-    /** Si el plan queda vencido por la fecha antigua, se deja un aviso ya atendido para que no se dispare. */
     private function completeMaintenance(ServiceOrder $order, CarbonImmutable $at): void
     {
-        $type = $this->notifier->type(AlertTypeEnum::MaintenanceDue);
-
-        $this->maintenance->complete($order, $at)->each(function (MaintenancePlan $plan) use ($type): void {
+        $this->maintenance->complete($order, $at)->each(function (MaintenancePlan $plan): void {
             Alert::where(['entity' => $plan->getTable(), 'entity_id' => $plan->id, 'status' => AlertStatusEnum::Handled])
                 ->whereNull('handled_by')->whereDate('created_on', '>', $plan->last_done_on)
                 ->update(['status' => AlertStatusEnum::Cancelled]);
-
-            if ($plan->next_due_on?->lt(today())) {
-                Alert::create([
-                    'alert_type_id' => $type->id,
-                    'entity' => $plan->getTable(),
-                    'entity_id' => $plan->id,
-                    'message' => str(__(':plate needs ":job" on :date.', ['plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'date' => $plan->next_due_on->format('d/m/Y')]))->limit(497)->value(),
-                    'due_on' => $plan->next_due_on,
-                    'status' => AlertStatusEnum::Handled,
-                    'handled_at' => now(),
-                    'created_on' => now(),
-                ]);
-            }
+            $this->maintenance->silenceOverdue($plan);
         });
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HistoricalPartUsage;
 use App\Models\MaterialIssueLine;
 use App\Models\Stock;
 use App\Models\Workshop;
@@ -73,8 +74,13 @@ class InventoryAnalyticsController extends Controller
                 'vehicle' => $line->materialIssue->serviceOrder->serviceRequest->vehicle,
                 'quantity' => (float) $line->quantity - (float) $line->materialReturnLines->sum('quantity'),
             ])
-            ->filter(fn (array $line): bool => $line['quantity'] > 0);
-
+            ->filter(fn (array $line): bool => $line['quantity'] > 0)
+            ->concat(HistoricalPartUsage::with(['item', 'vehicle'])
+                ->whereDate('used_on', '>=', $from->toDateString())->whereDate('used_on', '<=', $to->toDateString())
+                ->when($highOnly, fn ($query) => $query->whereHas('item', fn ($query) => $query->where('is_high_rotation', true)))
+                ->when($category, fn ($query) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
+                ->get()
+                ->map(fn (HistoricalPartUsage $usage): array => ['item' => $usage->item, 'vehicle' => $usage->vehicle, 'quantity' => (float) $usage->quantity]));
         return $lines->groupBy(fn (array $line): int => $tab === 'equipment' ? $line['vehicle']->id : $line['item']->id)
             ->map(fn (Collection $group): array => $tab === 'equipment'
                 ? ['label' => $group->first()['vehicle']->plate, 'value' => $group->count(), 'unit' => __('changes')]

@@ -877,5 +877,7 @@
     "From category": "De la categoría",
     "Excluded": "Excluido",
     "This plan follows its category. To change the frequency, edit the category plan, or create a plan for this equipment alone.": "Este plan sigue a su categoría. Para cambiar la frecuencia, edita el plan de la categoría o crea un plan solo para este equipo.",
-    "A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.": "El plan de un equipo reemplaza al de la categoría para el mismo trabajo. El plan de una categoría aplica a todos los equipos de esa categoría."
+    "A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.": "El plan de un equipo reemplaza al de la categoría para el mismo trabajo. El plan de una categoría aplica a todos los equipos de esa categoría.",
+    "Notes": "Notas",
+    "Parts from the historical record": "Repuestos del registro histórico"
 }

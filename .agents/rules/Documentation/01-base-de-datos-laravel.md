@@ -1723,6 +1723,10 @@ Columnas: `id`, `vehicle_id` FK, `requested_by_id` FK, `resolved_by_id` FK, `ser
 Fase 2, sin pantallas. Índice `(status, user_id)`.
 Columnas: `id`, `service_order_id` FK, `user_id` FK, `approved_by_id` FK, `started_at`, `finished_at`, `reason`, `status`, `resolved_at`.
 
+### `historical_part_usages` — modelo `HistoricalPartUsage`
+Repuestos usados antes del sistema; sin lote, no afectan inventario ni Finanzas. `source_ref` único evita duplicar la carga.
+Columnas: `id`, `vehicle_id` FK, `item_id` FK, `service_order_id` FK (nulo si no hay orden), `quantity`, `used_on`, `source_ref`.
+
 ### Enums nuevos
 | Enum | Valores |
 |---|---|

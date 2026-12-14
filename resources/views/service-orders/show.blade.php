@@ -95,6 +95,31 @@
             </ul>
         @endif
 
+        @if ($order->notes)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body">
+                    <h2 class="h6 fw-semibold">@lang('Notes')</h2>
+                    <p class="mb-0 text-break" style="white-space: pre-line">{{ $order->notes }}</p>
+                </div>
+            </div>
+        @endif
+
+        @if ($order->historicalPartUsages->isNotEmpty())
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body">
+                    <h2 class="h6 fw-semibold">@lang('Parts from the historical record')</h2>
+                    <ul class="list-group list-group-flush">
+                        @foreach ($order->historicalPartUsages as $usage)
+                            <li class="list-group-item bg-transparent px-0 d-flex justify-content-between gap-2">
+                                <span>{{ $usage->item->name }}</span>
+                                <span class="text-nowrap">{{ (float) $usage->quantity }} {{ $usage->item->unit }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
+        @endif
+
         @if ($order->materialIssues->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Materials')</h2>
             <ul class="list-group mb-3">

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AlertStatusEnum;
+use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\MaintenancePlan;
 use App\Models\Vehicle;
@@ -100,6 +101,25 @@ class MaintenanceSchedule
     {
         $this->closeAlerts($plan, AlertStatusEnum::Cancelled);
         $plan->delete();
+    }
+
+    /** Un plan vencido por datos antiguos queda con un aviso ya atendido, para que no se dispare. */
+    public function silenceOverdue(MaintenancePlan $plan): void
+    {
+        if (! $plan->next_due_on?->lt(today())) {
+            return;
+        }
+
+        Alert::create([
+            'alert_type_id' => app(Notifier::class)->type(AlertTypeEnum::MaintenanceDue)->id,
+            'entity' => $plan->getTable(),
+            'entity_id' => $plan->id,
+            'message' => str(__(':plate needs ":job" on :date.', ['plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'date' => $plan->next_due_on->format('d/m/Y')]))->limit(497)->value(),
+            'due_on' => $plan->next_due_on,
+            'status' => AlertStatusEnum::Handled,
+            'handled_at' => now(),
+            'created_on' => now(),
+        ]);
     }
 
     public function closeAlerts(MaintenancePlan $plan, AlertStatusEnum $status): void
