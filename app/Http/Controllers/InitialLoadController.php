@@ -7,6 +7,7 @@ use App\Enums\ActivityActionEnum;
 use App\Models\ActivityLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\View\View;
 
 /** Carga inicial del histórico desde Excel; solo para el administrador. */
@@ -30,7 +31,7 @@ class InitialLoadController extends Controller
         ActivityLog::record($request->user(), ActivityActionEnum::Other, null, ['initial_load' => collect($summary)->except('rejected')->all()]);
 
         return to_route('initial-load.index')
-            ->with('success', __('Loaded: :vehicles equipment, :orders historical orders and :parts part lines.', $summary))
+            ->with('success', __('Loaded: :vehicles equipment, :orders historical orders and :parts part lines.', Arr::except($summary, 'rejected')))
             ->with('rejected', $summary['rejected']);
     }
 }
