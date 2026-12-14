@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AssetCategoryEnum;
+use App\Enums\EngineTypeEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
@@ -29,6 +30,8 @@ use Throwable;
 /**
  * Carga inicial del histórico a partir de los dos archivos de Excel (programa y reparaciones).
  * Se puede repetir: lo ya cargado no se duplica. No mueve inventario ni envía avisos.
+ *
+ * La hoja "Validaciones" es la lista maestra: aporta los equipos que no tienen movimientos.
  *
  * Supuestos: las placas del programa son mulas; si una placa cambia de tipo o de empresa vale el
  * registro más reciente; "Supply Truck" es equipo liviano; sin empresa conocida, PTYSS; Truck Park
@@ -73,8 +76,9 @@ class ImportHistory
         $program = $this->sheet($programPath, 'CONTROL', 'program');
         $repairs = $this->sheet($repairsPath, 'REPARACION PTYSS', 'repairs');
         $details = $this->sheet($repairsPath, 'Mantenimiento', 'repairs');
+        $master = $this->sheet($repairsPath, 'Validaciones', 'repairs');
 
-        DB::transaction(function () use ($program, $repairs, $details, $user): void {
+        DB::transaction(function () use ($program, $repairs, $details, $master, $user): void {
             $this->mechanic = User::firstOrCreate(['email' => 'historico@fleetcar.local'], ['name' => 'Histórico', 'active' => false, 'is_internal' => true]);
             $this->workshop = Workshop::firstOrCreate(['name' => 'Truck Park'], ['radius_meters' => 200, 'tolerance_meters' => 50, 'requires_location' => false]);
             $user->workshops()->syncWithoutDetaching([$this->workshop->id]);
@@ -87,7 +91,7 @@ class ImportHistory
             // Antes que los vehículos, para que las mulas hereden el plan al crearse.
             MaintenancePlan::firstOrCreate(['category' => AssetCategoryEnum::Tractor->value, 'job_type_id' => $service->id], ['interval_days' => 60, 'interval_meter' => 5000, 'active' => true]);
 
-            $this->loadVehicles($program, $repairs, $details);
+            $this->loadVehicles($program, $repairs, $details, $master);
             $this->loadRepairs($repairs, $preventive, $corrective);
             $lastService = $this->loadProgram($program, $service, $corrective);
             $this->loadParts($details);
@@ -203,7 +207,7 @@ class ImportHistory
         return $company;
     }
 
-    private function loadVehicles(Collection $program, Collection $repairs, Collection $details): void
+    private function loadVehicles(Collection $program, Collection $repairs, Collection $details, Collection $master): void
     {
         $info = [];
 
@@ -230,17 +234,38 @@ class ImportHistory
             }
         }
 
+        // Lista maestra: columnas "EMPRESA|Tipo". Completa lo que los movimientos no traen.
+        foreach ($master as $row) {
+            foreach ($row as $title => $value) {
+                if (! str_contains($title, '|') || ! $plate = $this->plate($value)) {
+                    continue;
+                }
+
+                [$company, $type] = explode('|', mb_strtolower($title), 2);
+                $info[$plate]['category'] ??= self::CATEGORIES[$type] ?? null;
+                $info[$plate]['company'] ??= $company;
+            }
+        }
+
         foreach ($info as $plate => $data) {
             $category = $data['category'] ?? null;
-            $description = collect([isset($data['chassis']) ? "Chasis N° {$data['chassis']}" : null, $data['engine'] ?? null])->filter()->implode(' · ');
+            $chassis = $data['chassis'] ?? null;
+            $engine = isset($data['engine']) ? (EngineTypeEnum::tryFrom(mb_strtoupper($data['engine'])) ?? EngineTypeEnum::Other) : null;
 
-            $this->vehicles[$plate] = Vehicle::firstOrCreate(['plate' => (string) $plate], [
+            $vehicle = $this->vehicles[$plate] = Vehicle::firstOrCreate(['plate' => (string) $plate], [
                 'company_id' => $this->company($data['company'] ?? 'PTYSS')->id,
                 'category' => $category,
                 'meter_type' => $category?->defaultMeter() ?? MeterTypeEnum::Km,
-                'description' => $description ?: null,
                 'current_km' => 0,
             ]);
+
+            // Las cargas anteriores dejaban chasis y motor escritos en la descripción.
+            $written = collect([$chassis ? "Chasis N° {$chassis}" : null, $data['engine'] ?? null])->filter()->implode(' · ');
+            $vehicle->fill([
+                'chassis_number' => $vehicle->chassis_number ?? ($chassis ? mb_substr($chassis, 0, 20) : null),
+                'engine_type' => $vehicle->engine_type ?? $engine,
+                'description' => $vehicle->description === $written ? null : $vehicle->description,
+            ])->save();
         }
     }
 
