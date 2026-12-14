@@ -7,14 +7,18 @@ use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\PermissionsEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceRequestTypeEnum;
 use App\Models\ActivityLog;
 use App\Models\JobType;
 use App\Models\MaintenancePlan;
+use App\Models\ServiceOrder;
 use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,7 +39,22 @@ class MaintenanceController extends Controller
             'entries' => $this->schedule->month($plans, $month),
             // Sin fecha: dependen del uso y el equipo aún no tiene promedio diario.
             'undated' => $plans->whereNull('next_due_on'),
+            'completed' => $this->completed($request, $month),
         ]);
+    }
+
+    /** Órdenes cerradas en el mes que son preventivas, cumplen un plan o hacen un trabajo de plan. */
+    private function completed(Request $request, CarbonImmutable $month): Collection
+    {
+        return ServiceOrder::with(['serviceRequest.vehicle', 'labors.jobType', 'workshop'])
+            ->where('status', ServiceOrderStatusEnum::Closed)
+            ->whereBetween('finished_at', [$month, $month->endOfMonth()])
+            ->whereHas('serviceRequest', fn ($query) => $query->visibleTo($request->user())
+                ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category))))
+            ->where(fn ($query) => $query
+                ->whereHas('serviceRequest', fn ($query) => $query->where('type', ServiceRequestTypeEnum::Preventive)->orWhereNotNull('maintenance_plan_id'))
+                ->orWhereHas('labors', fn ($query) => $query->whereIn('job_type_id', MaintenancePlan::select('job_type_id'))))
+            ->orderByDesc('finished_at')->get();
     }
 
     public function list(Request $request): View

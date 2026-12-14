@@ -902,5 +902,8 @@
     "Fleet status": "Estado de la flota",
     "Engine types": "Tipos de motor",
     "Manage engine types": "Gestionar tipos de motor",
-    "Engines used by tractor units.": "Motores de los cabezales."
+    "Engines used by tractor units.": "Motores de los cabezales.",
+    "Completed": "Realizados",
+    "View order": "Ver orden",
+    "Upcoming work": "Programados"
 }
