@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
+use App\Enums\EngineTypeEnum;
+use App\Enums\OperationalStatusEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\PortalSectionEnum;
 use App\Models\ActivityLog;
@@ -25,7 +27,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ImportController extends Controller
 {
     private const array COLUMNS = [
-        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description'],
+        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description', 'engine_type', 'chassis_number', 'operational_status'],
         'items' => ['name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days'],
     ];
 
@@ -119,7 +121,14 @@ class ImportController extends Controller
         $row['meter_type'] = ($category?->defaultMeter() ?? MeterTypeEnum::Km)->value;
         $row['current_km'] = $row['meter_type'] === MeterTypeEnum::None->value ? '0' : $row['current_km'];
 
+        $status = collect(OperationalStatusEnum::cases())->first(fn (OperationalStatusEnum $status): bool => in_array(mb_strtolower((string) $row['operational_status']), [mb_strtolower($status->value), mb_strtolower($status->label())], true));
+        $row['operational_status'] = $status?->value ?? $row['operational_status'] ?? OperationalStatusEnum::Operative->value;
+        $row['engine_type'] = $row['engine_type'] ? mb_strtoupper($row['engine_type']) : null;
+
         $data = Validator::make($row, [
+            'engine_type' => ['nullable', Rule::enum(EngineTypeEnum::class)],
+            'chassis_number' => ['nullable', 'string', 'max:20'],
+            'operational_status' => ['required', Rule::enum(OperationalStatusEnum::class)],
             'category' => ['nullable', Rule::enum(AssetCategoryEnum::class)],
             'meter_type' => ['required'],
             'description' => ['nullable', 'string', 'max:150'],

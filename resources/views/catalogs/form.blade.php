@@ -27,7 +27,9 @@
                             <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}">
                             @continue
                         @endif
-                        <div class="col-12 col-lg-6">
+                        @php($showIf = $field['showIf'] ?? null)
+                        <div @class(['col-12 col-lg-6', 'd-none' => $showIf && old($showIf[0], $record->{$showIf[0]}?->value) !== $showIf[1]])
+                            @if ($showIf) data-show-if="{{ $showIf[0] }}" data-show-value="{{ $showIf[1] }}" @endif>
                             @if ($field['type'] === 'checkbox')
                                 <span class="form-label d-block">{{ $field['label'] }}</span>
                                 <label class="form-control portal-switch form-switch" for="{{ $name }}">

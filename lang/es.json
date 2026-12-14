@@ -892,5 +892,12 @@
     "Load": "Cargar",
     "Sheets \":sheets\".": "Hojas \":sheets\".",
     "It can take a minute. Stock is not changed and no alerts are sent. Uploading again only adds what is new.": "Puede tardar un minuto. No cambia el inventario ni envía alertas. Volver a subir solo agrega lo nuevo.",
-    "Rows that were not loaded": "Filas que no se cargaron"
+    "Rows that were not loaded": "Filas que no se cargaron",
+    "Operative": "Operativo",
+    "Inoperative": "Inoperativo",
+    "In workshop": "En taller",
+    "Operational status": "Estado operativo",
+    "Engine type": "Tipo de motor",
+    "Chassis number": "Número de chasis",
+    "Fleet status": "Estado de la flota"
 }

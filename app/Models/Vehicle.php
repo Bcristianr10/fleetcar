@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Actions\MaintenanceSchedule;
 use App\Enums\AssetCategoryEnum;
+use App\Enums\EngineTypeEnum;
 use App\Enums\MeterTypeEnum;
+use App\Enums\OperationalStatusEnum;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Database\Factories\VehicleFactory;
@@ -14,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type', 'chassis_number'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -24,7 +26,7 @@ class Vehicle extends Model
 
     public $timestamps = false;
 
-    protected $attributes = ['meter_type' => 'KM'];
+    protected $attributes = ['meter_type' => 'KM', 'operational_status' => 'OPERATIVE'];
 
     protected function casts(): array
     {
@@ -35,6 +37,8 @@ class Vehicle extends Model
             'warranty_until_km' => 'integer',
             'category' => AssetCategoryEnum::class,
             'meter_type' => MeterTypeEnum::class,
+            'operational_status' => OperationalStatusEnum::class,
+            'engine_type' => EngineTypeEnum::class,
         ];
     }
 
@@ -54,6 +58,13 @@ class Vehicle extends Model
     /** Al crear un equipo o cambiar su categoría se ajustan los planes que heredan. */
     protected static function booted(): void
     {
+        // El motor solo aplica a cabezales.
+        static::saving(function (self $vehicle): void {
+            if ($vehicle->category !== AssetCategoryEnum::Tractor) {
+                $vehicle->engine_type = null;
+            }
+        });
+
         static::saved(function (self $vehicle): void {
             if ($vehicle->wasRecentlyCreated || $vehicle->wasChanged('category')) {
                 app(MaintenanceSchedule::class)->syncVehicle($vehicle);

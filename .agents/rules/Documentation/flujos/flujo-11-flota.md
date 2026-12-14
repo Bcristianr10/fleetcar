@@ -3,6 +3,13 @@
 ## Categorías y medidor
 `vehicles.category`: `TRACTOR` (mulas), `CHASSIS`, `GENERATOR`, `HEAVY`, `LIGHT`. La categoría propone el medidor (`KM`, `HOURS`, `NONE`). Las listas, órdenes, indicadores y reportes de equipos se filtran por categoría; las existencias no, porque no pertenecen a un equipo.
 
+## Ficha del equipo
+- **Estado operativo** (`operational_status`): operativo o inoperativo, se cambia en la ficha. "En taller" no se guarda: sale de tener una orden abierta, y manda sobre el estado en el tablero.
+- **Tipo de motor** (`engine_type`): solo para cabezales; al cambiar de categoría se borra.
+- **Número de chasis** (`chassis_number`): opcional.
+- El tablero muestra el estado de la flota a quien puede ver vehículos, con el filtro de categoría.
+- La importación por CSV admite las columnas `engine_type`, `chassis_number` y `operational_status`.
+
 ## Flujo A — Mantenimiento preventivo
 1. La oficina crea un **plan** para **una categoría** o para **un equipo**, por tipo de trabajo, con intervalo en días, en uso (km u horas) o ambos. → `maintenance_plans`.
    - El plan de categoría es una plantilla: genera un plan por cada equipo de la categoría (`template_id`), con sus propias fechas.

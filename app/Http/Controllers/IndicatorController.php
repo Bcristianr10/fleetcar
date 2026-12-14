@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\ExpenseStatusEnum;
+use App\Enums\OperationalStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\PortalGroupEnum;
@@ -15,8 +16,10 @@ use App\Models\Pause;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderExternalExpense;
 use App\Models\ServiceOrderLabor;
+use App\Models\ServiceRequest;
 use App\Models\Stock;
 use App\Models\User;
+use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,6 +48,7 @@ class IndicatorController extends Controller
                 ]),
                 ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => $ownOrders()->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
             ] : null,
+            'fleet' => $user->can(PermissionsEnum::ViewVehicles->value) ? $this->fleetStatus($category) : null,
             'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
                 ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
                     ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
@@ -56,6 +60,23 @@ class IndicatorController extends Controller
             'canManage' => $user->can(PermissionsEnum::ManageIndicators->value),
             ...($seesIndicators ? $this->indicatorData($month, $range, $category) : ['trends' => collect(), 'indicators' => collect(), 'pauses' => collect(), 'jobTimes' => collect()]),
         ]);
+    }
+
+    /**
+     * Equipos por estado; una orden abierta manda sobre el estado registrado.
+     *
+     * @return array<string, int>
+     */
+    private function fleetStatus(?string $category): array
+    {
+        $inWorkshop = ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->select('vehicle_id');
+        $idle = fn (OperationalStatusEnum $status): int => Vehicle::ofCategory($category)->whereNotIn('id', clone $inWorkshop)->where('operational_status', $status)->count();
+
+        return [
+            OperationalStatusEnum::Operative->label() => $idle(OperationalStatusEnum::Operative),
+            __('In workshop') => Vehicle::ofCategory($category)->whereIn('id', clone $inWorkshop)->count(),
+            OperationalStatusEnum::Inoperative->label() => $idle(OperationalStatusEnum::Inoperative),
+        ];
     }
 
     /**

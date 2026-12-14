@@ -579,6 +579,9 @@ Camión: km actual, promedio diario y garantía.
 | `category` | VARCHAR(20) | sí | TRACTOR, CHASSIS, GENERATOR, HEAVY, LIGHT; con índice |
 | `meter_type` | VARCHAR(10) | no | KM, HOURS, NONE |
 | `description` | VARCHAR(150) | sí | |
+| `operational_status` | VARCHAR(15) | no | OPERATIVE (por defecto), INOPERATIVE; con índice |
+| `engine_type` | VARCHAR(20) | sí | INTERNATIONAL, FREELANDER, OTHER; solo cabezales |
+| `chassis_number` | VARCHAR(20) | sí | número de chasis interno |
 
 Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 

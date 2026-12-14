@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
+use App\Enums\EngineTypeEnum;
+use App\Enums\OperationalStatusEnum;
 use App\Enums\PaymentTermsEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
@@ -240,6 +242,9 @@ class CatalogController extends Controller
                 'plate' => $field(__('Plate or code'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
                 'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
                 'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
+                'engine_type' => [...$field(__('Engine type'), 'select', ['nullable', Rule::enum(EngineTypeEnum::class)], ['' => '—'] + EngineTypeEnum::options()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
+                'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
+                'operational_status' => $field(__('Operational status'), 'select', ['required', Rule::enum(OperationalStatusEnum::class)], OperationalStatusEnum::options()),
                 'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
                 // Después del alta solo cambia con lecturas de odómetro.

@@ -24,6 +24,22 @@
                 </div>
             @endif
 
+            @if ($fleet !== null)
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('Fleet status')</h2>
+                            @if (array_sum($fleet) > 0)
+                                <div role="img" aria-label="{{ collect($fleet)->map(fn ($total, $label) => "{$label}: {$total}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'donut', 'height' => 260, 'labels' => array_keys($fleet), 'series' => array_values($fleet), 'totalLabel' => __('Total'), 'colors' => ['--bs-success', '--bs-warning', '--bs-danger']]) }}"></div>
+                            @else
+                                <p class="text-body-secondary mb-0">@lang('No records found.')</p>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             @if ($openOrders !== null)
                 <div class="col-12 col-lg-4">
                     <div class="card bg-surface border rounded-4 h-100">

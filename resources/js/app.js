@@ -159,6 +159,10 @@ jQuery(document)
     .on('click', (event) => {
         jQuery('[data-multi]').not(jQuery(event.target).closest('[data-multi]')).each((index, box) => refreshMulti(jQuery(box), false));
     })
+    .on('change', 'select', function () {
+        // Campos que solo aplican a un valor de otro (p. ej. el motor de un cabezal).
+        jQuery(this.form).find(`[data-show-if="${this.name}"]`).each((index, box) => jQuery(box).toggleClass('d-none', box.dataset.showValue !== this.value));
+    })
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });

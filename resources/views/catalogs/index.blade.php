@@ -35,6 +35,11 @@
                                             {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
                                             {{ $record->category?->label() ?? __('Uncategorized') }} · {{ $record->formatMeter() }}
+                                            @if ($record->engine_type) · {{ $record->engine_type->label() }} @endif
+                                            @if ($record->chassis_number) · {{ __('Chassis number') }} {{ $record->chassis_number }} @endif
+                                            <span class="badge rounded-pill {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">
+                                                <i class="fa-solid {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->operational_status->label() }}
+                                            </span>
                                             @if ($record->isUnderWarranty($record->current_km, now()))
                                                 <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>@lang('Warranty')</span>
                                             @endif
