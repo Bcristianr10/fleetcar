@@ -44,3 +44,18 @@ Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro
 ## Ampliación 2026-12-11
 - Tipos de alerta nuevos: préstamo por vencer, préstamo vencido, mantenimiento por vencer, trabajo en garantía pendiente y resuelto. Salen con el mismo `alerts:trigger` diario.
 - `indicator_values.vehicle_category`: además del valor general se guarda uno por categoría. Las alertas por umbral usan solo el general.
+
+## Tablero operativo (2026-12-16)
+Para quien consulta indicadores, el tablero muestra "Operación de un vistazo" (`App\Actions\OperationsOverview`): tarjetas con color verde, amarillo o rojo y enlace a la pantalla donde se actúa, y listas de "lo que requiere atención". Cada tarjeta o lista solo sale si el rol tiene el permiso de esa pantalla, y respeta el filtro de categoría.
+
+| Tarjeta | Qué mide | Rojo / amarillo |
+|---|---|---|
+| Disponibilidad de la flota | equipos operativos y fuera de taller sobre el total | menos de 75 % / menos de 90 % |
+| Mantenimiento al día | planes de equipos sin vencer sobre los activos; muestra vencidos y los que vencen en 7 días | verde solo sin vencidos; amarillo desde 90 % |
+| Órdenes detenidas | órdenes sin cerrar con 3 o más días | más de 3 / de 1 a 3 |
+| Proporción de trabajo preventivo | solicitudes preventivas del mes sobre el total | menos de 40 % / menos de 60 % |
+| Garantías por vencer | equipos cuya garantía termina en 30 días | amarillo si hay alguno |
+| Préstamos vencidos | préstamos abiertos pasados de su fecha de regreso | rojo si hay alguno |
+| Costo de mantenimiento del mes | costo de las órdenes cerradas frente al mes anterior | más de 20 % / hasta 20 % de aumento |
+
+Listas: mantenimiento vencido, órdenes abiertas hace más tiempo, equipos con 3 o más correctivos en 90 días y equipos con mayor costo del mes. Los umbrales son constantes de la clase y se ajustan allí.

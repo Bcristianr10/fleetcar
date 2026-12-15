@@ -113,6 +113,51 @@
 
         @include('partials.category-filter')
 
+        @if ($operations && $operations['cards'])
+            <h2 class="h6 fw-semibold">@lang('Operation at a glance')</h2>
+            <div class="row g-3 mb-3">
+                @foreach ($operations['cards'] as $card)
+                    <div class="col-12 col-sm-6 col-xl-4">
+                        <a href="{{ $card['url'] }}" class="card bg-surface border rounded-4 h-100 text-decoration-none text-body">
+                            <div class="card-body d-flex align-items-center gap-3 p-3">
+                                <span class="portal-date rounded-circle bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis"><i class="fa-solid {{ $card['icon'] }}"></i></span>
+                                <div class="min-w-0">
+                                    <div class="small text-body-secondary text-break">{{ $card['label'] }}</div>
+                                    <div class="h4 fw-semibold mb-0 text-break">{{ $card['value'] }}</div>
+                                    <div class="small text-body-secondary">{{ $card['hint'] }}</div>
+                                </div>
+                                <i class="fa-solid fa-chevron-right ms-auto text-body-secondary" aria-hidden="true"></i>
+                            </div>
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+
+            <h2 class="h6 fw-semibold">@lang('Needs your attention')</h2>
+            <div class="row g-3 mb-3">
+                @foreach ($operations['lists'] as $list)
+                    <div class="col-12 col-lg-6">
+                        <div class="card bg-surface border rounded-4 h-100">
+                            <div class="card-body p-3">
+                                <h3 class="h6 fw-semibold d-flex align-items-center gap-2">
+                                    <i class="fa-solid {{ $list['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                    <a href="{{ $list['url'] }}" class="text-body text-decoration-none">{{ $list['title'] }}</a>
+                                </h3>
+                                @forelse ($list['rows'] as $row)
+                                    <a href="{{ $row['url'] }}" class="d-flex justify-content-between gap-2 border-bottom py-2 text-decoration-none text-body small portal-icon-btn">
+                                        <span class="min-w-0 text-break fw-medium">{{ $row['title'] }}</span>
+                                        <span class="text-body-secondary text-end">{{ $row['detail'] }}</span>
+                                    </a>
+                                @empty
+                                    <p class="text-body-secondary small mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i>@lang('Nothing pending.')</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
         <form method="get" class="row g-2 mb-3">
             @if (request('category'))
                 <input type="hidden" name="category" value="{{ request('category') }}">

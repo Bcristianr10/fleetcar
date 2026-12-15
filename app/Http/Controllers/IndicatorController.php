@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\OperationsOverview;
 use App\Enums\ActivityActionEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\OperationalStatusEnum;
@@ -29,13 +30,14 @@ use Illuminate\View\View;
 
 class IndicatorController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, OperationsOverview $operations): View
     {
         $month = $request->date('month', 'Y-m')?->toImmutable()->startOfMonth() ?? CarbonImmutable::today()->startOfMonth();
         $range = [$month, $month->endOfMonth()];
         $user = $request->user();
         $seesIndicators = $user->can(PermissionsEnum::ViewIndicators->value);
         $category = $request->query('category');
+        $fleet = $user->can(PermissionsEnum::ViewVehicles->value) ? $this->fleetStatus($category) : null;
         $ownOrders = fn () => ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user))
             ->tap(fn ($query) => $this->filterByCategory($query, 'serviceRequest.vehicle', $category));
 
@@ -48,7 +50,8 @@ class IndicatorController extends Controller
                 ]),
                 ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => $ownOrders()->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
             ] : null,
-            'fleet' => $user->can(PermissionsEnum::ViewVehicles->value) ? $this->fleetStatus($category) : null,
+            'fleet' => $fleet,
+            'operations' => $seesIndicators ? $operations->handle($user, $category, $fleet) : null,
             'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
                 ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
                     ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
