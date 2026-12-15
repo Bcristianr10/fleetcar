@@ -3,6 +3,9 @@
 ## Categorías y medidor
 `vehicles.category`: `TRACTOR` (mulas), `CHASSIS`, `GENERATOR`, `HEAVY`, `LIGHT`. La categoría propone el medidor (`KM`, `HOURS`, `NONE`). Las listas, órdenes, indicadores y reportes de equipos se filtran por categoría; las existencias no, porque no pertenecen a un equipo.
 
+## Planes iniciales
+La carga inicial crea el plan "Mantenimiento preventivo" por categoría: cabezales cada 60 días o 5.000 km, **chasis cada 180 días** y **livianos cada 90 días** (solo por días). Son supuestos tomados de las fechas del archivo (los chasis y livianos con fecha de último mantenimiento dan 90 y 206 días entre uno y otro); se ajustan en Planes. Los equipos con "Último mantenimiento" en el archivo parten de esa fecha; los demás, de la fecha de la carga.
+
 ## Ficha del equipo
 - **Estado operativo** (`operational_status`): operativo o inoperativo, se cambia en la ficha. "En taller" no se guarda: sale de tener una orden abierta, y manda sobre el estado en el tablero.
 - **Tipo de motor** (`engine_type_id`): solo para cabezales; al cambiar de categoría se borra. La lista se mantiene en **Catálogos → Tipos de motor** (permiso `manage-engine-types`); uno en uso no se elimina, se desactiva.

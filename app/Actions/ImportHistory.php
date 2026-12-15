@@ -89,14 +89,22 @@ class ImportHistory
             $corrective = $job('Reparación correctiva');
 
             // Antes que los vehículos, para que las mulas hereden el plan al crearse.
-            MaintenancePlan::firstOrCreate(['category' => AssetCategoryEnum::Tractor->value, 'job_type_id' => $service->id], ['interval_days' => 60, 'interval_meter' => 5000, 'active' => true]);
+            // Chasis y livianos: solo por días (180 y 90), según lo que muestra el archivo.
+            $plans = [
+                [AssetCategoryEnum::Tractor, 60, 5000],
+                [AssetCategoryEnum::Chassis, 180, null],
+                [AssetCategoryEnum::Light, 90, null],
+            ];
+            $templates = collect($plans)->map(fn (array $plan): MaintenancePlan => MaintenancePlan::firstOrCreate(['category' => $plan[0]->value, 'job_type_id' => $service->id], ['interval_days' => $plan[1], 'interval_meter' => $plan[2], 'active' => true]));
 
             $this->loadVehicles($program, $repairs, $details, $master);
+            // Los equipos que ya existían también heredan las plantillas.
+            $templates->each(fn (MaintenancePlan $template) => $this->schedule->syncTemplate($template));
             $this->loadRepairs($repairs, $preventive, $corrective);
             $lastService = $this->loadProgram($program, $service, $corrective);
             $this->loadParts($details);
             $this->loadReadings($program);
-            $this->updatePlans($service, $lastService);
+            $this->updatePlans($service, $this->lastMaintenance($repairs) + $lastService);
         });
 
         $this->recalculateIndicators();
@@ -472,6 +480,29 @@ class ImportHistory
                 'average_daily_km' => $days >= 1 && $distance > 0 ? round($distance / $days, 2) : $vehicle->average_daily_km,
             ]);
         }
+    }
+
+    /**
+     * "Último mantenimiento" del archivo de reparaciones para chasis y livianos (los cabezales salen del programa).
+     *
+     * @return array<int, array{at: CarbonImmutable, mileage: int}>
+     */
+    private function lastMaintenance(Collection $repairs): array
+    {
+        $last = [];
+
+        foreach ($repairs as $row) {
+            $vehicle = $this->vehicles[$this->plate($this->value($row, 'PLACA'))] ?? null;
+            $value = $this->value($row, 'ULTIMO MANTENIMIENTO');
+            // Algunas fechas vienen como texto día/mes/año.
+            $at = $this->date(is_string($value) && preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})$#', $value, $day) === 1 ? new \DateTimeImmutable(sprintf('%04d-%02d-%02d', $day[3], $day[2], $day[1])) : $value);
+
+            if ($vehicle && $at && $vehicle->category !== AssetCategoryEnum::Tractor && $at->gt($last[$vehicle->id]['at'] ?? CarbonImmutable::create(2000))) {
+                $last[$vehicle->id] = ['at' => $at, 'mileage' => 0];
+            }
+        }
+
+        return $last;
     }
 
     /** @param  array<int, array{at: CarbonImmutable, mileage: int}>  $lastService */
