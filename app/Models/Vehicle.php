@@ -6,6 +6,7 @@ use App\Actions\MaintenanceSchedule;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OperationalStatusEnum;
+use App\Enums\OwnershipEnum;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Database\Factories\VehicleFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -25,7 +26,7 @@ class Vehicle extends Model
 
     public $timestamps = false;
 
-    protected $attributes = ['meter_type' => 'KM', 'operational_status' => 'OPERATIVE'];
+    protected $attributes = ['meter_type' => 'KM', 'operational_status' => 'OPERATIVE', 'ownership' => 'INTERNAL'];
 
     protected function casts(): array
     {
@@ -37,6 +38,7 @@ class Vehicle extends Model
             'category' => AssetCategoryEnum::class,
             'meter_type' => MeterTypeEnum::class,
             'operational_status' => OperationalStatusEnum::class,
+            'ownership' => OwnershipEnum::class,
         ];
     }
 

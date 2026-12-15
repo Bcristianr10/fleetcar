@@ -6,6 +6,7 @@ use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OperationalStatusEnum;
+use App\Enums\OwnershipEnum;
 use App\Enums\PaymentTermsEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
@@ -201,7 +202,7 @@ class CatalogController extends Controller
 
     private function fields(PortalSectionEnum $section, Model $record): array
     {
-        $field = fn (string $label, string $type, array $rules, mixed $options = null): array => compact('label', 'type', 'rules', 'options');
+        $field = fn (string $label, string $type, array $rules, mixed $options = null, ?string $hint = null): array => compact('label', 'type', 'rules', 'options', 'hint');
         $name = $field(__('Name'), 'text', ['required', 'string', 'max:150']);
         $active = $field(__('Active'), 'checkbox', ['boolean']);
         $integer = fn (string $label, bool $required = false): array => $field($label, 'integer', [$required ? 'required' : 'nullable', 'integer', 'min:0', 'max:4000000000']);
@@ -248,6 +249,7 @@ class CatalogController extends Controller
                 'engine_type_id' => [...$field(__('Engine type'), 'select', ['nullable', 'exists:engine_types,id'], ['' => '—'] + EngineType::where('active', true)->orWhere('id', $record->engine_type_id)->orderBy('name')->pluck('name', 'id')->all()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
                 'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
                 'color' => $field(__('Illustration color'), 'color', ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']),
+                'ownership' => $field(__('Ownership'), 'select', ['required', Rule::enum(OwnershipEnum::class)], OwnershipEnum::options(), __('External equipment: its maintenance is billed to the owner and shows in the finance report.')),
                 'operational_status' => $field(__('Operational status'), 'select', ['required', Rule::enum(OperationalStatusEnum::class)], OperationalStatusEnum::options()),
                 'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
@@ -258,6 +260,7 @@ class CatalogController extends Controller
             ],
             PortalSectionEnum::LoanTypes => [
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('loan_types', 'name')->ignore($record->getKey())]),
+                'is_rental' => $field(__('Rental (charges an amount)'), 'checkbox', ['boolean']),
                 'active' => $active,
             ],
             PortalSectionEnum::EngineTypes => [

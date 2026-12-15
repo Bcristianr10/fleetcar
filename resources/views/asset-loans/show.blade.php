@@ -11,6 +11,7 @@
                 <dl class="row g-3 mb-0">
                     @foreach ([
                         __('Loan type') => $loan->loanType?->name ?? '—',
+                    ] + ($loan->rental_amount !== null ? [__('Rental amount') => \App\Models\SystemSetting::money($loan->rental_amount)] : []) + [
                         __('Departure date') => $loan->out_on->format('d/m/Y'),
                         __('Expected return') => $loan->expected_return_on->format('d/m/Y'),
                         __('Return date') => $loan->returned_on?->format('d/m/Y') ?? '—',

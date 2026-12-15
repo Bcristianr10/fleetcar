@@ -10,8 +10,9 @@ La carga inicial crea el plan "Mantenimiento preventivo" por categoría: cabezal
 - **Estado operativo** (`operational_status`): operativo o inoperativo, se cambia en la ficha. "En taller" no se guarda: sale de tener una orden abierta, y manda sobre el estado en el tablero.
 - **Tipo de motor** (`engine_type_id`): solo para cabezales; al cambiar de categoría se borra. La lista se mantiene en **Catálogos → Tipos de motor** (permiso `manage-engine-types`); uno en uso no se elimina, se desactiva.
 - **Número de chasis** (`chassis_number`): opcional.
+- **Propiedad** (`ownership`): interno (por defecto) o externo. El mantenimiento de un equipo externo se cobra a su dueño y suma en Finanzas.
 - El tablero muestra el estado de la flota a quien puede ver vehículos, con el filtro de categoría.
-- La importación por CSV admite las columnas `engine_type`, `chassis_number` y `operational_status`.
+- La importación por CSV admite las columnas `engine_type`, `chassis_number`, `operational_status` y `ownership`.
 
 ## Flujo A — Mantenimiento preventivo
 1. La oficina crea un **plan** para **una categoría** o para **un equipo**, por tipo de trabajo, con intervalo en días, en uso (km u horas) o ambos. → `maintenance_plans`.
@@ -25,7 +26,7 @@ La carga inicial crea el plan "Mantenimiento preventivo" por categoría: cabezal
 5. Al **cerrar una orden** con ese trabajo, el plan queda cumplido y se recalcula. → `service_requests.maintenance_plan_id`.
 
 ## Flujo B — Préstamo a terceros
-1. La oficina registra el equipo, el **tipo de préstamo** (catálogo), el **estado del equipo al salir** (bueno, regular o dañado, con observaciones), a quién se presta, fecha de salida, fecha esperada de regreso y ubicación. → `asset_loans`. Al crear o editar se elige primero el **tipo de vehículo** (categoría), que filtra la lista de equipos; mientras el préstamo está abierto se puede cambiar el equipo, siempre que no tenga otro préstamo abierto.
+1. La oficina registra el equipo, el **tipo de préstamo** (catálogo; si es un alquiler se pide el **monto**, que suma en Finanzas), el **estado del equipo al salir** (bueno, regular o dañado, con observaciones), a quién se presta, fecha de salida, fecha esperada de regreso y ubicación. → `asset_loans`. Al crear o editar se elige primero el **tipo de vehículo** (categoría), que filtra la lista de equipos; mientras el préstamo está abierto se puede cambiar el equipo, siempre que no tenga otro préstamo abierto.
 2. Durante el préstamo agrega **notas de seguimiento**, con ubicación opcional. → `asset_loan_notes`.
 3. El sistema avisa cuando está por vencer y cuando venció.
 4. Al regresar se registra la fecha de reingreso y el **estado al regresar** (con observaciones); si es peor que el de salida, el detalle del préstamo lo señala. Si vuelve **dañado**, el equipo pasa a **inoperativo** (queda en la bitácora). Fin.

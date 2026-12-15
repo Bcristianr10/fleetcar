@@ -582,6 +582,7 @@ Camión: km actual, promedio diario y garantía.
 | `operational_status` | VARCHAR(15) | no | OPERATIVE (por defecto), INOPERATIVE; con índice |
 | `engine_type_id` | BIGINT UNSIGNED | sí | FK → `engine_types` (restrictOnDelete); solo cabezales |
 | `chassis_number` | VARCHAR(20) | sí | número de chasis interno |
+| `ownership` | VARCHAR(10) | no | INTERNAL (por defecto), EXTERNAL; con índice |
 
 Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
@@ -1726,11 +1727,11 @@ Relaciones: `vehicle()`, `jobType()`, `template()`, `instances()`.
 
 ### `asset_loans` — modelo `AssetLoan`
 Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.
-Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`, `departure_condition` (GOOD, FAIR, DAMAGED; obligatorio al registrar, nulo en los anteriores), `departure_notes`, `return_condition` (mismos valores; obligatorio al registrar el regreso), `return_notes`.
+Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`, `departure_condition` (GOOD, FAIR, DAMAGED; obligatorio al registrar, nulo en los anteriores), `departure_notes`, `return_condition` (mismos valores; obligatorio al registrar el regreso), `return_notes`, `rental_amount` DECIMAL(14,2) (obligatorio si el tipo es de alquiler, nulo si no).
 Relaciones: `vehicle()`, `loanType()`, `registeredBy()`, `notes()`.
 
 ### `loan_types` — modelo `LoanType`
-Catálogo de motivos de préstamo (inicial: préstamo temporal, alquiler, traslado entre empresas, demostración). Columnas: `id`, `name` único, `active`. Se mantiene en Catálogos → Tipos de préstamo (permiso `manage-loan-types`); uno en uso no se elimina, se desactiva.
+Catálogo de motivos de préstamo (inicial: préstamo temporal, alquiler, traslado entre empresas, demostración). Columnas: `id`, `name` único, `active`, `is_rental` (los de alquiler piden un monto y suman en Finanzas). Se mantiene en Catálogos → Tipos de préstamo (permiso `manage-loan-types`); uno en uso no se elimina, se desactiva.
 
 ### `asset_loan_notes` — modelo `AssetLoanNote`
 Columnas: `id`, `asset_loan_id` FK (cascada), `user_id` FK, `note`, `location`, `date`.

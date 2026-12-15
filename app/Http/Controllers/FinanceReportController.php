@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OwnershipEnum;
 use App\Enums\PartDestinationEnum;
 use App\Enums\PaymentTermsEnum;
+use App\Enums\ServiceOrderStatusEnum;
+use App\Models\AssetLoan;
 use App\Models\Batch;
 use App\Models\MaterialIssueLine;
+use App\Models\ServiceOrder;
 use App\Models\Supplier;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -13,18 +17,34 @@ use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Conciliación del corte mensual: lo recibido a crédito, para qué equipo era y dónde se usó. */
+/**
+ * Conciliación del corte mensual: lo que se debe (compras a crédito, para qué equipo eran y dónde se usaron)
+ * y lo que se ingresa (mantenimiento de equipos externos y alquileres).
+ */
 class FinanceReportController extends Controller
 {
+    private const array TABS = ['summary', 'credit', 'external', 'rentals'];
+
     public function index(Request $request): View
     {
         $month = $this->month($request);
-        $rows = $this->rows($request, $month);
+        $credit = $this->rows($request, $month);
+        $external = $this->externalMaintenance($request, $month);
+        $rentals = $this->rentals($request, $month);
+        $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'summary';
 
         return view('finance.index', [
             'month' => $month,
-            'rows' => $rows,
-            'totals' => $rows->groupBy('supplier')->map(fn (Collection $group): float => $group->sum('total')),
+            'tab' => $tab,
+            'rows' => $credit,
+            'external' => $external,
+            'rentals' => $rentals,
+            'totals' => $credit->groupBy('supplier')->map(fn (Collection $group): float => $group->sum('total')),
+            'summary' => [
+                'owed' => round($credit->sum('total'), 2),
+                'maintenance' => round($external->sum('amount'), 2),
+                'rentals' => round($rentals->sum('amount'), 2),
+            ],
             'suppliers' => Supplier::orderBy('name')->pluck('name', 'id'),
         ]);
     }
@@ -32,21 +52,85 @@ class FinanceReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $month = $this->month($request);
-        $rows = $this->rows($request, $month);
+        $tab = in_array($request->query('tab'), ['external', 'rentals'], true) ? $request->query('tab') : 'credit';
 
-        return response()->streamDownload(function () use ($rows): void {
+        [$header, $lines] = match ($tab) {
+            'external' => [
+                [__('Date'), __('Service order'), __('Vehicle'), __('Owner'), __('Job'), __('Amount')],
+                $this->externalMaintenance($request, $month)->map(fn (array $row): array => [$row['date'], $row['order'], $row['vehicle'], $row['owner'], $row['jobs'], $row['amount']]),
+            ],
+            'rentals' => [
+                [__('Departure date'), __('Vehicle'), __('Borrower'), __('Loan type'), __('Status'), __('Amount')],
+                $this->rentals($request, $month)->map(fn (array $row): array => [$row['date'], $row['vehicle'], $row['borrower'], $row['type'], $row['status'], $row['amount']]),
+            ],
+            default => [
+                [__('Supplier'), __('Date'), __('Invoice or container number'), __('Purchase order'), __('Item'), __('Quantity'), __('Unit cost'), __('Total'), __('Destination'), __('Used on'), __('Still in stock')],
+                $this->rows($request, $month)->map(fn (array $row): array => [$row['supplier'], $row['date'], $row['reference'], $row['order'], $row['item'], $row['quantity'], $row['unit_cost'], $row['total'], $row['destination'], $row['used'], $row['stock']]),
+            ],
+        };
+
+        return response()->streamDownload(function () use ($header, $lines): void {
             // El BOM hace que Excel lea bien los acentos.
             echo "\xEF\xBB\xBF";
             $output = fopen('php://output', 'w');
             $line = fn (array $values) => fputcsv($output, array_map(fn (mixed $value): mixed => is_string($value) && preg_match('/^[=+\-@]/', $value) === 1 ? "'{$value}" : $value, $values), ';', '"', '');
-            $line([__('Supplier'), __('Date'), __('Invoice or container number'), __('Purchase order'), __('Item'), __('Quantity'), __('Unit cost'), __('Total'), __('Destination'), __('Used on'), __('Still in stock')]);
+            $line($header);
 
-            foreach ($rows as $row) {
-                $line([$row['supplier'], $row['date'], $row['reference'], $row['order'], $row['item'], $row['quantity'], $row['unit_cost'], $row['total'], $row['destination'], $row['used'], $row['stock']]);
+            foreach ($lines as $values) {
+                $line($values);
             }
 
             fclose($output);
-        }, "finance-{$month->format('Y-m')}.csv", ['Content-Type' => 'text/csv']);
+        }, "finance-{$tab}-{$month->format('Y-m')}.csv", ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * Mantenimiento cerrado en el mes de equipos externos: lo que se cobra a su dueño.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function externalMaintenance(Request $request, CarbonImmutable $month): Collection
+    {
+        $start = CarbonImmutable::parse($month->format('Y-m-01'), 'America/Bogota');
+
+        return ServiceOrder::with(['serviceRequest.vehicle.company', 'labors.jobType'])
+            ->where('status', ServiceOrderStatusEnum::Closed)
+            ->whereBetween('finished_at', [$start->utc(), $start->endOfMonth()->utc()])
+            ->whereHas('serviceRequest.vehicle', fn ($query) => $query->where('ownership', OwnershipEnum::External)->ofCategory($request->query('category')))
+            ->orderBy('finished_at')->get()
+            ->map(fn (ServiceOrder $order): array => [
+                'date' => $order->finished_at->timezone('America/Bogota')->format('d/m/Y'),
+                'order' => $order->number,
+                'order_id' => $order->id,
+                'vehicle' => $order->serviceRequest->vehicle->plate,
+                'owner' => $order->serviceRequest->vehicle->company->name,
+                'jobs' => $order->labors->map(fn ($labor) => $labor->jobType->name)->implode(', '),
+                'amount' => (float) ($order->real_cost ?? $order->total_cost),
+            ]);
+    }
+
+    /**
+     * Alquileres con salida en el mes: lo que se ingresa por prestar equipos.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function rentals(Request $request, CarbonImmutable $month): Collection
+    {
+        return AssetLoan::with(['vehicle', 'loanType'])
+            ->whereHas('loanType', fn ($query) => $query->where('is_rental', true))
+            ->whereNotNull('rental_amount')
+            ->whereBetween('out_on', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()])
+            ->whereHas('vehicle', fn ($query) => $query->ofCategory($request->query('category')))
+            ->orderBy('out_on')->get()
+            ->map(fn (AssetLoan $loan): array => [
+                'date' => $loan->out_on->format('d/m/Y'),
+                'loan_id' => $loan->id,
+                'vehicle' => $loan->vehicle->plate,
+                'borrower' => $loan->borrower_name,
+                'type' => $loan->loanType->name,
+                'status' => $loan->returned_on ? __('Returned') : __('On loan'),
+                'amount' => (float) $loan->rental_amount,
+            ]);
     }
 
     private function month(Request $request): CarbonImmutable

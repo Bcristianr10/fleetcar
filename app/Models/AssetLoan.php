@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes'])]
+#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes', 'rental_amount'])]
 class AssetLoan extends Model
 {
     /** @use HasFactory<AssetLoanFactory> */
@@ -26,6 +26,7 @@ class AssetLoan extends Model
             'returned_on' => 'date',
             'departure_condition' => LoanConditionEnum::class,
             'return_condition' => LoanConditionEnum::class,
+            'rental_amount' => 'decimal:2',
         ];
     }
 

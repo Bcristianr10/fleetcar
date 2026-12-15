@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'active'])]
+#[Fillable(['name', 'active', 'is_rental'])]
 class LoanType extends Model
 {
     /** @use HasFactory<LoanTypeFactory> */
@@ -20,7 +20,7 @@ class LoanType extends Model
 
     protected function casts(): array
     {
-        return ['active' => 'boolean'];
+        return ['active' => 'boolean', 'is_rental' => 'boolean'];
     }
 
     public function loans(): HasMany

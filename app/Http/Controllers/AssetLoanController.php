@@ -153,14 +153,17 @@ class AssetLoanController extends Controller
     {
         return view('asset-loans.form', [
             'loan' => $loan,
-            'loanTypes' => LoanType::where('active', true)->orWhere('id', $loan->loan_type_id)->orderBy('name')->pluck('name', 'id'),
+            'loanTypes' => LoanType::where('active', true)->orWhere('id', $loan->loan_type_id)->orderBy('name')->get(),
             'vehicles' => Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on')->when($loan->exists, fn ($query) => $query->whereKeyNot($loan->id)))->orderBy('plate')->get(),
         ]);
     }
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $isRental = LoanType::whereKey($request->input('loan_type_id'))->where('is_rental', true)->exists();
+
+        $data = $request->validate([
+            'rental_amount' => [$isRental ? 'required' : 'nullable', 'numeric', 'min:0', 'max:999999999999'],
             'vehicle_id' => ['required', 'exists:vehicles,id'],
             'loan_type_id' => ['required', Rule::exists('loan_types', 'id')->where(fn ($query) => $query->where('active', true)->orWhere('id', $request->route('loan')?->loan_type_id))],
             'departure_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
@@ -172,9 +175,12 @@ class AssetLoanController extends Controller
             'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
             'location' => ['required', 'string', 'max:300'],
         ], attributes: [
-            'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'departure_condition' => __('Condition at departure'), 'departure_notes' => __('Condition notes'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
+            'rental_amount' => __('Rental amount'), 'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'departure_condition' => __('Condition at departure'), 'departure_notes' => __('Condition notes'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
             'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
         ]);
+
+        // Fuera de un alquiler no hay monto.
+        return $isRental ? $data : [...$data, 'rental_amount' => null];
     }
 
     private function closeAlerts(AssetLoan $loan, AlertStatusEnum $status): void

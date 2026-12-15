@@ -6,6 +6,7 @@ use App\Enums\ActivityActionEnum;
 use App\Enums\AssetCategoryEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OperationalStatusEnum;
+use App\Enums\OwnershipEnum;
 use App\Enums\ItemTypeEnum;
 use App\Enums\PortalSectionEnum;
 use App\Models\ActivityLog;
@@ -27,7 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ImportController extends Controller
 {
     private const array COLUMNS = [
-        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description', 'engine_type', 'chassis_number', 'operational_status'],
+        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description', 'engine_type', 'chassis_number', 'operational_status', 'ownership'],
         'items' => ['name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days'],
     ];
 
@@ -125,7 +126,11 @@ class ImportController extends Controller
         $row['operational_status'] = $status?->value ?? $row['operational_status'] ?? OperationalStatusEnum::Operative->value;
         $row['engine_type_id'] = $row['engine_type'] ? EngineType::findByName($row['engine_type'])?->id ?? 0 : null;
 
+        $ownership = collect(OwnershipEnum::cases())->first(fn (OwnershipEnum $case): bool => in_array(mb_strtolower((string) $row['ownership']), [mb_strtolower($case->value), mb_strtolower($case->label())], true));
+        $row['ownership'] = $ownership?->value ?? $row['ownership'] ?? OwnershipEnum::Internal->value;
+
         $data = Validator::make($row, [
+            'ownership' => ['required', Rule::enum(OwnershipEnum::class)],
             'engine_type_id' => ['nullable', 'exists:engine_types,id'],
             'chassis_number' => ['nullable', 'string', 'max:20'],
             'operational_status' => ['required', Rule::enum(OperationalStatusEnum::class)],

@@ -39,8 +39,8 @@ const loadGeofence = () => {
 
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
 // Aplica el filtro inicial de las listas dependientes (formulario en modal o en página).
-jQuery(document).on('shown.bs.modal', '#form-modal', () => jQuery('select[data-filters]').trigger('change'));
-jQuery(() => jQuery('select[data-filters]').trigger('change'));
+jQuery(document).on('shown.bs.modal', '#form-modal', () => jQuery('select[data-filters], select[data-reveals]').trigger('change'));
+jQuery(() => jQuery('select[data-filters], select[data-reveals]').trigger('change'));
 jQuery(loadGeofence);
 
 // Las gráficas se descargan solo en las pantallas que las usan.
@@ -161,6 +161,12 @@ jQuery(document)
     })
     .on('click', (event) => {
         jQuery('[data-multi]').not(jQuery(event.target).closest('[data-multi]')).each((index, box) => refreshMulti(jQuery(box), false));
+    })
+    .on('change', 'select[data-reveals]', function () {
+        // Muestra un bloque solo si la opción elegida lo pide (p. ej. el monto de un alquiler).
+        const shown = jQuery(this).find('option:selected').is('[data-reveal]');
+
+        jQuery(this.form).find(`#${this.dataset.reveals}`).toggleClass('d-none', !shown).find('input').prop('disabled', !shown);
     })
     .on('change', 'select[data-filters]', function () {
         // Limita las opciones de otra lista a las del grupo elegido (p. ej. equipos por tipo).

@@ -36,15 +36,20 @@
 
                     <div class="col-12 col-lg-6">
                         <label class="form-label" for="loan_type_id">@lang('Loan type')</label>
-                        <select class="form-select @error('loan_type_id') is-invalid @enderror" id="loan_type_id" name="loan_type_id" required>
+                        <select class="form-select @error('loan_type_id') is-invalid @enderror" id="loan_type_id" name="loan_type_id" data-reveals="rental-box" required>
                             <option value="">@lang('Select...')</option>
-                            @foreach ($loanTypes as $id => $text)
-                                <option value="{{ $id }}" @selected(old('loan_type_id', $loan->loan_type_id) == $id)>{{ $text }}</option>
+                            @foreach ($loanTypes as $type)
+                                <option value="{{ $type->id }}" @selected(old('loan_type_id', $loan->loan_type_id) == $type->id) @if ($type->is_rental) data-reveal @endif>{{ $type->name }}</option>
                             @endforeach
                         </select>
                         @error('loan_type_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
+                    <div class="col-12 col-lg-6 d-none" id="rental-box">
+                        <label class="form-label" for="rental_amount">@lang('Rental amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control @error('rental_amount') is-invalid @enderror" id="rental_amount" name="rental_amount" value="{{ old('rental_amount', $loan->rental_amount) }}">
+                        @error('rental_amount')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
                     <div class="col-12 col-lg-6">
                         <label class="form-label" for="departure_condition">@lang('Condition at departure')</label>
                         <select class="form-select @error('departure_condition') is-invalid @enderror" id="departure_condition" name="departure_condition" required>
