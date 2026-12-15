@@ -99,7 +99,9 @@ class AssetLoanController extends Controller
         abort_if($loan->returned_on !== null, 409);
         $data = $request->validate([
             'returned_on' => ['required', 'date', 'after_or_equal:'.$loan->out_on->toDateString(), 'before_or_equal:today'],
-        ], attributes: ['returned_on' => __('Return date')]);
+            'return_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
+            'return_notes' => ['nullable', 'string', 'max:500'],
+        ], attributes: ['returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes')]);
 
         DB::transaction(function () use ($loan, $data): void {
             $loan->update($data);

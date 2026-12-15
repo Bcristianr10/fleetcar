@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** Estado en que sale un equipo prestado. */
+/** Estado de un equipo prestado, al salir y al regresar. */
 enum LoanConditionEnum: string
 {
     case Good = 'GOOD';
@@ -16,6 +16,12 @@ enum LoanConditionEnum: string
             self::Fair => __('Fair, with wear'),
             self::Damaged => __('Damaged'),
         };
+    }
+
+    /** Los casos van de mejor a peor estado. */
+    public function isWorseThan(self $other): bool
+    {
+        return array_search($this, self::cases(), true) > array_search($other, self::cases(), true);
     }
 
     public function color(): string

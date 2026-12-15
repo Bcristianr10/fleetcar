@@ -927,5 +927,7 @@
     "Fair, with wear": "Regular, con desgaste",
     "Condition at departure": "Estado al salir",
     "Condition notes": "Observaciones del estado",
-    "Scratches, missing items, fuel level...": "Rayones, faltantes, nivel de combustible..."
+    "Scratches, missing items, fuel level...": "Rayones, faltantes, nivel de combustible...",
+    "Condition on return": "Estado al regresar",
+    "The equipment came back in worse condition than it left.": "El equipo regresó en peor estado del que salió."
 }

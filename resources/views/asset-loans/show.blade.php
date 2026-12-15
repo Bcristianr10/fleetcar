@@ -36,6 +36,22 @@
                         <span class="fw-medium">—</span>
                     @endif
                 </div>
+                @if ($loan->returned_on)
+                    <div class="mt-3">
+                        <div class="small text-body-secondary">@lang('Condition on return')</div>
+                        @if ($loan->return_condition)
+                            <span class="badge rounded-pill bg-{{ $loan->return_condition->color() }}-subtle text-{{ $loan->return_condition->color() }}-emphasis">{{ $loan->return_condition->label() }}</span>
+                            @if ($loan->return_notes)
+                                <p class="mb-0 mt-1 text-break">{{ $loan->return_notes }}</p>
+                            @endif
+                            @if ($loan->departure_condition && $loan->return_condition->isWorseThan($loan->departure_condition))
+                                <div class="alert alert-warning small mt-2 mb-0"><i class="fa-solid fa-triangle-exclamation me-1"></i>@lang('The equipment came back in worse condition than it left.')</div>
+                            @endif
+                        @else
+                            <span class="fw-medium">—</span>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -43,10 +59,27 @@
             <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('asset-loans.return', $loan) }}">
                 @csrf
                 <div class="card-body">
-                    <label class="form-label" for="returned_on">@lang('Return date')</label>
-                    <div class="input-group">
-                        <input type="date" class="form-control" id="returned_on" name="returned_on" value="{{ today()->toDateString() }}" min="{{ $loan->out_on->toDateString() }}" max="{{ today()->toDateString() }}" required>
-                        <button type="submit" class="btn btn-primary portal-icon-btn"><i class="fa-solid fa-right-to-bracket me-1"></i>@lang('Register return')</button>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-4">
+                            <label class="form-label" for="returned_on">@lang('Return date')</label>
+                            <input type="date" class="form-control @error('returned_on') is-invalid @enderror" id="returned_on" name="returned_on" value="{{ old('returned_on', today()->toDateString()) }}" min="{{ $loan->out_on->toDateString() }}" max="{{ today()->toDateString() }}" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label" for="return_condition">@lang('Condition on return')</label>
+                            <select class="form-select @error('return_condition') is-invalid @enderror" id="return_condition" name="return_condition" required>
+                                <option value="">@lang('Select...')</option>
+                                @foreach (\App\Enums\LoanConditionEnum::cases() as $condition)
+                                    <option value="{{ $condition->value }}" @selected(old('return_condition') === $condition->value)>{{ $condition->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label" for="return_notes">@lang('Condition notes')</label>
+                            <input type="text" class="form-control" id="return_notes" name="return_notes" maxlength="500" value="{{ old('return_notes') }}">
+                        </div>
+                        <div class="col-12 d-grid d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-primary portal-icon-btn"><i class="fa-solid fa-right-to-bracket me-1"></i>@lang('Register return')</button>
+                        </div>
                     </div>
                 </div>
             </form>
