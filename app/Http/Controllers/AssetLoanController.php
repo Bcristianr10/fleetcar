@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
+use App\Enums\LoanConditionEnum;
 use App\Enums\PermissionsEnum;
 use App\Models\ActivityLog;
 use App\Models\Alert;
@@ -151,6 +152,8 @@ class AssetLoanController extends Controller
         return $request->validate([
             'vehicle_id' => ['required', 'exists:vehicles,id'],
             'loan_type_id' => ['required', Rule::exists('loan_types', 'id')->where(fn ($query) => $query->where('active', true)->orWhere('id', $request->route('loan')?->loan_type_id))],
+            'departure_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
+            'departure_notes' => ['nullable', 'string', 'max:500'],
             'borrower_name' => ['required', 'string', 'max:150'],
             'borrower_document' => ['nullable', 'string', 'max:30'],
             'borrower_phone' => ['nullable', 'string', 'max:30'],
@@ -158,7 +161,7 @@ class AssetLoanController extends Controller
             'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
             'location' => ['required', 'string', 'max:300'],
         ], attributes: [
-            'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
+            'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'departure_condition' => __('Condition at departure'), 'departure_notes' => __('Condition notes'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
             'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
         ]);
     }

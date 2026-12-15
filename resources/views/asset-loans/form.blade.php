@@ -45,6 +45,22 @@
                         @error('loan_type_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label" for="departure_condition">@lang('Condition at departure')</label>
+                        <select class="form-select @error('departure_condition') is-invalid @enderror" id="departure_condition" name="departure_condition" required>
+                            <option value="">@lang('Select...')</option>
+                            @foreach (\App\Enums\LoanConditionEnum::cases() as $condition)
+                                <option value="{{ $condition->value }}" @selected(old('departure_condition', $loan->departure_condition?->value) === $condition->value)>{{ $condition->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('departure_condition')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label" for="departure_notes">@lang('Condition notes')</label>
+                        <input type="text" class="form-control @error('departure_notes') is-invalid @enderror" id="departure_notes" name="departure_notes" maxlength="500" value="{{ old('departure_notes', $loan->departure_notes) }}" placeholder="@lang('Scratches, missing items, fuel level...')">
+                        @error('departure_notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
                     @foreach ([
                         ['borrower_name', __('Borrower'), 'text', true, 150],
                         ['borrower_document', __('Document'), 'text', false, 30],

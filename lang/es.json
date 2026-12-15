@@ -922,5 +922,10 @@
     "Loan type": "Tipo de préstamo",
     "Loan types": "Tipos de préstamo",
     "Manage loan types": "Gestionar tipos de préstamo",
-    "Reasons for lending equipment.": "Motivos por los que se presta un equipo."
+    "Reasons for lending equipment.": "Motivos por los que se presta un equipo.",
+    "Good": "Bueno",
+    "Fair, with wear": "Regular, con desgaste",
+    "Condition at departure": "Estado al salir",
+    "Condition notes": "Observaciones del estado",
+    "Scratches, missing items, fuel level...": "Rayones, faltantes, nivel de combustible..."
 }

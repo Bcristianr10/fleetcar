@@ -25,6 +25,17 @@
                         </div>
                     @endforeach
                 </dl>
+                <div class="mt-3">
+                    <div class="small text-body-secondary">@lang('Condition at departure')</div>
+                    @if ($loan->departure_condition)
+                        <span class="badge rounded-pill bg-{{ $loan->departure_condition->color() }}-subtle text-{{ $loan->departure_condition->color() }}-emphasis">{{ $loan->departure_condition->label() }}</span>
+                        @if ($loan->departure_notes)
+                            <p class="mb-0 mt-1 text-break">{{ $loan->departure_notes }}</p>
+                        @endif
+                    @else
+                        <span class="fw-medium">—</span>
+                    @endif
+                </div>
             </div>
         </div>
 

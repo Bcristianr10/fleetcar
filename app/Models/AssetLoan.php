@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LoanConditionEnum;
 use Database\Factories\AssetLoanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location'])]
+#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'departure_condition', 'departure_notes'])]
 class AssetLoan extends Model
 {
     /** @use HasFactory<AssetLoanFactory> */
@@ -23,6 +24,7 @@ class AssetLoan extends Model
             'out_on' => 'date',
             'expected_return_on' => 'date',
             'returned_on' => 'date',
+            'departure_condition' => LoanConditionEnum::class,
         ];
     }
 

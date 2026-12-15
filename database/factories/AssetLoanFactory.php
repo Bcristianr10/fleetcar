@@ -21,6 +21,7 @@ class AssetLoanFactory extends Factory
             'out_on' => today(),
             'expected_return_on' => today()->addWeek(),
             'location' => fake()->address(),
+            'departure_condition' => 'GOOD',
         ];
     }
 }
