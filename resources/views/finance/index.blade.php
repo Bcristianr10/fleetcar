@@ -172,7 +172,7 @@
                                         <td class="fw-medium">{{ $row['vehicle'] }}</td>
                                         <td class="d-none d-md-table-cell">{{ $row['owner'] }}</td>
                                         <td class="d-none d-lg-table-cell">{{ $row['jobs'] }}</td>
-                                        <td class="d-none d-md-table-cell"><a href="{{ route('service-orders.show', $row['order_id']) }}" target="_blank" rel="noopener">{{ $row['order'] }}</a></td>
+                                        <td class="d-none d-md-table-cell"><a href="{{ route('service-orders.print', $row['order_id']) }}" target="_blank" rel="noopener" title="@lang('Customer report')"><i class="fa-solid fa-file-pdf me-1"></i>{{ $row['order'] }}</a></td>
                                         <td class="text-end text-nowrap" data-order="{{ $row['amount'] }}">{{ $money($row['amount']) }}</td>
                                     </tr>
                                 @endforeach
