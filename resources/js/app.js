@@ -38,6 +38,9 @@ const loadGeofence = () => {
 };
 
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
+// Aplica el filtro inicial de las listas dependientes (formulario en modal o en página).
+jQuery(document).on('shown.bs.modal', '#form-modal', () => jQuery('select[data-filters]').trigger('change'));
+jQuery(() => jQuery('select[data-filters]').trigger('change'));
 jQuery(loadGeofence);
 
 // Las gráficas se descargan solo en las pantallas que las usan.
@@ -158,6 +161,18 @@ jQuery(document)
     })
     .on('click', (event) => {
         jQuery('[data-multi]').not(jQuery(event.target).closest('[data-multi]')).each((index, box) => refreshMulti(jQuery(box), false));
+    })
+    .on('change', 'select[data-filters]', function () {
+        // Limita las opciones de otra lista a las del grupo elegido (p. ej. equipos por tipo).
+        const target = jQuery(this.form).find(`#${this.dataset.filters}`);
+
+        target.find('option[data-group]').each((index, option) => {
+            const hidden = this.value !== '' && option.dataset.group !== this.value;
+            option.hidden = hidden;
+            option.disabled = hidden;
+        });
+
+        target.find('option:selected').is(':disabled') && target.val('');
     })
     .on('change', 'select', function () {
         // Campos que solo aplican a un valor de otro (p. ej. el motor de un cabezal).

@@ -12,17 +12,27 @@
 
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">
-                    @unless ($loan->exists)
-                        <div class="col-12">
-                            <label class="form-label" for="vehicle_id">@lang('Vehicle')</label>
-                            <select class="form-select @error('vehicle_id') is-invalid @enderror" id="vehicle_id" name="vehicle_id" required>
-                                <option value="">@lang('Select...')</option>
-                                @foreach ($vehicles as $id => $text)
-                                    <option value="{{ $id }}" @selected(old('vehicle_id') == $id)>{{ $text }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endunless
+                    @php($selected = old('vehicle_id', $loan->vehicle_id))
+                    @php($type = old('vehicle_type', $vehicles->firstWhere('id', $selected)?->category?->value))
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label" for="vehicle_type">@lang('Vehicle type')</label>
+                        <select class="form-select" id="vehicle_type" data-filters="vehicle_id">
+                            <option value="">@lang('All')</option>
+                            @foreach (\App\Enums\AssetCategoryEnum::options() + ['UNSET' => __('Uncategorized')] as $value => $text)
+                                <option value="{{ $value }}" @selected($type === $value)>{{ $text }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label" for="vehicle_id">@lang('Vehicle')</label>
+                        <select class="form-select @error('vehicle_id') is-invalid @enderror" id="vehicle_id" name="vehicle_id" required>
+                            <option value="">@lang('Select...')</option>
+                            @foreach ($vehicles as $vehicle)
+                                <option value="{{ $vehicle->id }}" data-group="{{ $vehicle->category?->value ?? 'UNSET' }}" @selected($selected == $vehicle->id)>{{ $vehicle->plate }}</option>
+                            @endforeach
+                        </select>
+                        @error('vehicle_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
 
                     @foreach ([
                         ['borrower_name', __('Borrower'), 'text', true, 150],

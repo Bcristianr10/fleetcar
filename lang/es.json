@@ -917,5 +917,6 @@
     "Open full order": "Abrir la orden completa",
     "Maintenance also by kilometers or hours": "Mantenimiento también por kilómetros u horas",
     "For now the date is calculated by days only; the usage interval is kept but not applied.": "Por ahora la fecha se calcula solo por días; el intervalo de uso se conserva pero no se aplica.",
-    "These plans only have a usage interval, and the calculation by usage is turned off.": "Estos planes solo tienen intervalo de uso y el cálculo por uso está desactivado."
+    "These plans only have a usage interval, and the calculation by usage is turned off.": "Estos planes solo tienen intervalo de uso y el cálculo por uso está desactivado.",
+    "Vehicle type": "Tipo de vehículo"
 }

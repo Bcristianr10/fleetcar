@@ -55,14 +55,10 @@ class AssetLoanController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->validated($request) + $request->validate(['vehicle_id' => ['required', 'exists:vehicles,id']], attributes: ['vehicle_id' => __('Vehicle')]);
+        $data = $this->validated($request);
 
         $loan = DB::transaction(function () use ($request, $data): AssetLoan {
-            Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
-
-            throw_if(AssetLoan::where('vehicle_id', $data['vehicle_id'])->whereNull('returned_on')->exists(), ValidationException::withMessages([
-                'vehicle_id' => __('That equipment is already on loan.'),
-            ]));
+            $this->lockAvailable($data['vehicle_id']);
 
             $loan = AssetLoan::create([...$data, 'registered_by_id' => $request->user()->id]);
             ActivityLog::record($loan, ActivityActionEnum::Create, null, $loan->attributesToArray());
@@ -79,6 +75,7 @@ class AssetLoanController extends Controller
         $data = $this->validated($request);
 
         DB::transaction(function () use ($loan, $data): void {
+            $this->lockAvailable($data['vehicle_id'], $loan);
             $old = $loan->attributesToArray();
             $loan->fill($data);
 
@@ -128,18 +125,28 @@ class AssetLoanController extends Controller
         return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
     }
 
+    /** Un equipo solo puede estar en un préstamo abierto a la vez. */
+    private function lockAvailable(int|string $vehicleId, ?AssetLoan $except = null): void
+    {
+        Vehicle::query()->lockForUpdate()->findOrFail($vehicleId);
+
+        throw_if(AssetLoan::where('vehicle_id', $vehicleId)->whereNull('returned_on')->when($except, fn ($query) => $query->whereKeyNot($except->id))->exists(), ValidationException::withMessages([
+            'vehicle_id' => __('That equipment is already on loan.'),
+        ]));
+    }
+
     private function form(AssetLoan $loan): View
     {
         return view('asset-loans.form', [
             'loan' => $loan,
-            'vehicles' => $loan->exists ? collect() : Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on'))
-                ->orderBy('plate')->get()->mapWithKeys(fn (Vehicle $vehicle): array => [$vehicle->id => collect([$vehicle->plate, $vehicle->category?->label()])->filter()->implode(' · ')]),
+            'vehicles' => Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on')->when($loan->exists, fn ($query) => $query->whereKeyNot($loan->id)))->orderBy('plate')->get(),
         ]);
     }
 
     private function validated(Request $request): array
     {
         return $request->validate([
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
             'borrower_name' => ['required', 'string', 'max:150'],
             'borrower_document' => ['nullable', 'string', 'max:30'],
             'borrower_phone' => ['nullable', 'string', 'max:30'],
@@ -147,7 +154,7 @@ class AssetLoanController extends Controller
             'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
             'location' => ['required', 'string', 'max:300'],
         ], attributes: [
-            'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
+            'vehicle_id' => __('Vehicle'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
             'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
         ]);
     }
