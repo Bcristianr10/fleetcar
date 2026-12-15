@@ -71,7 +71,6 @@
                                         <x-fleet-icon size="lg" :category="$record->category" :color="$value" data-color-preview/>
                                         <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}" data-color-value>
                                         <input type="color" class="form-control form-control-color" value="{{ $value ?: '#000000' }}" aria-label="{{ $field['label'] }}" data-color-input>
-                                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-color-reset><i class="fa-solid fa-rotate-left me-1"></i>@lang('Use default')</button>
                                     </div>
                                 @elseif ($field['type'] === 'textarea')
                                     <textarea class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}" rows="4">{{ $value }}</textarea>

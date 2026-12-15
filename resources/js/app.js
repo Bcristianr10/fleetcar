@@ -190,11 +190,6 @@ jQuery(document)
         field.find('[data-color-value]').val(this.value);
         field.find('[data-color-preview]')[0].style.setProperty('--fleet-tint', this.value);
     })
-    .on('click', '[data-color-reset]', function () {
-        const field = jQuery(this).closest('[data-color-field]');
-        field.find('[data-color-value]').val('');
-        field.find('[data-color-preview]')[0].style.removeProperty('--fleet-tint');
-    })
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });
