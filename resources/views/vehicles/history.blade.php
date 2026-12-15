@@ -6,7 +6,8 @@
         @include('partials.page-header', ['title' => __('Vehicle history'), 'backUrl' => route('vehicles.index'), 'subtitle' => collect([$vehicle->plate, $vehicle->category?->label(), $vehicle->description, $vehicle->company->name])->filter()->implode(' · ')])
 
         <div class="card bg-surface border rounded-4 mb-3">
-            <dl class="card-body row g-3 mb-0">
+            <dl class="card-body row g-3 mb-0 align-items-center">
+                <div class="col-12 col-md-auto"><x-fleet-icon size="lg" :vehicle="$vehicle"/></div>
                 @foreach ([__('Current meter reading') => $vehicle->formatMeter(), __('Average per day') => $vehicle->average_daily_km ?? '—',
                     __('Warranty until (date)') => $vehicle->warranty_until_date?->format('d/m/Y') ?? '—', __('Warranty until (km or hours)') => $vehicle->warranty_until_km !== null ? $vehicle->formatMeter($vehicle->warranty_until_km) : '—'] as $label => $value)
                     <div class="col-6 col-md-3">

@@ -163,6 +163,17 @@ jQuery(document)
         // Campos que solo aplican a un valor de otro (p. ej. el motor de un cabezal).
         jQuery(this.form).find(`[data-show-if="${this.name}"]`).each((index, box) => jQuery(box).toggleClass('d-none', box.dataset.showValue !== this.value));
     })
+    .on('input', '[data-color-input]', function () {
+        // El color elegido se guarda en el campo oculto y se ve al instante en la ilustración.
+        const field = jQuery(this).closest('[data-color-field]');
+        field.find('[data-color-value]').val(this.value);
+        field.find('[data-color-preview]')[0].style.setProperty('--fleet-tint', this.value);
+    })
+    .on('click', '[data-color-reset]', function () {
+        const field = jQuery(this).closest('[data-color-field]');
+        field.find('[data-color-value]').val('');
+        field.find('[data-color-preview]')[0].style.removeProperty('--fleet-tint');
+    })
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });
