@@ -25,6 +25,7 @@
                                 <th>@lang('Borrower')</th>
                                 <th class="d-none d-md-table-cell">@lang('Loan type')</th>
                                 <th class="d-none d-md-table-cell">@lang('Condition at departure')</th>
+                                <th class="d-none d-md-table-cell">@lang('Condition on return')</th>
                                 <th>@lang('Expected return')</th>
                                 <th class="d-none d-md-table-cell">@lang('Departure date')</th>
                                 <th class="d-none d-lg-table-cell">@lang('Current location')</th>
@@ -43,6 +44,13 @@
                                     <td class="d-none d-md-table-cell">
                                         @if ($loan->departure_condition)
                                             <span class="badge rounded-pill bg-{{ $loan->departure_condition->color() }}-subtle text-{{ $loan->departure_condition->color() }}-emphasis">{{ $loan->departure_condition->label() }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="d-none d-md-table-cell">
+                                        @if ($loan->return_condition)
+                                            <span class="badge rounded-pill bg-{{ $loan->return_condition->color() }}-subtle text-{{ $loan->return_condition->color() }}-emphasis">{{ $loan->return_condition->label() }}</span>
                                         @else
                                             —
                                         @endif
