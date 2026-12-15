@@ -48,6 +48,7 @@
                         <thead>
                             <tr>
                                 <th>@lang('Item')</th>
+                                <th class="text-end">@lang('Quantity')</th>
                                 <th>@lang('Destination')</th>
                                 <th class="text-end">@lang('Total')</th>
                                 <th class="d-none d-md-table-cell">@lang('Supplier')</th>
@@ -59,7 +60,8 @@
                         <tbody>
                             @foreach ($rows as $row)
                                 <tr>
-                                    <td>{{ $row['item'] }}<div class="small text-body-secondary">{{ $row['quantity'] }} × {{ $money($row['unit_cost']) }}</div></td>
+                                    <td>{{ $row['item'] }}<div class="small text-body-secondary">@lang('Unit cost'): {{ $money($row['unit_cost']) }}</div></td>
+                                    <td class="text-end text-nowrap" data-order="{{ $row['quantity'] }}">{{ $row['quantity'] }}</td>
                                     <td>{{ $row['destination'] }}</td>
                                     <td class="text-end" data-order="{{ $row['total'] }}">{{ $money($row['total']) }}</td>
                                     <td class="d-none d-md-table-cell">{{ $row['supplier'] }}<div class="small text-body-secondary">#{{ $row['order'] }} {{ $row['reference'] }}</div></td>

@@ -71,12 +71,18 @@
                 <div class="col-12 col-xl-5">
                     <div class="card bg-surface border rounded-4">
                         <div class="card-body table-responsive p-3">
-                            <table class="table table-hover align-middle w-100 mb-0">
+                            <table class="table table-hover align-middle w-100" data-datatable>
+                                <thead>
+                                    <tr>
+                                        <th>{{ $tab === 'equipment' ? __('Vehicle') : __('Item') }}</th>
+                                        <th class="text-end">{{ ['stock' => __('Available'), 'issued' => __('Quantity'), 'equipment' => __('Changes')][$tab] }}</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     @foreach ($rows as $row)
                                         <tr>
                                             <td>{{ $row['label'] }}</td>
-                                            <td class="text-end text-nowrap">{{ $row['value'] }} {{ $row['unit'] }}</td>
+                                            <td class="text-end text-nowrap" data-order="{{ $row['value'] }}">{{ $row['value'] }} {{ $row['unit'] }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
