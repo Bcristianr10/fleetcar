@@ -8,10 +8,12 @@ use App\Enums\PermissionsEnum;
 use App\Models\ActivityLog;
 use App\Models\Alert;
 use App\Models\AssetLoan;
+use App\Models\LoanType;
 use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -24,7 +26,7 @@ class AssetLoanController extends Controller
 
         return view('asset-loans.index', [
             'status' => $status,
-            'loans' => AssetLoan::with('vehicle')
+            'loans' => AssetLoan::with(['vehicle', 'loanType'])
                 ->when($status === 'open', fn ($query) => $query->whereNull('returned_on'))
                 ->when($status === 'returned', fn ($query) => $query->whereNotNull('returned_on'))
                 ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
@@ -36,7 +38,7 @@ class AssetLoanController extends Controller
     public function show(Request $request, AssetLoan $loan): View
     {
         return view('asset-loans.show', [
-            'loan' => $loan->load(['vehicle.company', 'registeredBy', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
+            'loan' => $loan->load(['vehicle.company', 'loanType', 'registeredBy', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
             'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
         ]);
     }
@@ -139,6 +141,7 @@ class AssetLoanController extends Controller
     {
         return view('asset-loans.form', [
             'loan' => $loan,
+            'loanTypes' => LoanType::where('active', true)->orWhere('id', $loan->loan_type_id)->orderBy('name')->pluck('name', 'id'),
             'vehicles' => Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on')->when($loan->exists, fn ($query) => $query->whereKeyNot($loan->id)))->orderBy('plate')->get(),
         ]);
     }
@@ -147,6 +150,7 @@ class AssetLoanController extends Controller
     {
         return $request->validate([
             'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'loan_type_id' => ['required', Rule::exists('loan_types', 'id')->where(fn ($query) => $query->where('active', true)->orWhere('id', $request->route('loan')?->loan_type_id))],
             'borrower_name' => ['required', 'string', 'max:150'],
             'borrower_document' => ['nullable', 'string', 'max:30'],
             'borrower_phone' => ['nullable', 'string', 'max:30'],
@@ -154,7 +158,7 @@ class AssetLoanController extends Controller
             'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
             'location' => ['required', 'string', 'max:300'],
         ], attributes: [
-            'vehicle_id' => __('Vehicle'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
+            'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
             'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
         ]);
     }

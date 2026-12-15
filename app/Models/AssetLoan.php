@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location'])]
+#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location'])]
 class AssetLoan extends Model
 {
     /** @use HasFactory<AssetLoanFactory> */
@@ -34,6 +34,11 @@ class AssetLoan extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    public function loanType(): BelongsTo
+    {
+        return $this->belongsTo(LoanType::class, 'loan_type_id');
     }
 
     public function registeredBy(): BelongsTo

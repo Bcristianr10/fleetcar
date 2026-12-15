@@ -1726,8 +1726,11 @@ Relaciones: `vehicle()`, `jobType()`, `template()`, `instances()`.
 
 ### `asset_loans` — modelo `AssetLoan`
 Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.
-Columnas: `id`, `vehicle_id` FK, `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`.
-Relaciones: `vehicle()`, `registeredBy()`, `notes()`.
+Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`.
+Relaciones: `vehicle()`, `loanType()`, `registeredBy()`, `notes()`.
+
+### `loan_types` — modelo `LoanType`
+Catálogo de motivos de préstamo (inicial: préstamo temporal, alquiler, traslado entre empresas, demostración). Columnas: `id`, `name` único, `active`. Se mantiene en Catálogos → Tipos de préstamo (permiso `manage-loan-types`); uno en uso no se elimina, se desactiva.
 
 ### `asset_loan_notes` — modelo `AssetLoanNote`
 Columnas: `id`, `asset_loan_id` FK (cascada), `user_id` FK, `note`, `location`, `date`.

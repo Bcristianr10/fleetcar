@@ -45,6 +45,7 @@ enum PortalSectionEnum: string
     case Workshops = 'workshops';
     case JobTypes = 'job-types';
     case EngineTypes = 'engine-types';
+    case LoanTypes = 'loan-types';
     case Checklists = 'checklists';
     case ActivityLog = 'activity-log';
     case AlertTypes = 'alert-types';
@@ -82,6 +83,7 @@ enum PortalSectionEnum: string
             self::Workshops => __('Workshops'),
             self::JobTypes => __('Job types'),
             self::EngineTypes => __('Engine types'),
+            self::LoanTypes => __('Loan types'),
             self::Checklists => __('Checklists'),
             self::ActivityLog => __('Activity log'),
             self::AlertTypes => __('Alert types'),
@@ -123,6 +125,7 @@ enum PortalSectionEnum: string
             self::Workshops => 'fa-warehouse',
             self::JobTypes => 'fa-wrench',
             self::EngineTypes => 'fa-gears',
+            self::LoanTypes => 'fa-people-carry-box',
             self::Checklists => 'fa-list-check',
             self::ActivityLog => 'fa-clipboard-list',
             self::AlertTypes => 'fa-bell',
@@ -144,7 +147,7 @@ enum PortalSectionEnum: string
         return match ($this) {
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance, self::Analytics => PortalGroupEnum::Purchasing,
-            self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::EngineTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
+            self::Suppliers, self::Items, self::Companies, self::Workshops, self::JobTypes, self::EngineTypes, self::LoanTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
             self::Users, self::Roles, self::Permissions, self::Settings, self::InitialLoad => PortalGroupEnum::Administration,
             self::Vehicles, self::Maintenance, self::AssetLoans => PortalGroupEnum::Fleet,
             default => null,
@@ -177,6 +180,7 @@ enum PortalSectionEnum: string
             self::AssetLoans => __('Equipment lent to third parties.'),
             self::JobTypes => __('Labor rates and estimated times.'),
             self::EngineTypes => __('Engines used by tractor units.'),
+            self::LoanTypes => __('Reasons for lending equipment.'),
             self::Checklists => __('Check-in and check-out points.'),
             self::ActivityLog => __('Who changed what, and when.'),
             self::AlertTypes => __('Who is notified and how early.'),
@@ -219,6 +223,7 @@ enum PortalSectionEnum: string
             self::Workshops => PermissionsEnum::ManageWorkshops,
             self::JobTypes => PermissionsEnum::ManageJobTypes,
             self::EngineTypes => PermissionsEnum::ManageEngineTypes,
+            self::LoanTypes => PermissionsEnum::ManageLoanTypes,
             self::Checklists => PermissionsEnum::ManageChecklists,
             self::Users => PermissionsEnum::ViewUsers,
             // Solo para el administrador.

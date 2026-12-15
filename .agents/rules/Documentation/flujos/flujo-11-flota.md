@@ -25,7 +25,7 @@ La carga inicial crea el plan "Mantenimiento preventivo" por categoría: cabezal
 5. Al **cerrar una orden** con ese trabajo, el plan queda cumplido y se recalcula. → `service_requests.maintenance_plan_id`.
 
 ## Flujo B — Préstamo a terceros
-1. La oficina registra el equipo, a quién se presta, fecha de salida, fecha esperada de regreso y ubicación. → `asset_loans`. Al crear o editar se elige primero el **tipo de vehículo** (categoría), que filtra la lista de equipos; mientras el préstamo está abierto se puede cambiar el equipo, siempre que no tenga otro préstamo abierto.
+1. La oficina registra el equipo, el **tipo de préstamo** (catálogo), a quién se presta, fecha de salida, fecha esperada de regreso y ubicación. → `asset_loans`. Al crear o editar se elige primero el **tipo de vehículo** (categoría), que filtra la lista de equipos; mientras el préstamo está abierto se puede cambiar el equipo, siempre que no tenga otro préstamo abierto.
 2. Durante el préstamo agrega **notas de seguimiento**, con ubicación opcional. → `asset_loan_notes`.
 3. El sistema avisa cuando está por vencer y cuando venció.
 4. Al regresar se registra la fecha de reingreso. Fin.

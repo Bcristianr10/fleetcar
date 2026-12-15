@@ -11,6 +11,7 @@ use App\Models\ChecklistTemplate;
 use App\Models\EngineType;
 use App\Models\Indicator;
 use App\Models\JobType;
+use App\Models\LoanType;
 use App\Models\NotificationTemplate;
 use Illuminate\Database\Seeder;
 
@@ -23,6 +24,7 @@ class CatalogSeeder extends Seeder
         $this->seedChecklists();
         $this->seedJobTypes();
         $this->seedEngineTypes();
+        $this->seedLoanTypes();
         $this->seedIndicators();
     }
 
@@ -63,6 +65,13 @@ class CatalogSeeder extends Seeder
     {
         foreach (['International', 'Freelander'] as $name) {
             EngineType::firstOrCreate(['name' => $name]);
+        }
+    }
+
+    private function seedLoanTypes(): void
+    {
+        foreach (['Préstamo temporal', 'Alquiler', 'Traslado entre empresas', 'Demostración'] as $name) {
+            LoanType::firstOrCreate(['name' => $name]);
         }
     }
 

@@ -10,6 +10,7 @@
                 <div class="mb-3">@include('asset-loans.badge')</div>
                 <dl class="row g-3 mb-0">
                     @foreach ([
+                        __('Loan type') => $loan->loanType?->name ?? '—',
                         __('Departure date') => $loan->out_on->format('d/m/Y'),
                         __('Expected return') => $loan->expected_return_on->format('d/m/Y'),
                         __('Return date') => $loan->returned_on?->format('d/m/Y') ?? '—',

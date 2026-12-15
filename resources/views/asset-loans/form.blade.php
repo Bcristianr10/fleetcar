@@ -34,6 +34,17 @@
                         @error('vehicle_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
+                    <div class="col-12 col-lg-6">
+                        <label class="form-label" for="loan_type_id">@lang('Loan type')</label>
+                        <select class="form-select @error('loan_type_id') is-invalid @enderror" id="loan_type_id" name="loan_type_id" required>
+                            <option value="">@lang('Select...')</option>
+                            @foreach ($loanTypes as $id => $text)
+                                <option value="{{ $id }}" @selected(old('loan_type_id', $loan->loan_type_id) == $id)>{{ $text }}</option>
+                            @endforeach
+                        </select>
+                        @error('loan_type_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
                     @foreach ([
                         ['borrower_name', __('Borrower'), 'text', true, 150],
                         ['borrower_document', __('Document'), 'text', false, 30],
