@@ -107,6 +107,7 @@ Route::middleware('auth')->group(function (): void {
     Route::middleware($can(PermissionsEnum::ViewMaintenanceCalendar))->controller(MaintenanceController::class)->group(function (): void {
         Route::get('maintenance', 'index')->name('maintenance.index');
         Route::get('maintenance/plans', 'list')->name('maintenance.plans');
+        Route::get('maintenance/orders/{order}', 'order')->name('maintenance.orders.show');
     });
     Route::middleware($can(PermissionsEnum::ManageMaintenancePlans))->controller(MaintenanceController::class)->group(function (): void {
         Route::get('maintenance/plans/create', 'create')->name('maintenance.create');

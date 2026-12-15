@@ -57,6 +57,14 @@ class MaintenanceController extends Controller
             ->orderByDesc('finished_at')->get();
     }
 
+    /** Resumen de una orden cerrada, pensado para abrirse en un modal sin salir del listado. */
+    public function order(Request $request, ServiceOrder $order): View
+    {
+        abort_unless($order->serviceRequest->isVisibleTo($request->user()), 403);
+
+        return view('maintenance.order', ['order' => $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'labors.jobType', 'historicalPartUsages.item', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item'])]);
+    }
+
     public function list(Request $request): View
     {
         return view('maintenance.plans', [

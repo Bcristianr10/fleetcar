@@ -116,9 +116,7 @@
                                         <th>@lang('Job')</th>
                                         <th class="d-none d-lg-table-cell">@lang('Workshop')</th>
                                         <th class="d-none d-md-table-cell text-end">@lang('Mileage')</th>
-                                        @can(\App\Enums\PermissionsEnum::ViewServiceOrders->value)
-                                            <th class="text-end no-sort">@lang('Actions')</th>
-                                        @endcan
+                                        <th class="text-end no-sort">@lang('Actions')</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -133,9 +131,7 @@
                                             <td>{{ $order->labors->map(fn ($labor) => $labor->jobType->name)->implode(', ') }}</td>
                                             <td class="d-none d-lg-table-cell">{{ $order->workshop?->name ?? '—' }}</td>
                                             <td class="d-none d-md-table-cell text-end text-nowrap" data-order="{{ $order->serviceRequest->mileage }}">{{ $order->serviceRequest->mileage > 0 ? $vehicle->formatMeter($order->serviceRequest->mileage) : '—' }}</td>
-                                            @can(\App\Enums\PermissionsEnum::ViewServiceOrders->value)
-                                                <td class="text-end"><a href="{{ route('service-orders.show', $order) }}" class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('View order')" title="@lang('View order')"><i class="fa-solid fa-eye"></i></a></td>
-                                            @endcan
+                                            <td class="text-end"><a href="{{ route('maintenance.orders.show', $order) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('View order')" title="@lang('View order')"><i class="fa-solid fa-eye"></i></a></td>
                                         </tr>
                                     @endforeach
                                 </tbody>
