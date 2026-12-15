@@ -176,7 +176,7 @@
                         <div class="card-body p-3">
                             <h2 class="h6 fw-semibold">{{ __($indicator->name) }} <span class="text-body-secondary fw-normal">({{ str_replace('COP', \App\Models\SystemSetting::currencySymbol(), $indicator->unit) }})</span></h2>
 
-                            @forelse ($indicator->indicatorValues as $value)
+                            @forelse ($indicator->indicatorValues->take(5) as $value)
                                 @php($exceeded = $indicator->threshold !== null && $value->value > $indicator->threshold)
                                 <div class="d-flex justify-content-between gap-2 border-bottom py-1">
                                     <span class="min-w-0 text-break">{{ $value->vehicle?->plate ?? collect([$value->workshop?->name, $value->company?->name])->filter()->implode(' · ') }}</span>
@@ -190,6 +190,9 @@
                             @empty
                                 <p class="text-body-secondary mb-0">@lang('No records found.')</p>
                             @endforelse
+                            @if ($indicator->indicatorValues->count() > 5)
+                                <p class="small text-body-secondary mt-2 mb-0">{{ __('Showing the top :shown of :total.', ['shown' => 5, 'total' => $indicator->indicatorValues->count()]) }}</p>
+                            @endif
 
                             @php($trend = $trends[$indicator->id])
                             @php($peak = (float) $trend['months']->max())

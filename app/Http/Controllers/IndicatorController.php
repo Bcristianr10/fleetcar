@@ -152,7 +152,7 @@ class IndicatorController extends Controller
         return [
             'trends' => $trends,
             'indicators' => Indicator::with(['indicatorValues' => fn ($query) => $segment($query->whereDate('period', $month))->with(['workshop', 'company', 'vehicle'])->orderByDesc('value')])->get(),
-            'pauses' => Pause::whereBetween('started_at', $range)->tap(fn ($query) => $this->filterByCategory($query, 'serviceOrder.serviceRequest.vehicle', $category))->get()->countBy(fn (Pause $pause): string => __($pause->reason))->sortDesc()->take(10),
+            'pauses' => Pause::whereBetween('started_at', $range)->tap(fn ($query) => $this->filterByCategory($query, 'serviceOrder.serviceRequest.vehicle', $category))->get()->countBy(fn (Pause $pause): string => __($pause->reason))->sortDesc()->take(5),
             // El tiempo de la orden se reparte según la duración estimada de cada trabajo.
             'jobTimes' => ServiceOrderLabor::with(['jobType', 'serviceOrder.labors.jobType'])
                 ->whereHas('serviceOrder', fn ($query) => $query->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range))
@@ -164,7 +164,7 @@ class IndicatorController extends Controller
                     return $estimated > 0
                         ? $order->net_minutes * (int) $labor->jobType->estimated_duration_minutes / $estimated
                         : $order->net_minutes / $order->labors->count();
-                }))),
+                })))->sortDesc()->take(5),
         ];
     }
 
