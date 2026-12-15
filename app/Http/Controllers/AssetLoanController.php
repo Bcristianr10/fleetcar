@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\LoanConditionEnum;
+use App\Enums\OperationalStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Models\ActivityLog;
 use App\Models\Alert;
@@ -107,6 +108,14 @@ class AssetLoanController extends Controller
             $loan->update($data);
             $this->closeAlerts($loan, AlertStatusEnum::Handled);
             ActivityLog::record($loan, ActivityActionEnum::Update, ['returned_on' => null], $data);
+
+            // Un equipo que vuelve dañado no queda disponible hasta repararlo.
+            if ($loan->return_condition === LoanConditionEnum::Damaged && $loan->vehicle->operational_status !== OperationalStatusEnum::Inoperative) {
+                $vehicle = $loan->vehicle;
+                $old = $vehicle->only('operational_status');
+                $vehicle->update(['operational_status' => OperationalStatusEnum::Inoperative]);
+                ActivityLog::record($vehicle, ActivityActionEnum::Update, $old, $vehicle->only('operational_status'));
+            }
         });
 
         return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));

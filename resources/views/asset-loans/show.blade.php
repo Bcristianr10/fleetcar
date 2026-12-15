@@ -47,6 +47,9 @@
                             @if ($loan->departure_condition && $loan->return_condition->isWorseThan($loan->departure_condition))
                                 <div class="alert alert-warning small mt-2 mb-0"><i class="fa-solid fa-triangle-exclamation me-1"></i>@lang('The equipment came back in worse condition than it left.')</div>
                             @endif
+                            @if ($loan->return_condition === \App\Enums\LoanConditionEnum::Damaged)
+                                <div class="form-text">@lang('The equipment was marked as inoperative.')</div>
+                            @endif
                         @else
                             <span class="fw-medium">—</span>
                         @endif
