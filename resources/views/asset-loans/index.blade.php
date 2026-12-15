@@ -33,7 +33,7 @@
                                 <tr>
                                     <td class="fw-medium">
                                         <a class="d-inline-flex align-items-center gap-2 portal-icon-btn text-decoration-none" href="{{ route('asset-loans.show', $loan) }}">
-                                            <i class="fa-solid fa-eye"></i>{{ $loan->vehicle->plate }}
+                                            <x-fleet-icon size="sm" :vehicle="$loan->vehicle"/>{{ $loan->vehicle->plate }}
                                         </a>
                                     </td>
                                     <td>{{ $loan->borrower_name }}</td>

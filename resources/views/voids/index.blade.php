@@ -27,7 +27,7 @@
                             @foreach ($voids as $void)
                                 <tr>
                                     <td>
-                                        <a href="{{ route('service-orders.show', $void->serviceOrder) }}">{{ $void->serviceOrder->serviceRequest->vehicle->plate }}</a>
+                                        <a class="d-inline-flex align-items-center gap-2 text-decoration-none" href="{{ route('service-orders.show', $void->serviceOrder) }}"><x-fleet-icon size="sm" :vehicle="$void->serviceOrder->serviceRequest->vehicle"/>{{ $void->serviceOrder->serviceRequest->vehicle->plate }}</a>
                                         <div class="small text-body-secondary">#{{ $void->service_order_id }}</div>
                                     </td>
                                     <td>

@@ -27,7 +27,7 @@
                         <tbody>
                             @foreach ($approvals as $approval)
                                 <tr>
-                                    <td class="fw-medium">{{ $approval->vehicle->plate }}</td>
+                                    <td class="fw-medium"><div class="d-flex align-items-center gap-2"><x-fleet-icon size="sm" :vehicle="$approval->vehicle"/>{{ $approval->vehicle->plate }}</div></td>
                                     <td class="text-break">{{ $approval->reason }}</td>
                                     <td class="d-none d-md-table-cell">{{ collect([$approval->vehicle->warranty_until_date?->format('d/m/Y'), $approval->vehicle->warranty_until_km !== null ? $approval->vehicle->formatMeter($approval->vehicle->warranty_until_km) : null])->filter()->implode(' · ') }}</td>
                                     <td class="d-none d-md-table-cell">{{ $approval->requestedBy->name }}<div class="small text-body-secondary">{{ $approval->requested_at->timezone('America/Bogota')->format('d/m/Y H:i') }}</div></td>

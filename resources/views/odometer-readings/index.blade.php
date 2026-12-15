@@ -28,7 +28,7 @@
                         <tbody>
                             @foreach ($readings as $reading)
                                 <tr>
-                                    <td>{{ $reading->vehicle->plate }}</td>
+                                    <td><div class="d-flex align-items-center gap-2"><x-fleet-icon size="sm" :vehicle="$reading->vehicle"/>{{ $reading->vehicle->plate }}</div></td>
                                     <td class="text-end" data-order="{{ $reading->km }}">
                                         {{ $reading->vehicle->formatMeter($reading->km) }}
                                         <div class="small text-body-secondary">@lang('Current: :km', ['km' => $reading->vehicle->formatMeter()])</div>

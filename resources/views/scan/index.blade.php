@@ -26,7 +26,7 @@
                             <div class="small text-body-secondary">{{ $type->label() }}</div>
                             <a href="{{ route('scan.label', [strtolower($type->value), $record->id]) }}" data-modal class="btn btn-outline-primary portal-icon-btn float-end ms-2"><i class="fa-solid fa-print me-1"></i>@lang('Print codes')</a>
                             @if ($type === \App\Enums\ScanCodeTypeEnum::Vehicle)
-                                <div class="h5 mb-1">{{ $record->plate }}</div>
+                                <div class="h5 mb-1 d-flex align-items-center gap-2"><x-fleet-icon :vehicle="$record"/>{{ $record->plate }}</div>
                                 <div class="mb-2">{{ $record->formatMeter() }}</div>
                                 @can(\App\Enums\PermissionsEnum::ViewVehicles->value)
                                     <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('vehicles.history', $record) }}" data-modal>@lang('Vehicle history')</a>

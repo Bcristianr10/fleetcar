@@ -46,11 +46,11 @@
                                     <td class="fw-medium">
                                         @if ($order)
                                             <a class="d-inline-flex align-items-center gap-2 portal-icon-btn text-decoration-none" href="{{ route('service-orders.show', $order) }}">
-                                                <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
+                                                <x-fleet-icon size="sm" :vehicle="$serviceRequest->vehicle"/>{{ $serviceRequest->vehicle->plate }}
                                             </a>
                                         @else
                                             <a class="d-inline-flex align-items-center gap-2 portal-icon-btn text-decoration-none" href="{{ route('service-orders.warranty', $serviceRequest) }}">
-                                                <i class="fa-solid fa-eye"></i>{{ $serviceRequest->vehicle->plate }}
+                                                <x-fleet-icon size="sm" :vehicle="$serviceRequest->vehicle"/>{{ $serviceRequest->vehicle->plate }}
                                             </a>
                                         @endif
                                     </td>

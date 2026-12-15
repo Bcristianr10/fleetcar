@@ -30,7 +30,13 @@
                         <tbody>
                             @foreach ($records as $record)
                                 <tr>
-                                    <td>{{ $record->name ?? $record->plate }}</td>
+                                    <td>
+                                        @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
+                                            <div class="d-flex align-items-center gap-3"><x-fleet-icon :vehicle="$record"/><span class="fw-semibold">{{ $record->plate }}</span></div>
+                                        @else
+                                            {{ $record->name ?? $record->plate }}
+                                        @endif
+                                    </td>
                                     <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
                                             {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)

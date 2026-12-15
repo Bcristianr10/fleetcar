@@ -74,10 +74,15 @@
                                             @php([$label, $color, $icon] = $status($plan))
                                             <tr>
                                                 <td>
-                                                    <span class="fw-semibold">{{ $byCategory ? $plan->category->label() : $plan->vehicle->plate }}</span>
-                                                    @unless ($byCategory)
-                                                        <div class="small text-body-secondary">{{ $plan->vehicle->category?->label() ?? __('Uncategorized') }}@if ($plan->template_id) · <i class="fa-solid fa-layer-group me-1"></i>@lang('From category')@endif</div>
-                                                    @endunless
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <x-fleet-icon :category="$byCategory ? $plan->category : null" :vehicle="$byCategory ? null : $plan->vehicle"/>
+                                                        <div>
+                                                            <span class="fw-semibold">{{ $byCategory ? $plan->category->label() : $plan->vehicle->plate }}</span>
+                                                            @unless ($byCategory)
+                                                                <div class="small text-body-secondary">{{ $plan->vehicle->category?->label() ?? __('Uncategorized') }}@if ($plan->template_id) · <i class="fa-solid fa-layer-group me-1"></i>@lang('From category')@endif</div>
+                                                            @endunless
+                                                        </div>
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     {{ $plan->jobType->name }}

@@ -72,7 +72,7 @@
                                                 <div class="col-12 col-md-6 col-xl-4">
                                                     <div class="border rounded-3 p-2 h-100">
                                                         <div class="d-flex justify-content-between align-items-start gap-2">
-                                                            <span class="fw-semibold text-break">{{ $entry['plan']->vehicle->plate }}</span>
+                                                            <span class="d-flex align-items-center gap-2 fw-semibold text-break"><x-fleet-icon size="sm" :vehicle="$entry['plan']->vehicle"/>{{ $entry['plan']->vehicle->plate }}</span>
                                                             <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $entry['plan']->vehicle->category?->label() ?? __('Uncategorized') }}</span>
                                                         </div>
                                                         <div class="small text-body-secondary"><i class="fa-solid fa-wrench me-1"></i>{{ $entry['plan']->jobType->name }}@if ($late) · {{ $entry['date']->format('d/m/Y') }}@endif</div>
@@ -125,8 +125,13 @@
                                         <tr>
                                             <td data-order="{{ $order->finished_at->timestamp }}" class="text-nowrap">{{ $order->finished_at->format('d/m/Y') }}</td>
                                             <td>
-                                                <span class="fw-semibold">{{ $vehicle->plate }}</span>
-                                                <div class="small text-body-secondary">{{ $vehicle->category?->label() }}</div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <x-fleet-icon size="sm" :vehicle="$vehicle"/>
+                                                    <div>
+                                                        <span class="fw-semibold">{{ $vehicle->plate }}</span>
+                                                        <div class="small text-body-secondary">{{ $vehicle->category?->label() }}</div>
+                                                    </div>
+                                                </div>
                                             </td>
                                             <td>{{ $order->labors->map(fn ($labor) => $labor->jobType->name)->implode(', ') }}</td>
                                             <td class="d-none d-lg-table-cell">{{ $order->workshop?->name ?? '—' }}</td>
