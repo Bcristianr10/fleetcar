@@ -62,7 +62,7 @@
         <div class="d-grid d-md-flex justify-content-md-end gap-2">
             <a class="btn btn-link portal-icon-btn" data-modal-close href="{{ route('maintenance.index') }}">@lang('Close')</a>
             @can(\App\Enums\PermissionsEnum::ViewServiceOrders->value)
-                <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('service-orders.show', $order) }}"><i class="fa-solid fa-up-right-from-square me-1"></i>@lang('Open full order')</a>
+                <a class="btn btn-outline-primary portal-icon-btn" href="{{ route('service-orders.show', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square me-1"></i>@lang('Open full order')</a>
             @endcan
         </div>
     </div>
