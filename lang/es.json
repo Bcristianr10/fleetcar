@@ -955,5 +955,12 @@
     "Parts received on credit in the month.": "Repuestos recibidos a crédito en el mes.",
     "Rentals that left in the month.": "Alquileres con salida en el mes.",
     "Income minus what is owed.": "Ingresos menos lo que se debe.",
-    "What is owed and what comes in, for the month-end cut-off.": "Lo que se debe y lo que ingresa, para el corte de fin de mes."
+    "What is owed and what comes in, for the month-end cut-off.": "Lo que se debe y lo que ingresa, para el corte de fin de mes.",
+    "Damage amount": "Monto por daños",
+    "Damage charge": "Cargo por daños",
+    "Damage charges": "Cargos por daños",
+    "Loan income": "Ingresos por préstamos",
+    "Optional: you can add it later.": "Opcional: puedes agregarlo después.",
+    "It can be set or changed at any time; it adds to the finance report.": "Se puede fijar o cambiar en cualquier momento; suma en el reporte de finanzas.",
+    "Charged for equipment returned damaged in the month.": "Cobrado por equipos devueltos dañados en el mes."
 }

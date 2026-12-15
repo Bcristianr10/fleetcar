@@ -1727,7 +1727,7 @@ Relaciones: `vehicle()`, `jobType()`, `template()`, `instances()`.
 
 ### `asset_loans` — modelo `AssetLoan`
 Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.
-Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`, `departure_condition` (GOOD, FAIR, DAMAGED; obligatorio al registrar, nulo en los anteriores), `departure_notes`, `return_condition` (mismos valores; obligatorio al registrar el regreso), `return_notes`, `rental_amount` DECIMAL(14,2) (obligatorio si el tipo es de alquiler, nulo si no).
+Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`, `departure_condition` (GOOD, FAIR, DAMAGED; obligatorio al registrar, nulo en los anteriores), `departure_notes`, `return_condition` (mismos valores; obligatorio al registrar el regreso), `return_notes`, `rental_amount` DECIMAL(14,2) (obligatorio si el tipo es de alquiler, nulo si no), `damage_amount` DECIMAL(14,2) (solo si volvió dañado; se puede fijar después del regreso).
 Relaciones: `vehicle()`, `loanType()`, `registeredBy()`, `notes()`.
 
 ### `loan_types` — modelo `LoanType`

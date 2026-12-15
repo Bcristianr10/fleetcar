@@ -102,7 +102,10 @@ class AssetLoanController extends Controller
             'returned_on' => ['required', 'date', 'after_or_equal:'.$loan->out_on->toDateString(), 'before_or_equal:today'],
             'return_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
             'return_notes' => ['nullable', 'string', 'max:500'],
-        ], attributes: ['returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes')]);
+            'damage_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+        ], attributes: ['returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes'), 'damage_amount' => __('Damage amount')]);
+        // Solo un equipo dañado lleva monto.
+        $data['damage_amount'] = $data['return_condition'] === LoanConditionEnum::Damaged->value ? $data['damage_amount'] ?? null : null;
 
         DB::transaction(function () use ($loan, $data): void {
             $loan->update($data);
@@ -116,6 +119,21 @@ class AssetLoanController extends Controller
                 $vehicle->update(['operational_status' => OperationalStatusEnum::Inoperative]);
                 ActivityLog::record($vehicle, ActivityActionEnum::Update, $old, $vehicle->only('operational_status'));
             }
+        });
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    /** El monto por daños se puede fijar o corregir después de registrar el regreso. */
+    public function damage(Request $request, AssetLoan $loan): RedirectResponse
+    {
+        abort_unless($loan->returned_on !== null && $loan->return_condition === LoanConditionEnum::Damaged, 409);
+        $data = $request->validate(['damage_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999']], attributes: ['damage_amount' => __('Damage amount')]);
+
+        DB::transaction(function () use ($loan, $data): void {
+            $old = $loan->only('damage_amount');
+            $loan->update($data);
+            ActivityLog::record($loan, ActivityActionEnum::Update, $old, $loan->only('damage_amount'));
         });
 
         return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));

@@ -2,13 +2,13 @@
 
 @php
     $money = fn ($value) => \App\Models\SystemSetting::money($value);
-    $income = $summary['maintenance'] + $summary['rentals'];
+    $income = $summary['maintenance'] + $summary['rentals'] + $summary['damages'];
     $balance = $income - $summary['owed'];
     $tabs = [
         'summary' => ['fa-chart-pie', __('Summary'), null],
         'credit' => ['fa-file-invoice-dollar', __('Credit purchases'), $rows->count()],
         'external' => ['fa-handshake', __('External equipment'), $external->count()],
-        'rentals' => ['fa-people-carry-box', __('Rentals'), $rentals->count()],
+        'rentals' => ['fa-people-carry-box', __('Loan income'), $rentals->count()],
     ];
 @endphp
 
@@ -59,9 +59,10 @@
                     [__('Owed to suppliers'), $summary['owed'], 'fa-file-invoice-dollar', 'danger', __('Parts received on credit in the month.')],
                     [__('External equipment maintenance'), $summary['maintenance'], 'fa-handshake', 'primary', __('To bill to the owners.')],
                     [__('Rental income'), $summary['rentals'], 'fa-people-carry-box', 'success', __('Rentals that left in the month.')],
+                    [__('Damage charges'), $summary['damages'], 'fa-screwdriver-wrench', 'warning', __('Charged for equipment returned damaged in the month.')],
                     [__('Balance'), $balance, 'fa-scale-balanced', $balance >= 0 ? 'success' : 'danger', __('Income minus what is owed.')],
                 ] as [$label, $amount, $icon, $color, $hint])
-                    <div class="col-12 col-md-6 col-xl-3">
+                    <div class="col-12 col-md-6 col-xl">
                         <div class="card bg-surface border rounded-4 h-100">
                             <div class="card-body d-flex align-items-center gap-3 p-3">
                                 <span class="portal-date rounded-circle bg-{{ $color }}-subtle text-{{ $color }}-emphasis"><i class="fa-solid {{ $icon }}"></i></span>
@@ -186,8 +187,8 @@
             @else
                 <div class="card bg-surface border rounded-4 mb-3">
                     <div class="card-body p-3">
-                        <div class="small text-body-secondary">@lang('Rental income')</div>
-                        <div class="h5 fw-semibold mb-0">{{ $money($summary['rentals']) }}</div>
+                        <div class="small text-body-secondary">@lang('Loan income')</div>
+                        <div class="h5 fw-semibold mb-0">{{ $money($summary['rentals'] + $summary['damages']) }}</div>
                     </div>
                 </div>
                 <div class="card bg-surface border rounded-4">
@@ -195,7 +196,7 @@
                         <table class="table table-hover align-middle w-100" data-datatable>
                             <thead>
                                 <tr>
-                                    <th>@lang('Departure date')</th>
+                                    <th>@lang('Date')</th>
                                     <th>@lang('Vehicle')</th>
                                     <th>@lang('Borrower')</th>
                                     <th class="d-none d-md-table-cell">@lang('Loan type')</th>

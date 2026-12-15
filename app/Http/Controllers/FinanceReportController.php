@@ -43,7 +43,8 @@ class FinanceReportController extends Controller
             'summary' => [
                 'owed' => round($credit->sum('total'), 2),
                 'maintenance' => round($external->sum('amount'), 2),
-                'rentals' => round($rentals->sum('amount'), 2),
+                'rentals' => round($rentals->where('kind', 'rental')->sum('amount'), 2),
+                'damages' => round($rentals->where('kind', 'damage')->sum('amount'), 2),
             ],
             'suppliers' => Supplier::orderBy('name')->pluck('name', 'id'),
         ]);
@@ -60,7 +61,7 @@ class FinanceReportController extends Controller
                 $this->externalMaintenance($request, $month)->map(fn (array $row): array => [$row['date'], $row['order'], $row['vehicle'], $row['owner'], $row['jobs'], $row['amount']]),
             ],
             'rentals' => [
-                [__('Departure date'), __('Vehicle'), __('Borrower'), __('Loan type'), __('Status'), __('Amount')],
+                [__('Date'), __('Vehicle'), __('Borrower'), __('Loan type'), __('Status'), __('Amount')],
                 $this->rentals($request, $month)->map(fn (array $row): array => [$row['date'], $row['vehicle'], $row['borrower'], $row['type'], $row['status'], $row['amount']]),
             ],
             default => [
@@ -110,19 +111,37 @@ class FinanceReportController extends Controller
     }
 
     /**
-     * Alquileres con salida en el mes: lo que se ingresa por prestar equipos.
+     * Ingresos por préstamos: alquileres con salida en el mes y cargos por daños con regreso en el mes.
      *
      * @return Collection<int, array<string, mixed>>
      */
     private function rentals(Request $request, CarbonImmutable $month): Collection
     {
+        $category = $request->query('category');
+        $days = [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()];
+        $damages = AssetLoan::with(['vehicle', 'loanType'])->where('damage_amount', '>', 0)->whereBetween('returned_on', $days)
+            ->whereHas('vehicle', fn ($query) => $query->ofCategory($category))->get()
+            ->map(fn (AssetLoan $loan): array => [
+                'kind' => 'damage',
+                'sort' => $loan->returned_on->toDateString(),
+                'date' => $loan->returned_on->format('d/m/Y'),
+                'loan_id' => $loan->id,
+                'vehicle' => $loan->vehicle->plate,
+                'borrower' => $loan->borrower_name,
+                'type' => __('Damage charge'),
+                'status' => __('Returned'),
+                'amount' => (float) $loan->damage_amount,
+            ]);
+
         return AssetLoan::with(['vehicle', 'loanType'])
             ->whereHas('loanType', fn ($query) => $query->where('is_rental', true))
             ->whereNotNull('rental_amount')
-            ->whereBetween('out_on', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()])
-            ->whereHas('vehicle', fn ($query) => $query->ofCategory($request->query('category')))
-            ->orderBy('out_on')->get()
+            ->whereBetween('out_on', $days)
+            ->whereHas('vehicle', fn ($query) => $query->ofCategory($category))
+            ->get()
             ->map(fn (AssetLoan $loan): array => [
+                'kind' => 'rental',
+                'sort' => $loan->out_on->toDateString(),
                 'date' => $loan->out_on->format('d/m/Y'),
                 'loan_id' => $loan->id,
                 'vehicle' => $loan->vehicle->plate,
@@ -130,7 +149,8 @@ class FinanceReportController extends Controller
                 'type' => $loan->loanType->name,
                 'status' => $loan->returned_on ? __('Returned') : __('On loan'),
                 'amount' => (float) $loan->rental_amount,
-            ]);
+            ])
+            ->concat($damages)->sortBy('sort')->values();
     }
 
     private function month(Request $request): CarbonImmutable

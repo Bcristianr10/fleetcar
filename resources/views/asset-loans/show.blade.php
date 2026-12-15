@@ -50,6 +50,20 @@
                             @endif
                             @if ($loan->return_condition === \App\Enums\LoanConditionEnum::Damaged)
                                 <div class="form-text">@lang('The equipment was marked as inoperative.')</div>
+                                @if ($canManage)
+                                    <form class="mt-3" method="post" action="{{ route('asset-loans.damage', $loan) }}">
+                                        @csrf
+                                        @method('put')
+                                        <label class="form-label" for="damage_amount">@lang('Damage amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                                        <div class="input-group">
+                                            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control @error('damage_amount') is-invalid @enderror" id="damage_amount" name="damage_amount" value="{{ old('damage_amount', $loan->damage_amount) }}">
+                                            <button type="submit" class="btn btn-outline-primary portal-icon-btn"><i class="fa-solid fa-floppy-disk me-1"></i>@lang('Save')</button>
+                                        </div>
+                                        <div class="form-text">@lang('It can be set or changed at any time; it adds to the finance report.')</div>
+                                    </form>
+                                @elseif ($loan->damage_amount !== null)
+                                    <div class="mt-2"><span class="small text-body-secondary">@lang('Damage amount')</span> <strong>{{ \App\Models\SystemSetting::money($loan->damage_amount) }}</strong></div>
+                                @endif
                             @endif
                         @else
                             <span class="fw-medium">—</span>
@@ -70,16 +84,21 @@
                         </div>
                         <div class="col-12 col-md-4">
                             <label class="form-label" for="return_condition">@lang('Condition on return')</label>
-                            <select class="form-select @error('return_condition') is-invalid @enderror" id="return_condition" name="return_condition" required>
+                            <select class="form-select @error('return_condition') is-invalid @enderror" id="return_condition" name="return_condition" data-reveals="damage-box" required>
                                 <option value="">@lang('Select...')</option>
                                 @foreach (\App\Enums\LoanConditionEnum::cases() as $condition)
-                                    <option value="{{ $condition->value }}" @selected(old('return_condition') === $condition->value)>{{ $condition->label() }}</option>
+                                    <option value="{{ $condition->value }}" @selected(old('return_condition') === $condition->value) @if ($condition === \App\Enums\LoanConditionEnum::Damaged) data-reveal @endif>{{ $condition->label() }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="col-12 col-md-4">
                             <label class="form-label" for="return_notes">@lang('Condition notes')</label>
                             <input type="text" class="form-control" id="return_notes" name="return_notes" maxlength="500" value="{{ old('return_notes') }}">
+                        </div>
+                        <div class="col-12 col-md-4 d-none" id="damage-box">
+                            <label class="form-label" for="return_damage_amount">@lang('Damage amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                            <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" id="return_damage_amount" name="damage_amount" value="{{ old('damage_amount') }}">
+                            <div class="form-text">@lang('Optional: you can add it later.')</div>
                         </div>
                         <div class="col-12 d-grid d-md-flex justify-content-md-end">
                             <button type="submit" class="btn btn-primary portal-icon-btn"><i class="fa-solid fa-right-to-bracket me-1"></i>@lang('Register return')</button>

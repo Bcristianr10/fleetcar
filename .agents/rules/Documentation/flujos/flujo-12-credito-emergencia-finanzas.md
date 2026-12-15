@@ -18,7 +18,7 @@ El reporte de Finanzas tiene cuatro pestañas, todas con el filtro de mes y cate
 - **Resumen:** por pagar a proveedores (compras a crédito del flujo B), mantenimiento de equipos externos, ingresos por alquiler y **balance** (ingresos menos lo que se debe).
 - **Compras a crédito:** el detalle del flujo B, con la cantidad en su propia columna.
 - **Equipos externos:** órdenes **cerradas** en el mes de vehículos con `ownership = EXTERNAL`; el monto es el costo real de la orden (o su costo total si no hay mano de obra interna) y se cobra al dueño del equipo (la empresa del vehículo).
-- **Alquileres:** préstamos cuyo tipo es de alquiler (`loan_types.is_rental`) con `rental_amount`, contados en el mes de su **fecha de salida**, estén abiertos o devueltos.
+- **Ingresos por préstamos:** alquileres (tipo con `is_rental` y `rental_amount`), contados en el mes de su **fecha de salida**, y **cargos por daños** (`damage_amount`), contados en el mes del **regreso**.
 Cada pestaña con datos exporta su CSV.
 
 ## Flujo C — Rotación

@@ -98,6 +98,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('asset-loans/{loan}/edit', 'edit')->name('asset-loans.edit');
         Route::put('asset-loans/{loan}', 'update')->name('asset-loans.update');
         Route::post('asset-loans/{loan}/return', 'receive')->name('asset-loans.return');
+        Route::put('asset-loans/{loan}/damage', 'damage')->name('asset-loans.damage');
         Route::post('asset-loans/{loan}/notes', 'note')->name('asset-loans.notes');
     });
     Route::middleware($can(PermissionsEnum::ViewAssetLoans))->controller(AssetLoanController::class)->group(function (): void {
