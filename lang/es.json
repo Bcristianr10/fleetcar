@@ -987,5 +987,7 @@
     "No cost recorded last month.": "Sin costos registrados el mes pasado.",
     ":change% compared with last month.": ":change% frente al mes pasado.",
     "Equipment with the highest cost this month": "Equipos con mayor costo este mes",
-    "Showing the top :shown of :total.": "Se muestran los primeros :shown de :total."
+    "Showing the top :shown of :total.": "Se muestran los primeros :shown de :total.",
+    "Overview": "Resumen",
+    "Detailed indicators": "Indicadores detallados"
 }

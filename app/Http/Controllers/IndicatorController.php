@@ -37,6 +37,7 @@ class IndicatorController extends Controller
         $user = $request->user();
         $seesIndicators = $user->can(PermissionsEnum::ViewIndicators->value);
         $category = $request->query('category');
+        $tab = $seesIndicators && $request->query('tab') === 'indicators' ? 'indicators' : 'overview';
         $fleet = $user->can(PermissionsEnum::ViewVehicles->value) ? $this->fleetStatus($category) : null;
         $ownOrders = fn () => ServiceOrder::whereHas('serviceRequest', fn ($query) => $query->visibleTo($user))
             ->tap(fn ($query) => $this->filterByCategory($query, 'serviceRequest.vehicle', $category));
@@ -51,7 +52,7 @@ class IndicatorController extends Controller
                 ServiceOrderStatusEnum::Closed->label().' ('.$month->format('m/y').')' => $ownOrders()->where('status', ServiceOrderStatusEnum::Closed)->whereBetween('finished_at', $range)->count(),
             ] : null,
             'fleet' => $fleet,
-            'operations' => $seesIndicators ? $operations->handle($user, $category, $fleet) : null,
+            'operations' => $seesIndicators && $tab === 'overview' ? $operations->handle($user, $category, $fleet) : null,
             'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
                 ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
                     ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
@@ -59,9 +60,10 @@ class IndicatorController extends Controller
                 : null,
             'mine' => $seesIndicators ? null : $this->mechanicSummary($user, $month, $range, $category),
             'month' => $month,
+            'tab' => $tab,
             'seesIndicators' => $seesIndicators,
             'canManage' => $user->can(PermissionsEnum::ManageIndicators->value),
-            ...($seesIndicators ? $this->indicatorData($month, $range, $category) : ['trends' => collect(), 'indicators' => collect(), 'pauses' => collect(), 'jobTimes' => collect()]),
+            ...($seesIndicators && $tab === 'indicators' ? $this->indicatorData($month, $range, $category) : ['trends' => collect(), 'indicators' => collect(), 'pauses' => collect(), 'jobTimes' => collect()]),
         ]);
     }
 

@@ -4,6 +4,20 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Dashboard'), 'subtitle' => __('Monthly results, updated every day.')])
 
+        @if ($seesIndicators)
+            <ul class="nav nav-underline mb-3">
+                @foreach (['overview' => ['fa-gauge-high', __('Overview')], 'indicators' => ['fa-chart-line', __('Detailed indicators')]] as $key => [$icon, $text])
+                    <li class="nav-item">
+                        <a @class(['nav-link portal-icon-btn d-flex align-items-center gap-2', 'active' => $tab === $key]) href="{{ route('indicators.index', ['tab' => $key] + request()->only(['category', 'month'])) }}"><i class="fa-solid {{ $icon }}"></i>{{ $text }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @include('partials.category-filter')
+
+        @if ($tab === 'overview')
+
         <div class="row g-3 mb-3">
             @if ($decisions->isNotEmpty())
                 <div class="col-12 col-lg-4">
@@ -111,8 +125,6 @@
             @endif
         </div>
 
-        @include('partials.category-filter')
-
         @if ($operations && $operations['cards'])
             <h2 class="h6 fw-semibold">@lang('Operation at a glance')</h2>
             <div class="row g-3 mb-3">
@@ -157,8 +169,9 @@
                 @endforeach
             </div>
         @endif
-
+        @else
         <form method="get" class="row g-2 mb-3">
+            <input type="hidden" name="tab" value="indicators">
             @if (request('category'))
                 <input type="hidden" name="category" value="{{ request('category') }}">
             @endif
@@ -167,6 +180,7 @@
                 <input type="month" class="form-control" id="month" name="month" value="{{ $month->format('Y-m') }}" data-autosubmit>
             </div>
         </form>
+
 
         @if ($seesIndicators)
         <div class="row g-3">
@@ -232,6 +246,7 @@
                 </div>
             @endforeach
         </div>
+        @endif
         @endif
     </div>
 @endsection
