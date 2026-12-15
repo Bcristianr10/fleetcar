@@ -66,7 +66,7 @@
                             <input type="checkbox" class="form-check-input" role="switch" id="active" name="active" value="1" @checked(old('active', $plan->active))>
                         </label>
                     </div>
-                    <div class="col-12 form-text">@lang('Fill in days, usage or both. Whatever comes first sets the date.') @lang('A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.')</div>
+                    <div class="col-12 form-text">@if (\App\Actions\MaintenanceSchedule::usesMeter())@lang('Fill in days, usage or both. Whatever comes first sets the date.')@else@lang('For now the date is calculated by days only; the usage interval is kept but not applied.')@endif @lang('A plan for one equipment replaces the category plan for the same job. A category plan applies to every equipment of that category.')</div>
                 </div>
             </div>
 

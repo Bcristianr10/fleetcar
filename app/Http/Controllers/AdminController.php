@@ -68,7 +68,7 @@ class AdminController extends Controller
                 'edit' => $route('edit', $record),
             ]),
             PortalSectionEnum::Settings => SystemSetting::orderBy('key')->get()->map(fn (SystemSetting $record): array => [
-                'cells' => [$this->settingTitle($record->key), in_array($record->key, ['checklist_required', 'signature_required'], true) ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
+                'cells' => [$this->settingTitle($record->key), in_array($record->key, ['checklist_required', 'signature_required', 'maintenance_by_usage'], true) ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
                 'edit' => $route('edit', $record),
             ]),
         };
@@ -263,7 +263,7 @@ class AdminController extends Controller
                 'body' => $field(__('Message'), 'textarea', ['required', 'string', 'max:2000'], null, __('The alert detail is added below this text.')),
             ],
             $record instanceof SystemSetting => ['value' => match ($record->key) {
-                'checklist_required', 'signature_required' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
+                'checklist_required', 'signature_required', 'maintenance_by_usage' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
                 'currency_symbol' => $field(__('Currency'), 'select', ['required', Rule::in(array_keys($this->currencies()))], $this->currencies()),
                 default => $field(__('Value'), 'decimal', ['required', 'numeric', 'min:0']),
             }],
@@ -305,6 +305,7 @@ class AdminController extends Controller
             'gps_max_accuracy_m' => __('Maximum GPS accuracy (meters)'),
             'checklist_required' => __('Checklists required'),
             'signature_required' => __('Signature required to close'),
+            'maintenance_by_usage' => __('Maintenance also by kilometers or hours'),
             'min_evidence_photos' => __('Minimum photos at the end of the work'),
             'expense_approval_amount' => __('Expenses require approval from this amount'),
             'currency_symbol' => __('Currency'),

@@ -6,6 +6,7 @@ use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\MaintenancePlan;
+use App\Models\SystemSetting;
 use App\Models\Vehicle;
 use App\Models\ServiceOrder;
 use Carbon\CarbonImmutable;
@@ -15,12 +16,24 @@ use Illuminate\Support\Collection;
 /** Fechas del mantenimiento preventivo: por días, por uso del equipo, o lo que llegue primero. */
 class MaintenanceSchedule
 {
+    /** Si está apagado ('maintenance_by_usage'), solo cuentan los días. */
+    public static function usesMeter(): bool
+    {
+        return SystemSetting::find('maintenance_by_usage')?->value === '1';
+    }
+
+    /** Recalcula todos los planes de equipos, p. ej. al cambiar el modo de cálculo. */
+    public function refreshAll(): void
+    {
+        MaintenancePlan::with('vehicle')->whereNotNull('vehicle_id')->get()->each(fn (MaintenancePlan $plan) => $this->refresh($plan));
+    }
+
     /** Recalcula la próxima fecha; el uso se proyecta con el promedio diario del equipo. */
     public function refresh(MaintenancePlan $plan): void
     {
         $vehicle = $plan->vehicle()->first();
         $daily = (float) $vehicle->average_daily_km;
-        $remaining = $plan->interval_meter ? (int) $plan->last_done_meter + $plan->interval_meter - $vehicle->current_km : null;
+        $remaining = $plan->interval_meter && self::usesMeter() ? (int) $plan->last_done_meter + $plan->interval_meter - $vehicle->current_km : null;
 
         $next = collect([
             $plan->interval_days ? CarbonImmutable::parse($plan->last_done_on ?? today())->addDays($plan->interval_days) : null,
@@ -185,7 +198,7 @@ class MaintenanceSchedule
 
         return collect([
             $plan->interval_days,
-            $plan->interval_meter && $daily > 0 ? max(1, (int) floor($plan->interval_meter / $daily)) : null,
+            $plan->interval_meter && $daily > 0 && self::usesMeter() ? max(1, (int) floor($plan->interval_meter / $daily)) : null,
         ])->filter()->min();
     }
 }

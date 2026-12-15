@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\MaintenanceSchedule;
 use Database\Factories\SystemSettingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,7 +28,10 @@ class SystemSetting extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => self::$currency = null);
+        static::saved(function (self $setting): void {
+            self::$currency = null;
+            $setting->key === 'maintenance_by_usage' && app(MaintenanceSchedule::class)->refreshAll();
+        });
     }
 
     /** Símbolo de moneda configurado en la configuración global. */

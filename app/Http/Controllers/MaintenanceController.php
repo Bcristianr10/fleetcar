@@ -146,7 +146,7 @@ class MaintenanceController extends Controller
             'job_type_id' => ['required', 'exists:job_types,id', Rule::unique('maintenance_plans')->where(fn ($query) => $isCategory
                 ? $query->where('category', $key)
                 : $query->where('vehicle_id', $key)->whereNull('template_id'))->ignore($plan->id)],
-            'interval_days' => ['required_without:interval_meter', ...$positive],
+            'interval_days' => [MaintenanceSchedule::usesMeter() ? 'required_without:interval_meter' : 'required', ...$positive],
             'interval_meter' => $positive,
             'last_done_on' => ['nullable', 'date', 'before_or_equal:today'],
             'last_done_meter' => ['nullable', 'integer', 'min:0', 'max:4000000000'],

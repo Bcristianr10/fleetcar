@@ -91,7 +91,7 @@
                     <div class="card bg-surface border rounded-4 mt-3">
                         <div class="card-body p-3">
                             <h3 class="h6 fw-semibold mb-1"><i class="fa-solid fa-circle-question text-warning me-1"></i>@lang('Without a projected date')</h3>
-                            <p class="small text-body-secondary">@lang('These plans depend on usage and the equipment has no daily average yet.')</p>
+                            <p class="small text-body-secondary">{{ \App\Actions\MaintenanceSchedule::usesMeter() ? __('These plans depend on usage and the equipment has no daily average yet.') : __('These plans only have a usage interval, and the calculation by usage is turned off.') }}</p>
                             <div class="d-flex flex-wrap gap-2">
                                 @foreach ($undated as $plan)
                                     <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis fw-normal">{{ $plan->vehicle->plate }} · {{ $plan->jobType->name }}</span>

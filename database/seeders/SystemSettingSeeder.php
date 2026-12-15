@@ -20,6 +20,7 @@ class SystemSettingSeeder extends Seeder
             'expense_approval_amount' => ['0', 'External expenses from this amount require approval (0: all of them)'],
             'currency_symbol' => ['$', 'Currency symbol shown next to every money value'],
             'signature_required' => ['0', 'Require the delivery signature to close a service order'],
+            'maintenance_by_usage' => ['0', 'Also schedule maintenance by kilometers or hours of use (off: by days only)'],
         ];
 
         foreach ($settings as $key => [$value, $description]) {

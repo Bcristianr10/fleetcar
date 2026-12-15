@@ -16,7 +16,7 @@
    - Un plan propio del equipo para el mismo trabajo **reemplaza** al heredado; si se borra, el equipo vuelve a heredar.
    - Un equipo puede **excluirse** de un plan heredado (`is_excluded`) y puede tener planes adicionales propios.
    - Al crear un equipo o cambiar su categoría se ajustan sus planes heredados.
-2. El sistema calcula la **próxima fecha** (lo que llegue primero) proyectando con `average_daily_km`.
+2. El sistema calcula la **próxima fecha**. Con el parámetro `maintenance_by_usage` apagado (valor inicial, Administración → Configuración) solo cuentan los **días**; encendido, es lo que llegue primero entre días y uso, proyectando el uso con `average_daily_km`. Al cambiar el parámetro se recalculan todos los planes; los intervalos de uso se conservan.
 3. El **calendario mensual** resume el mes (realizados, programados, vencidos y sin fecha) y separa en dos pestañas lo **programado**, con lo atrasado primero, y lo **realizado**: órdenes cerradas en el mes que son preventivas, cumplen un plan o hacen un trabajo con plan. El mecánico solo ve las suyas.
 4. `alerts:trigger` avisa con anticipación, una vez por ciclo.
 5. Al **cerrar una orden** con ese trabajo, el plan queda cumplido y se recalcula. → `service_requests.maintenance_plan_id`.
