@@ -24,6 +24,7 @@
                                 <th>@lang('Vehicle')</th>
                                 <th>@lang('Borrower')</th>
                                 <th class="d-none d-md-table-cell">@lang('Loan type')</th>
+                                <th class="d-none d-md-table-cell">@lang('Condition at departure')</th>
                                 <th>@lang('Expected return')</th>
                                 <th class="d-none d-md-table-cell">@lang('Departure date')</th>
                                 <th class="d-none d-lg-table-cell">@lang('Current location')</th>
@@ -39,6 +40,13 @@
                                     </td>
                                     <td>{{ $loan->borrower_name }}</td>
                                     <td class="d-none d-md-table-cell">{{ $loan->loanType?->name ?? '—' }}</td>
+                                    <td class="d-none d-md-table-cell">
+                                        @if ($loan->departure_condition)
+                                            <span class="badge rounded-pill bg-{{ $loan->departure_condition->color() }}-subtle text-{{ $loan->departure_condition->color() }}-emphasis">{{ $loan->departure_condition->label() }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td data-order="{{ $loan->expected_return_on->timestamp }}">
                                         {{ $loan->expected_return_on->format('d/m/Y') }}
                                         @include('asset-loans.badge', ['loan' => $loan])
