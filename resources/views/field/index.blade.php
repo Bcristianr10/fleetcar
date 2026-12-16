@@ -10,6 +10,13 @@
         'signIn' => __('Sign in again to synchronize.'),
         'failed' => __('Something went wrong. Please try again.'),
         'saved' => __('Saved on the phone.'),
+        'busy' => [
+            'saving' => __('Saving: :action…'),
+            'sending' => __('Sending: :action…'),
+            'sync' => __('Synchronizing…'),
+            'location' => __('Getting your location…'),
+            'photo' => __('Processing the photo…'),
+        ],
         'lower' => __('Unusual mileage. An approver will review it.'),
         'record' => __('Record mileage'),
         'currentKm' => __('Current km'),

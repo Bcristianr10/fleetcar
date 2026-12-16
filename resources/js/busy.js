@@ -2,20 +2,62 @@
 const loader = () => document.getElementById('page-loader');
 const MAX_BUSY_MS = 30000;
 
-let pending = 0;
+// Cada bloqueo abierto, con su mensaje; se ve el del más reciente.
+const stack = [];
 
-export const showLoader = () => {
-    pending++;
-    loader()?.classList.remove('d-none');
+const paint = () => {
+    const overlay = loader();
+
+    if (!overlay) {
+        return;
+    }
+
+    const message = stack.at(-1)?.message;
+    const text = overlay.querySelector('[data-loader-message]');
+
+    text.textContent = message || text.dataset.default;
+    text.classList.toggle('visually-hidden', !message);
+    overlay.classList.toggle('d-none', !stack.length);
 };
 
-export const hideLoader = () => {
-    pending = Math.max(0, pending - 1);
+export const showLoader = (message) => {
+    const entry = { message };
 
-    if (pending === 0) {
-        loader()?.classList.add('d-none');
+    stack.push(entry);
+    document.activeElement?.blur();
+    paint();
+
+    return entry;
+};
+
+export const hideLoader = (entry) => {
+    const index = entry ? stack.indexOf(entry) : stack.length - 1;
+
+    if (index >= 0) {
+        stack.splice(index, 1);
+    }
+
+    paint();
+};
+
+/** Bloquea la pantalla con un mensaje mientras dura la tarea. */
+export const whileBusy = async (message, task) => {
+    const entry = showLoader(message);
+
+    try {
+        return await task();
+    } finally {
+        hideLoader(entry);
     }
 };
+
+// La capa frena el toque y el ratón; esto frena el teclado.
+window.addEventListener('keydown', (event) => {
+    if (stack.length) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+}, true);
 
 const spinner = () => {
     const element = document.createElement('span');
@@ -41,7 +83,7 @@ export const lockButtons = (form, submitter = null) => {
     };
 };
 
-window.portalLoader = { show: showLoader, hide: hideLoader };
+window.portalLoader = { show: showLoader, hide: hideLoader, while: whileBusy };
 
 // Formularios con navegación normal: bloquea el reenvío y muestra el loader.
 // Los que otros manejadores ya cancelaron (modales, offline, confirmación) se omiten.
@@ -80,8 +122,8 @@ window.addEventListener('pageshow', (event) => {
         return;
     }
 
-    pending = 0;
-    loader()?.classList.add('d-none');
+    stack.length = 0;
+    paint();
     document.querySelectorAll('form[data-busy]').forEach((form) => {
         delete form.dataset.busy;
         form.querySelectorAll('[type="submit"]').forEach((button) => { button.disabled = false; });

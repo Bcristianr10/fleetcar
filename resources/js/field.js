@@ -269,6 +269,9 @@ const request = async (url, options = {}) => {
     return response.json();
 };
 
+// Bloqueo global de pantalla con lo que se está haciendo.
+const busy = (message, task) => window.portalLoader.while(message, task);
+
 const download = async () => {
     const data = await request(config.dataUrl);
     await store('data', 'readwrite', (target) => target.put(data, 'snapshot'));
@@ -359,7 +362,10 @@ const sync = async () => {
     }
 };
 
-app.on('click', '[data-sync]', sync);
+// Con mala señal se libera la pantalla a los 20 s y el envío sigue de fondo.
+const send = (message = texts.busy.sync) => navigator.onLine && busy(message, () => Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, 20000))]));
+
+app.on('click', '[data-sync]', () => send());
 app.on('input', '[data-search]', render);
 
 // Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
@@ -406,11 +412,14 @@ const enqueue = (type, payload, label, at = new Date().toISOString(), sequence =
 }));
 
 const queue = async (type, payload, label, message = texts.saved, at = new Date().toISOString()) => {
-    await enqueue(type, payload, label, at);
+    const action = texts.types[type];
 
-    notice(message);
-    await load();
-    await sync();
+    await busy(texts.busy.saving.replace(':action', action), async () => {
+        await enqueue(type, payload, label, at);
+        notice(message);
+        await load();
+    });
+    await send(texts.busy.sending.replace(':action', action));
 };
 
 const toggleAnomaly = (form) => {
@@ -947,7 +956,7 @@ $('[data-mileage-form]').on('submit', async function (event) {
 });
 
 // Ubicación y geocerca: advierte, nunca bloquea.
-const currentLocation = () => new Promise((resolve) => {
+const currentLocation = () => busy(texts.busy.location, () => new Promise((resolve) => {
     if (!navigator.geolocation) {
         resolve(null);
 
@@ -959,7 +968,7 @@ const currentLocation = () => new Promise((resolve) => {
         () => resolve(null),
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );
-});
+}));
 
 const distanceTo = (workshop, point) => {
     const rad = (degrees) => degrees * Math.PI / 180;
@@ -1043,14 +1052,14 @@ canvas.addEventListener('pointermove', (event) => {
 $('[data-signature-clear]').on('click', clearSignature);
 
 // Reduce la foto antes de guardarla en el teléfono.
-const compress = async (file) => {
+const compress = (file) => busy(texts.busy.photo, async () => {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
     const target = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
     target.getContext('2d').drawImage(bitmap, 0, 0, target.width, target.height);
 
     return target.toDataURL('image/jpeg', 0.7);
-};
+});
 
 const openControlForm = (name, order) => {
     const form = $(`[data-${name}-form]`);
@@ -1119,9 +1128,11 @@ $('[data-pending-photos]').on('click', '[data-discard-photo]', async function ()
     }
 
     const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
-    await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
-    await load();
-    renderPhotos(orderUuid);
+    await busy(texts.deletePhoto, async () => {
+        await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
+        await load();
+        renderPhotos(orderUuid);
+    });
 });
 
 // Fotos ya guardadas en la orden: se ven y se pueden eliminar, también sin conexión.
@@ -1149,10 +1160,13 @@ $('[data-saved-photos]').on('click', '[data-delete-photo]', async function () {
     const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
     const order = openOrders().find((item) => item.uuid === orderUuid);
 
-    await enqueue('delete_evidence', { order_uuid: orderUuid, vehicle_id: order.vehicle_id, evidence_id: Number(this.dataset.deletePhoto) }, order.plate);
-    await load();
+    await busy(texts.deletePhoto, async () => {
+        await enqueue('delete_evidence', { order_uuid: orderUuid, vehicle_id: order.vehicle_id, evidence_id: Number(this.dataset.deletePhoto) }, order.plate);
+        await load();
+        renderPhotos(orderUuid);
+    });
+    await send(texts.busy.sending.replace(':action', texts.types.delete_evidence));
     renderPhotos(orderUuid);
-    sync();
 });
 
 $('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
@@ -1197,14 +1211,16 @@ $('[data-photo-form]').on('submit', async function (event) {
         const at = new Date().toISOString();
         const type = this.elements.type.value;
 
-        for (const [index, image] of images.entries()) {
-            await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
-        }
+        await busy(texts.busy.saving.replace(':action', texts.types.evidence), async () => {
+            for (const [index, image] of images.entries()) {
+                await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
+            }
 
-        hideModal('#photo-modal');
-        notice(texts.saved);
-        await load();
-        await sync();
+            hideModal('#photo-modal');
+            notice(texts.saved);
+            await load();
+        });
+        await send(texts.busy.sending.replace(':action', texts.types.evidence));
     } catch (failure) {
         error(failure.message);
     }

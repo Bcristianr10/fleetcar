@@ -989,5 +989,10 @@
     "Equipment with the highest cost this month": "Equipos con mayor costo este mes",
     "Showing the top :shown of :total.": "Se muestran los primeros :shown de :total.",
     "Overview": "Resumen",
-    "Detailed indicators": "Indicadores detallados"
+    "Detailed indicators": "Indicadores detallados",
+    "Saving: :action…": "Guardando: :action…",
+    "Sending: :action…": "Enviando: :action…",
+    "Synchronizing…": "Sincronizando…",
+    "Getting your location…": "Obteniendo tu ubicación…",
+    "Processing the photo…": "Procesando la foto…"
 }
