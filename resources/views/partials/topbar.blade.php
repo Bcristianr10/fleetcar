@@ -7,7 +7,7 @@
     $group = $current?->group() ?? collect(\App\Enums\PortalGroupEnum::cases())->first->isActive();
 @endphp
 
-<nav class="navbar sticky-top bg-surface border-bottom portal-header py-0">
+<nav class="navbar sticky-top bg-body-tertiary border-bottom portal-header py-0">
     <div class="container-fluid flex-nowrap gap-2 px-3 px-lg-4">
         <a class="portal-mobile-only navbar-brand brand-logos-sm d-flex min-w-0 m-0" href="{{ route('home') }}">
             @include('partials.logos', ['set' => 'wordmarks'])
