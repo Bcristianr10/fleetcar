@@ -35,7 +35,10 @@
                         __('Internal labor') => \App\Models\SystemSetting::money($order->internal_labor_cost).' · '.\App\Models\SystemSetting::money($order->hourly_cost_applied).'/h',
                         __('Outsourced expenses') => \App\Models\SystemSetting::money($order->externalExpenses->where('status', \App\Enums\ExpenseStatusEnum::Approved)->sum('amount')),
                         __('Real cost') => \App\Models\SystemSetting::money($order->real_cost),
-                    ] as $label => $value)
+                    ] + ($order->serviceRequest->vehicle->ownership === \App\Enums\OwnershipEnum::External ? [
+                        __('Parts margin') => \App\Models\SystemSetting::money($order->partsMargin()),
+                        __('To bill') => \App\Models\SystemSetting::money((float) $order->real_cost + $order->partsMargin() + (float) $order->rescue_amount),
+                    ] : []) as $label => $value)
                         <div class="col-12 col-md-4">
                             <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                             <dd class="fw-medium mb-0">{{ $value }}</dd>

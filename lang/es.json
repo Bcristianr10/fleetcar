@@ -1004,5 +1004,14 @@
     "Rescue service": "Servicio de rescate",
     "Rescue service amount": "Valor del servicio de rescate",
     "It adds to what is billed to the owner in the finance report.": "Se suma a lo que se cobra al dueño en el reporte de Finanzas.",
-    "A roadside rescue is missing these photos: :types.": "Al rescate en ruta le faltan estas fotos: :types."
+    "A roadside rescue is missing these photos: :types.": "Al rescate en ruta le faltan estas fotos: :types.",
+    "Item categories": "Categorías de repuestos",
+    "Part groups and their profit percentage.": "Grupos de repuestos y su porcentaje de ganancia.",
+    "Profit percentage": "Porcentaje de ganancia",
+    "Profit percentage on parts (external equipment)": "Porcentaje de ganancia en repuestos (equipos externos)",
+    "Leave empty to use the global value (:value%).": "Déjalo vacío para usar el valor global (:value%).",
+    "Leave empty to use the category value, or the global one (:value%).": "Déjalo vacío para usar el de la categoría, o el global (:value%).",
+    "Global value": "Valor global",
+    "Parts margin": "Ganancia en repuestos",
+    "To bill": "A cobrar"
 }

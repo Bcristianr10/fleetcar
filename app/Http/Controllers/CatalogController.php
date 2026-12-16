@@ -21,6 +21,8 @@ use App\Models\ChecklistTemplateItem;
 use App\Models\Company;
 use App\Models\EngineType;
 use App\Models\Item;
+use App\Models\ItemCategory;
+use App\Models\SystemSetting;
 use App\Models\LoanType;
 use App\Models\JobType;
 use App\Models\Supplier;
@@ -190,6 +192,7 @@ class CatalogController extends Controller
         return [match ($section) {
             PortalSectionEnum::Suppliers => Supplier::class,
             PortalSectionEnum::Items => Item::class,
+            PortalSectionEnum::ItemCategories => ItemCategory::class,
             PortalSectionEnum::Companies => Company::class,
             PortalSectionEnum::Workshops => Workshop::class,
             PortalSectionEnum::Vehicles => Vehicle::class,
@@ -208,7 +211,15 @@ class CatalogController extends Controller
         $integer = fn (string $label, bool $required = false): array => $field($label, 'integer', [$required ? 'required' : 'nullable', 'integer', 'min:0', 'max:4000000000']);
         $multiple = fn (string $label, string $model): array => $field($label, 'multiple', ['nullable', 'array'], $model::orderBy('name')->pluck('name', 'id'));
 
+        $globalMargin = (float) SystemSetting::find('parts_margin_percent')?->value;
+        $margin = fn (string $hint): array => $field(__('Profit percentage'), 'decimal', ['nullable', 'numeric', 'min:0', 'max:1000'], null, $hint);
+
         return match ($section) {
+            PortalSectionEnum::ItemCategories => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('item_categories', 'name')->ignore($record->getKey())]),
+                'margin_percent' => $margin(__('Leave empty to use the global value (:value%).', ['value' => $globalMargin])),
+                'active' => $active,
+            ],
             PortalSectionEnum::Suppliers => [
                 'name' => $name,
                 'active' => $active,
@@ -230,6 +241,8 @@ class CatalogController extends Controller
                 'warning_km' => $integer(__('Warning (km)')),
                 'warning_days' => $integer(__('Warning (days)')),
                 'is_high_rotation' => $field(__('High rotation part'), 'checkbox', ['boolean']),
+                'item_category_id' => $field(__('Category'), 'select', ['nullable', 'exists:item_categories,id'], ['' => '—'] + ItemCategory::where('active', true)->orWhere('id', $record->item_category_id)->orderBy('name')->pluck('name', 'id')->all()),
+                'margin_percent' => $margin(__('Leave empty to use the category value, or the global one (:value%).', ['value' => $globalMargin])),
             ],
             PortalSectionEnum::Workshops => [
                 'name' => $name,

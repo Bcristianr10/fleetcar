@@ -308,6 +308,7 @@ class AdminController extends Controller
             'maintenance_by_usage' => __('Maintenance also by kilometers or hours'),
             'min_evidence_photos' => __('Minimum photos at the end of the work'),
             'expense_approval_amount' => __('Expenses require approval from this amount'),
+            'parts_margin_percent' => __('Profit percentage on parts (external equipment)'),
             'currency_symbol' => __('Currency'),
             default => $key,
         };

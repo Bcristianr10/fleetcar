@@ -58,6 +58,8 @@
                                             @if ($openOrders->has($record->id))
                                                 <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>
                                             @endif
+                                        @elseif ($section === \App\Enums\PortalSectionEnum::ItemCategories)
+                                            {{ $record->margin_percent === null ? __('Global value') : (float) $record->margin_percent.'%' }}@unless ($record->active) · @lang('Inactive')@endunless
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
                                             {{ \App\Models\SystemSetting::money($record->flat_rate) }}
                                         @else

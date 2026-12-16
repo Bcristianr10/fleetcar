@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['material_issue_id', 'batch_id', 'quantity', 'unit_cost', 'position'])]
+#[Fillable(['material_issue_id', 'batch_id', 'quantity', 'unit_cost', 'margin_percent', 'position'])]
 class MaterialIssueLine extends Model
 {
     /** @use HasFactory<MaterialIssueLineFactory> */
@@ -28,6 +28,7 @@ class MaterialIssueLine extends Model
         return [
             'quantity' => 'decimal:3',
             'unit_cost' => 'decimal:2',
+            'margin_percent' => 'decimal:2',
         ];
     }
 

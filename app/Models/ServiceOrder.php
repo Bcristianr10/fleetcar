@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OwnershipEnum;
+use App\Enums\ReturnConditionEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
 use Database\Factories\ServiceOrderFactory;
@@ -77,6 +78,16 @@ class ServiceOrder extends Model
         return Attribute::get(fn (): ?string => $this->internal_labor_cost === null ? null : bcadd(
             bcsub($this->total_cost, (string) $this->labors->sum('applied_rate'), 2), $this->internal_labor_cost, 2,
         ));
+    }
+
+    /** Ganancia sobre los repuestos usados; solo se cobra a equipos externos. Lo devuelto en buen estado no cuenta. */
+    public function partsMargin(): float
+    {
+        $this->loadMissing('materialIssues.materialIssueLines.materialReturnLines');
+
+        return round($this->materialIssues->flatMap->materialIssueLines->sum(fn (MaterialIssueLine $line): float => ((float) $line->quantity
+            - (float) $line->materialReturnLines->where('status', ReturnConditionEnum::Good)->sum('quantity'))
+            * (float) $line->unit_cost * (float) $line->margin_percent / 100), 2);
     }
 
     public function pauses(): HasMany
