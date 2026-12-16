@@ -476,8 +476,8 @@ $portal-switch-knob: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/200
     padding: 1rem;
     overflow-y: auto;
     touch-action: none;
-    background-color: rgba(var(--bs-body-bg-rgb), 0.92);
-    backdrop-filter: blur(6px);
+    background-color: rgba(var(--bs-body-bg-rgb), 0.7);
+    backdrop-filter: blur(2px);
 
     &.d-none {
         display: none;
