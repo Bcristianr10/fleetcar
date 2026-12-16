@@ -16,7 +16,6 @@ const paint = () => {
     const text = overlay.querySelector('[data-loader-message]');
 
     text.textContent = message || text.dataset.default;
-    text.classList.toggle('visually-hidden', !message);
     overlay.classList.toggle('d-none', !stack.length);
 };
 
