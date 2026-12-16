@@ -37,7 +37,7 @@ Mecánico (PWA) · Sistema · Responsable que recibe el aviso (usuario administr
 Servicio `GeofenceService::evaluate(Workshop, lat, lng, accuracy): LocationResultEnum`. Cubrirlo con pruebas de borde (exactamente en el radio y en radio+tolerancia). Coordenadas con `decimal(9,6)`.
 
 ## Estado de implementación
-Ubicación en inicio, pausa, reanudación y fin. Sin GPS o con baja precisión el evento queda `NOT_VALIDATED`; fuera del área advierte y crea una alerta. Nunca bloquea. La ubicación y el radio del taller se eligen en un mapa (Leaflet con OpenStreetMap y búsqueda de direcciones). El detalle de la orden muestra los eventos en el mapa.
+Ubicación en inicio, pausa, reanudación y fin. Sin GPS o con baja precisión el evento queda `NOT_VALIDATED`; fuera del área advierte y crea una alerta. Nunca bloquea. La ubicación y el radio del taller se eligen en un mapa (Leaflet con OpenStreetMap y búsqueda de direcciones). El detalle de la orden muestra los eventos en el mapa, numerados en orden y con el icono de cada acción; los que están a menos de 15 m se abren en abanico y desde la lista se salta a cada uno.
 
 ## Rescate en ruta (2026-12-11)
 Las órdenes con `site` = `ROAD` registran además las acciones `OPEN` y `CLOSE`. No se comparan con la geocerca: quedan `NOT_VALIDATED` y no generan alerta. Las coordenadas se ven junto a las fotos, en el mapa y en el informe PDF.

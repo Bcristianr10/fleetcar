@@ -227,17 +227,24 @@
         @php($located = $order->evidences->whereNotNull('latitude'))
         @if ($order->locationEvents->isNotEmpty() || $located->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Location')</h2>
-            @php($points = $order->locationEvents->whereNotNull('latitude')->values())
-            @if ($points->isNotEmpty() || $located->isNotEmpty())
+            {{-- Cada paso se numera en el orden en que ocurrió; el mismo número va en el mapa y en la lista. --}}
+            @php($events = $order->locationEvents->sortBy('device_date')->values())
+            @php($points = $events->whereNotNull('latitude'))            @if ($points->isNotEmpty() || $located->isNotEmpty())
                 <div class="portal-map rounded-3 border mb-2" data-order-map="{{ json_encode([
                     'workshop' => $order->workshop->latitude !== null ? ['latitude' => (float) $order->workshop->latitude, 'longitude' => (float) $order->workshop->longitude, 'radius' => $order->workshop->radius_meters] : null,
-                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)])
-                        ->concat($located->map(fn ($evidence) => ['latitude' => (float) $evidence->latitude, 'longitude' => (float) $evidence->longitude, 'label' => __('Photo').' · '.$evidence->type->label().' · '.$local($evidence->device_date)]))->values(),
+                    'points' => $points->map(fn ($event, $index) => ['id' => $event->id, 'number' => $index + 1, 'icon' => $event->action->icon(), 'color' => $event->action->color(), 'latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => ($index + 1).'. '.$event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)])
+                        ->values()->concat($located->map(fn ($evidence) => ['icon' => 'fa-camera', 'color' => 'secondary', 'latitude' => (float) $evidence->latitude, 'longitude' => (float) $evidence->longitude, 'label' => __('Photo').' · '.$evidence->type->label().' · '.$local($evidence->device_date)]))->values(),
                 ]) }}"></div>
             @endif
             <ul class="list-group mb-3">
-                @foreach ($order->locationEvents as $event)
+                @foreach ($events as $event)
                     <li class="list-group-item bg-surface">
+                        @if ($event->latitude !== null)
+                            <button type="button" class="btn btn-sm text-bg-{{ $event->action->color() }} portal-icon-btn me-2" data-map-point="{{ $event->id }}"
+                                title="@lang('Show on the map')" aria-label="@lang('Show on the map') {{ $loop->iteration }}">
+                                {{ $loop->iteration }} <i class="fa-solid {{ $event->action->icon() }} ms-1"></i>
+                            </button>
+                        @endif
                         {{ $event->action->label() }} · <strong @class(['text-danger' => $event->result === \App\Enums\LocationResultEnum::Outside])>{{ $event->result->label() }}</strong>
                         @if ($event->distance_meters !== null)
                             · {{ round((float) $event->distance_meters) }} m

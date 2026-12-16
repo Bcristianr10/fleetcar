@@ -137,12 +137,48 @@ export const initOrderMap = (box) => {
         bounds.extend(center.toBounds(Math.max(200, workshop.radius * 3)));
     }
 
+    // Los registros a menos de 15 m se abren en abanico para que ninguno tape a otro.
+    const groups = [];
+
     points.forEach((point) => {
-        const text = document.createElement('span');
-        text.textContent = point.label;
-        L.marker([point.latitude, point.longitude], { icon: pin }).addTo(map).bindPopup(text);
-        bounds.extend([point.latitude, point.longitude]);
+        const position = L.latLng(point.latitude, point.longitude);
+        const group = groups.find((item) => map.distance(item.position, position) < 15);
+
+        group ? group.points.push(point) : groups.push({ position, points: [point] });
+        bounds.extend(position);
     });
 
-    map.fitBounds(bounds, { maxZoom: 17 });
+    const markers = new Map();
+
+    groups.forEach((group) => group.points.forEach((point, index) => {
+        const spread = group.points.length > 1 ? 24 + group.points.length * 4 : 0;
+        const angle = (index / group.points.length) * 2 * Math.PI - Math.PI / 2;
+        const [x, y] = [Math.round(Math.cos(angle) * spread), Math.round(Math.sin(angle) * spread)];
+        const position = L.latLng(point.latitude, point.longitude);
+        const icon = L.divIcon({
+            className: `portal-map-step text-bg-${point.color}`,
+            html: `${point.number ?? ''}<i class="fa-solid ${point.icon}"></i>`,
+            iconSize: [44, 32],
+            iconAnchor: [22 - x, 16 - y],
+            popupAnchor: [x, y - 16],
+        });
+        const text = document.createElement('span');
+        text.textContent = point.label;
+
+        // El punto marca el lugar real aunque la etiqueta se haya corrido.
+        L.circleMarker(position, { radius: 4, weight: 2 }).addTo(map);
+        const marker = L.marker(position, { icon, title: point.label }).addTo(map).bindPopup(text);
+
+        point.id && markers.set(String(point.id), marker);
+    }));
+
+    map.fitBounds(bounds, { maxZoom: 18 });
+
+    document.querySelectorAll('[data-map-point]').forEach((button) => button.addEventListener('click', () => {
+        const marker = markers.get(button.dataset.mapPoint);
+
+        box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        map.setView(marker.getLatLng(), 18);
+        marker.openPopup();
+    }));
 };
