@@ -35,6 +35,7 @@ Corren una sola vez y no se borran con `rollback`. No usarlos en producción.
 | `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`, `AZURE_REDIRECT_URI` | inicio de sesión con Microsoft 365 |
 | `AZURE_MOCK`, `AZURE_MOCK_EMAIL` | acceso simulado para desarrollo |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | notificaciones push |
+| `MAP_TILE_URL`, `MAP_TILE_ATTRIBUTION` | proveedor de las imágenes del mapa (plantilla con `{z}/{x}/{y}`); vacío usa OpenStreetMap, sin garantía de servicio |
 | `MAIL_*` | correo (por defecto solo se escribe en el log) |
 
 > **Cuidado:** `AZURE_MOCK=true` permite entrar sin contraseña. En producción debe ser `false`.

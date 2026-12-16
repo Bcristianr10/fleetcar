@@ -4,6 +4,13 @@ import 'leaflet/dist/leaflet.css';
 
 const pin = L.divIcon({ className: 'portal-map-pin', html: '<i class="fa-solid fa-location-dot"></i>', iconSize: [32, 40], iconAnchor: [16, 40] });
 
+// Proveedor de las imágenes del mapa (config services.maps). Exige Referer, por eso la política explícita.
+const addTiles = (map) => {
+    const { content, dataset } = document.querySelector('meta[name="map-tiles"]');
+
+    L.tileLayer(content, { maxZoom: 19, attribution: dataset.attribution, referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(map);
+};
+
 export const initGeofence = (box) => {
     if (box.dataset.ready) {
         return;
@@ -19,7 +26,7 @@ export const initGeofence = (box) => {
     const error = box.querySelector('[data-geofence-error]');
 
     const map = L.map(box.querySelector('[data-geofence-map]'), { center: [8, -76], zoom: 5 });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    addTiles(map);
 
     const marker = L.marker([0, 0], { draggable: true, icon: pin, keyboard: true });
     const inner = L.circle([0, 0], { radius: 1, weight: 2 });
@@ -121,7 +128,7 @@ export const initOrderMap = (box) => {
     box.dataset.ready = '1';
     const { workshop, points } = JSON.parse(box.dataset.orderMap);
     const map = L.map(box);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    addTiles(map);
     const bounds = L.latLngBounds([]);
 
     if (workshop) {
