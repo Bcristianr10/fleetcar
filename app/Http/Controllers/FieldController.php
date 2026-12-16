@@ -4,13 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Actions\SyncOfflineOperation;
 use App\Actions\VoidActions;
+use App\Enums\ApprovalStatusEnum;
+use App\Enums\LocationActionEnum;
 use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\PermissionsEnum;
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\ChecklistTemplate;
+use App\Models\Item;
 use App\Models\JobType;
+use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
@@ -37,6 +44,7 @@ class FieldController extends Controller
     {
         $workshops = $request->user()->workshops()->where('active', true)->with('companies:id,name')->get();
         $companyIds = $workshops->flatMap->companies->pluck('id')->unique();
+        $canBuy = $request->user()->can(PermissionsEnum::RequestEmergencyPurchases->value);
 
         return response()->json([
             'token' => csrf_token(),
@@ -46,7 +54,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -57,12 +65,15 @@ class FieldController extends Controller
                     'status' => $order->finished_at ? 'FINISHED' : $order->status->value,
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
+                    'site' => $order->site->value,
+                    'arrived' => $order->locationEvents->contains('action', LocationActionEnum::Arrive),
+                    'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
-                    // Solo cuentan las fotos del final del trabajo.
-                    'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->finished_at && $evidence->device_date >= $order->finished_at)->values()->map(fn ($evidence): array => [
+                    // Solo cuentan las fotos del final del trabajo; en un rescate se ven todas.
+                    'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->site === ServiceSiteEnum::Road || ($order->finished_at && $evidence->device_date >= $order->finished_at))->values()->map(fn ($evidence): array => [
                         'id' => $evidence->id,
                         'type' => $evidence->type->value,
                         'url' => route('service-orders.evidence', $evidence, absolute: false),
@@ -77,6 +88,16 @@ class FieldController extends Controller
                         'batch_id' => $line->batch_id,
                         'quantity' => $line->outstanding,
                     ]),
+                    'purchases' => $order->emergencyPurchases->map(fn (PurchaseOrder $purchase): array => [
+                        'id' => $purchase->id,
+                        'status' => $purchase->status->value,
+                        'label' => $purchase->status->label(),
+                        'receivable' => $purchase->isReceivable(),
+                        'supplier' => $purchase->supplier->name,
+                        'item' => $purchase->purchaseOrderLines->first()?->item->name,
+                        'quantity' => $purchase->purchaseOrderLines->first()?->ordered_quantity,
+                        'estimated_cost' => $purchase->purchaseOrderLines->first()?->estimated_cost,
+                    ]),
                     'expenses' => $order->externalExpenses->map(fn ($expense): array => [
                         'id' => $expense->id,
                         'description' => $expense->description,
@@ -90,13 +111,18 @@ class FieldController extends Controller
                     ]),
                 ]),
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
-                ->select(['id', 'company_id', 'plate', 'current_km', 'warranty_until_date', 'warranty_until_km'])
+                ->select(['id', 'company_id', 'plate', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
                 ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
+                ->with(['warrantyApprovals' => fn ($query) => $query->whereNull('service_request_id')->where('status', '!=', ApprovalStatusEnum::Rejected)])
                 ->get()->map(fn (Vehicle $vehicle): array => [
-                    ...$vehicle->toArray(),
+                    ...$vehicle->withoutRelations()->toArray(),
+                    'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
             'job_types' => JobType::orderBy('name')->get(),
+            // Solo para quien puede pedir compras de emergencia.
+            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
+            'items' => $canBuy ? Item::orderBy('name')->get(['id', 'name', 'unit']) : [],
             'settings' => SystemSetting::pluck('value', 'key'),
             // Solo los que la oficina aún no ha resuelto.
             'conflicts' => OfflineOperation::where(['user_id' => $request->user()->id, 'status' => OfflineOperationStatusEnum::Conflict])
@@ -130,7 +156,7 @@ class FieldController extends Controller
             ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
                 'type' => OfflineOperationTypeEnum::OdometerReading->value,
                 'vehicle_id' => $reading->vehicle_id,
-                'details' => trim("{$reading->km} km · {$reading->status->label()} {$reading->rejection_reason}"),
+                'details' => trim("{$reading->vehicle->formatMeter($reading->km)} · {$reading->status->label()} {$reading->rejection_reason}"),
                 'device_date' => $reading->date->toIso8601String(),
             ]);
     }

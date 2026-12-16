@@ -8,8 +8,10 @@ use App\Enums\ChannelEnum;
 use App\Enums\CheckStageEnum;
 
 use App\Models\ChecklistTemplate;
+use App\Models\EngineType;
 use App\Models\Indicator;
 use App\Models\JobType;
+use App\Models\LoanType;
 use App\Models\NotificationTemplate;
 use Illuminate\Database\Seeder;
 
@@ -21,6 +23,8 @@ class CatalogSeeder extends Seeder
         $this->seedAlertTypes();
         $this->seedChecklists();
         $this->seedJobTypes();
+        $this->seedEngineTypes();
+        $this->seedLoanTypes();
         $this->seedIndicators();
     }
 
@@ -54,6 +58,20 @@ class CatalogSeeder extends Seeder
     {
         foreach (['Oil change' => 60, 'Brake service' => 120, 'Tire rotation' => 45, 'General inspection' => 90] as $name => $minutes) {
             JobType::firstOrCreate(['name' => $name], ['flat_rate' => 0, 'estimated_duration_minutes' => $minutes]);
+        }
+    }
+
+    private function seedEngineTypes(): void
+    {
+        foreach (['International', 'Freelander'] as $name) {
+            EngineType::firstOrCreate(['name' => $name]);
+        }
+    }
+
+    private function seedLoanTypes(): void
+    {
+        foreach (['Préstamo temporal', 'Alquiler', 'Traslado entre empresas', 'Demostración'] as $name) {
+            LoanType::firstOrCreate(['name' => $name]);
         }
     }
 

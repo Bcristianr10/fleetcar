@@ -68,7 +68,7 @@ class AdminController extends Controller
                 'edit' => $route('edit', $record),
             ]),
             PortalSectionEnum::Settings => SystemSetting::orderBy('key')->get()->map(fn (SystemSetting $record): array => [
-                'cells' => [$this->settingTitle($record->key), $record->key === 'checklist_required' ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
+                'cells' => [$this->settingTitle($record->key), in_array($record->key, ['checklist_required', 'signature_required', 'maintenance_by_usage'], true) ? ($record->value === '1' ? __('Yes') : __('No')) : $record->value],
                 'edit' => $route('edit', $record),
             ]),
         };
@@ -246,6 +246,7 @@ class AdminController extends Controller
                 'is_internal' => $field(__('Internal user (Microsoft 365)'), 'checkbox', ['boolean'], null, __('Internal users must use their Microsoft 365 account email.')),
                 // Nadie se desactiva ni cambia sus propios roles; solo el administrador asigna roles.
                 'active' => $record->is($user) ? null : $active,
+                'hourly_cost' => $user->isAdmin() ? $field(__('Internal cost per hour'), 'money', ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999'], null, __('Symbolic rate used to calculate the real cost of each order.')) : null,
                 'roles' => $user->isAdmin() && ! $record->is($user) ? $field(__('Role'), 'multiple', ['required', 'array'], $this->roleOptions()) : null,
             ]),
             $record instanceof Role => array_filter([
@@ -262,7 +263,7 @@ class AdminController extends Controller
                 'body' => $field(__('Message'), 'textarea', ['required', 'string', 'max:2000'], null, __('The alert detail is added below this text.')),
             ],
             $record instanceof SystemSetting => ['value' => match ($record->key) {
-                'checklist_required' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
+                'checklist_required', 'signature_required', 'maintenance_by_usage' => $field(__('Value'), 'select', ['required', Rule::in(['0', '1'])], ['1' => __('Yes'), '0' => __('No')]),
                 'currency_symbol' => $field(__('Currency'), 'select', ['required', Rule::in(array_keys($this->currencies()))], $this->currencies()),
                 default => $field(__('Value'), 'decimal', ['required', 'numeric', 'min:0']),
             }],
@@ -303,6 +304,8 @@ class AdminController extends Controller
             'notification_retries' => __('Notification retries'),
             'gps_max_accuracy_m' => __('Maximum GPS accuracy (meters)'),
             'checklist_required' => __('Checklists required'),
+            'signature_required' => __('Signature required to close'),
+            'maintenance_by_usage' => __('Maintenance also by kilometers or hours'),
             'min_evidence_photos' => __('Minimum photos at the end of the work'),
             'expense_approval_amount' => __('Expenses require approval from this amount'),
             'currency_symbol' => __('Currency'),

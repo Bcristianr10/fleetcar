@@ -45,4 +45,10 @@ Aviso al aprobador cuando hay una OC pendiente; aviso al creador cuando se aprue
 Acciones sugeridas: `CreatePurchaseOrder`, `ApprovePurchaseOrder`, `RejectPurchaseOrder`, `RegisterGoodsReceipt`, `CreateStockTransfer`. Políticas por rol: Usuario administrativo y Aprobador.
 
 ## Estado de implementación
-Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR de artículos y lotes (`/scan`). Pendiente: escanear en la recepción. El administrador ajusta existencias en `Inventario` (queda en bitácora); una OC aprobada o parcial se puede cerrar con saldo pendiente; se avisa cuando un lote se agota. Una OC se puede duplicar; al crearla se ofrecen los artículos del proveedor con su último costo. Las etiquetas se pueden imprimir por recepción. Los artículos se importan desde CSV.
+Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR de artículos y lotes (`/scan`). La recepción admite escanear (lector o cámara). El administrador ajusta existencias en `Inventario` (queda en bitácora); una OC aprobada o parcial se puede cerrar con saldo pendiente; se avisa cuando un lote se agota. Una OC se puede duplicar; al crearla se ofrecen los artículos del proveedor con su último costo. Las etiquetas se pueden imprimir por recepción. Los artículos se importan desde CSV.
+
+## Ampliación 2026-12-11
+- La OC define **tipo de recepción** (`BULK`: importación o contenedor a inventario general; `LOCAL`: compra directa), **condición de pago** (por defecto la del proveedor) y si es **de emergencia**.
+- Cada línea puede indicar **destino**: un equipo de la empresa o "Contingencia / Stock". En compras a **crédito** es obligatorio, al crear la OC o al recibir (también al recibir escaneando).
+- La recepción admite número de factura o contenedor, fecha y archivo de la factura.
+- Compra de emergencia y reporte de Finanzas: flujo 12.

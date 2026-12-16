@@ -8,6 +8,8 @@ enum OfflineOperationTypeEnum: string
     case OdometerReading = 'odometer_reading';
     case CreateService = 'create_service';
     case Warranty = 'warranty_service';
+    case WarrantyRequest = 'request_warranty_work';
+    case Arrive = 'arrive_service';
     case Start = 'start_service';
     case Pause = 'pause_service';
     case Resume = 'resume_service';
@@ -21,6 +23,8 @@ enum OfflineOperationTypeEnum: string
     case Signature = 'signature';
     case RequestVoid = 'request_void';
     case ReturnMaterial = 'return_material';
+    case RequestPurchase = 'request_purchase';
+    case ReceivePurchase = 'receive_purchase';
 
     public function label(): string
     {
@@ -28,6 +32,8 @@ enum OfflineOperationTypeEnum: string
             self::OdometerReading => __('Mileage reading'),
             self::CreateService => __('New service order'),
             self::Warranty => __('Warranty service'),
+            self::WarrantyRequest => __('Request in-house work'),
+            self::Arrive => __('Arrived at the vehicle'),
             self::Start => __('Start'),
             self::Pause => __('Pause'),
             self::Resume => __('Resume'),
@@ -41,6 +47,8 @@ enum OfflineOperationTypeEnum: string
             self::Signature => __('Signature'),
             self::RequestVoid => __('Request void'),
             self::ReturnMaterial => __('Return material'),
+            self::RequestPurchase => __('Emergency purchase'),
+            self::ReceivePurchase => __('Confirm purchase'),
         };
     }
 }

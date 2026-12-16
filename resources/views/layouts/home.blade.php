@@ -63,5 +63,4 @@
 @include('partials.bottombar')
 @include('partials.form-modal')
 @include('partials.confirm-modal')
-@include('partials.loader')
 @endsection

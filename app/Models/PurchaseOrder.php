@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentTermsEnum;
 use App\Enums\PurchaseOrderStatusEnum;
+use App\Enums\ReceiptFlowEnum;
 use Database\Factories\PurchaseOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['supplier_id', 'company_id', 'workshop_id', 'created_by', 'approved_by', 'status', 'rejection_reason', 'date'])]
+#[Fillable(['supplier_id', 'company_id', 'workshop_id', 'created_by', 'approved_by', 'status', 'rejection_reason', 'date', 'receipt_flow', 'payment_terms', 'is_emergency', 'service_order_id'])]
 class PurchaseOrder extends Model
 {
     /** @use HasFactory<PurchaseOrderFactory> */
@@ -26,6 +28,9 @@ class PurchaseOrder extends Model
         return [
             'status' => PurchaseOrderStatusEnum::class,
             'date' => 'datetime',
+            'receipt_flow' => ReceiptFlowEnum::class,
+            'payment_terms' => PaymentTermsEnum::class,
+            'is_emergency' => 'boolean',
         ];
     }
 
@@ -46,6 +51,11 @@ class PurchaseOrder extends Model
 
         $query->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial])
             ->when($workshopIds->isNotEmpty(), fn (Builder $query) => $query->whereIn('workshop_id', $workshopIds));
+    }
+
+    public function serviceOrder(): BelongsTo
+    {
+        return $this->belongsTo(ServiceOrder::class, 'service_order_id');
     }
 
     public function supplier(): BelongsTo

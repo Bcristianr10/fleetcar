@@ -9,6 +9,7 @@ use App\Enums\EvidenceTypeEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\Alert;
 
 use App\Models\ChecklistTemplate;
@@ -107,8 +108,12 @@ class FieldControlActions
             : null;
         $maxAccuracy = (float) SystemSetting::find('gps_max_accuracy_m')?->value;
 
+        // Un GPS impreciso no invalida el punto si, aun con todo su margen de error, cae dentro del radio.
+        $inconclusive = $maxAccuracy > 0 && $accuracy > $maxAccuracy && $distance + $accuracy > $workshop->radius_meters;
+
         $result = match (true) {
-            ! $workshop->requires_location, $distance === null, $maxAccuracy > 0 && $accuracy > $maxAccuracy => LocationResultEnum::NotValidated,
+            // Un rescate en ruta no se compara con el área del taller.
+            $order->site === ServiceSiteEnum::Road, ! $workshop->requires_location, $distance === null, $inconclusive => LocationResultEnum::NotValidated,
             $distance <= $workshop->radius_meters => LocationResultEnum::Inside,
             $distance <= $workshop->radius_meters + $workshop->tolerance_meters => LocationResultEnum::Tolerance,
             default => LocationResultEnum::Outside,
@@ -143,16 +148,28 @@ class FieldControlActions
         $this->ensure($order->serviceOrderChecklists()->where('stage', $stage)->exists(), __('Complete the :stage checklist first.', ['stage' => $stage->label()]));
     }
 
-    /** Cuentan las fotos tomadas al final del trabajo. */
+    /** Cuentan las fotos del final del trabajo; en un rescate, todas (incluida la de antes). */
     public function ensureEvidence(ServiceOrder $order): void
     {
         $minimum = (int) SystemSetting::find('min_evidence_photos')?->value;
 
-        $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+        $counted = $order->evidences()->when($order->site !== ServiceSiteEnum::Road, fn ($query) => $query->where('device_date', '>=', $order->finished_at))->count();
+
+        $this->ensure($counted >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+
+        if ($order->site === ServiceSiteEnum::Road) {
+            // La de antes la exige el teléfono al finalizar; aquí, ya terminado el trabajo, no se podría tomar.
+            $this->ensure($order->evidences()->where('type', EvidenceTypeEnum::After)->exists(), __('A roadside rescue is missing these photos: :types.', ['types' => EvidenceTypeEnum::After->label()]));
+        }
     }
 
+    /** La firma de entrega solo bloquea el cierre si la configuración la exige (puede retirar un tercero). */
     public function ensureSignature(ServiceOrder $order): void
     {
+        if (SystemSetting::find('signature_required')?->value !== '1') {
+            return;
+        }
+
         $this->ensure($order->signatures()->where('stage', CheckStageEnum::CheckOut)->exists(), __('The signature is required to close the order.'));
     }
 

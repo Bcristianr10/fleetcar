@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 /** Entrada de menú que agrupa varias secciones en una pantalla intermedia. */
 enum PortalGroupEnum: string
 {
+    case Fleet = 'fleet';
     case Purchasing = 'purchasing';
     case Catalogs = 'catalogs';
     case Decisions = 'decisions';
@@ -17,6 +18,7 @@ enum PortalGroupEnum: string
     {
         return match ($this) {
             self::Decisions => __('Decisions'),
+            self::Fleet => __('Fleet'),
             self::Purchasing => __('Purchasing'),
             self::Catalogs => __('Catalogs'),
             self::Administration => __('Administration'),
@@ -27,6 +29,7 @@ enum PortalGroupEnum: string
     {
         return match ($this) {
             self::Decisions => __('Everything waiting for your approval or review.'),
+            self::Fleet => __('Equipment, maintenance and loans.'),
             self::Purchasing => __('Purchase orders, receipts and inventory.'),
             self::Catalogs => __('Base data used across the system.'),
             self::Administration => __('Users, roles, permissions and settings.'),
@@ -37,6 +40,7 @@ enum PortalGroupEnum: string
     {
         return match ($this) {
             self::Decisions => 'fa-clipboard-check',
+            self::Fleet => 'fa-truck',
             self::Purchasing => 'fa-cart-shopping',
             self::Catalogs => 'fa-folder-open',
             self::Administration => 'fa-user-gear',

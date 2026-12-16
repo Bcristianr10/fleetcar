@@ -4,12 +4,20 @@ namespace App\Actions;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
+use App\Enums\PartDestinationEnum;
+use App\Enums\PaymentTermsEnum;
+use App\Enums\ReceiptFlowEnum;
+use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\PurchaseOrder;
+use App\Models\ServiceOrder;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderActions
@@ -32,20 +40,101 @@ class PurchaseOrderActions
             $old = $isNew ? null : $this->snapshot($order);
 
             $order->fill([
-                ...collect($data)->only(['supplier_id', 'company_id', 'workshop_id'])->all(),
+                ...collect($data)->only(['supplier_id', 'company_id', 'workshop_id', 'service_order_id'])->all(),
+                'receipt_flow' => $data['receipt_flow'] ?? ReceiptFlowEnum::Bulk,
+                'payment_terms' => $data['payment_terms'] ?? PaymentTermsEnum::Cash,
+                'is_emergency' => (bool) ($data['is_emergency'] ?? false),
                 'status' => PurchaseOrderStatusEnum::PendingApproval,
                 'approved_by' => null,
                 'rejection_reason' => null,
             ])->save();
 
             $order->purchaseOrderLines()->delete();
-            $order->purchaseOrderLines()->createMany($data['lines']);
+            $order->purchaseOrderLines()->createMany(array_map(fn (array $line): array => [
+                ...collect($line)->only(['item_id', 'ordered_quantity', 'estimated_cost'])->all(),
+                ...$this->destination($line['destination_ref'] ?? null),
+            ], $data['lines']));
 
             ActivityLog::record($order, $isNew ? ActivityActionEnum::Create : ActivityActionEnum::Update, $old, $this->snapshot($order));
             $this->notifier->raise(AlertTypeEnum::PurchasePending, $order, __('Purchase order #:id is waiting for approval.', ['id' => $order->id]));
 
             return $order;
         });
+    }
+
+    /**
+     * Traduce "STOCK" o el id de un equipo a las columnas de destino.
+     *
+     * @return array{destination: ?PartDestinationEnum, vehicle_id: ?int}
+     */
+    public function destination(int|string|null $reference): array
+    {
+        return match (true) {
+            blank($reference) => ['destination' => null, 'vehicle_id' => null],
+            $reference === PartDestinationEnum::Stock->value => ['destination' => PartDestinationEnum::Stock, 'vehicle_id' => null],
+            default => ['destination' => PartDestinationEnum::Vehicle, 'vehicle_id' => (int) $reference],
+        };
+    }
+
+    /** Compra de emergencia en calle: la pide el mecánico desde su orden y queda por aprobar. */
+    public function requestFromService(ServiceOrder $serviceOrder, User $mechanic, array $payload): void
+    {
+        $this->ensureEmergency($serviceOrder, $mechanic);
+        $data = Validator::make($payload, [
+            'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('active', true)],
+            'item_id' => ['required', 'exists:items,id'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'estimated_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
+        ])->validate();
+
+        $this->save([
+            'supplier_id' => $data['supplier_id'],
+            'company_id' => $serviceOrder->company_id,
+            'workshop_id' => $serviceOrder->workshop_id,
+            'service_order_id' => $serviceOrder->id,
+            'receipt_flow' => ReceiptFlowEnum::Local,
+            'payment_terms' => Supplier::findOrFail($data['supplier_id'])->payment_terms,
+            'is_emergency' => true,
+            'lines' => [[
+                'item_id' => $data['item_id'],
+                'ordered_quantity' => $data['quantity'],
+                'estimated_cost' => $data['estimated_cost'] ?? null,
+                'destination_ref' => $serviceOrder->serviceRequest->vehicle_id,
+            ]],
+        ], $mechanic);
+    }
+
+    /** El mecánico confirma lo que compró: entra al inventario del taller y ya puede usarlo. */
+    public function receiveFromService(ServiceOrder $serviceOrder, User $mechanic, array $payload, FieldControlActions $control): void
+    {
+        $this->ensureEmergency($serviceOrder, $mechanic);
+        $data = Validator::make($payload, [
+            'purchase_id' => ['required', 'integer'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'actual_unit_cost' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ])->validate();
+        $purchase = $serviceOrder->emergencyPurchases()->where('is_emergency', true)->find($data['purchase_id']);
+
+        throw_if($purchase === null, ValidationException::withMessages(['operation' => __('The purchase order status does not allow this action.')]));
+
+        app(RegisterGoodsReceipt::class)->handle($purchase, [
+            $purchase->purchaseOrderLines()->value('id') => ['quantity' => (string) $data['quantity'], 'actual_unit_cost' => $data['actual_unit_cost']],
+        ], $mechanic, [
+            'reference' => $data['reference'] ?? null,
+            'invoice_date' => today(),
+            'file_url' => isset($payload['image']) ? $control->storeImage("receipts/{$purchase->id}", $payload['image']) : null,
+            'disk' => config('filesystems.uploads_disk'),
+        ]);
+    }
+
+    private function ensureEmergency(ServiceOrder $serviceOrder, User $mechanic): void
+    {
+        throw_unless(
+            $mechanic->can(PermissionsEnum::RequestEmergencyPurchases->value)
+                && ! in_array($serviceOrder->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true),
+            ValidationException::withMessages(['operation' => __('The order status does not allow this action.')]),
+        );
     }
 
     public function approve(PurchaseOrder $order, User $user): void
@@ -120,9 +209,9 @@ class PurchaseOrderActions
     private function snapshot(PurchaseOrder $order): array
     {
         return [
-            ...$order->only(['supplier_id', 'company_id', 'workshop_id']),
+            ...$order->only(['supplier_id', 'company_id', 'workshop_id', 'receipt_flow', 'payment_terms', 'is_emergency']),
             'status' => $order->status->value,
-            'lines' => $order->purchaseOrderLines()->get(['item_id', 'ordered_quantity', 'estimated_cost'])->toArray(),
+            'lines' => $order->purchaseOrderLines()->get(['item_id', 'ordered_quantity', 'estimated_cost', 'destination', 'vehicle_id'])->toArray(),
         ];
     }
 }

@@ -4,6 +4,20 @@
     <div class="container-fluid px-3 px-lg-4 py-4">
         @include('partials.page-header', ['title' => __('Dashboard'), 'subtitle' => __('Monthly results, updated every day.')])
 
+        @if ($seesIndicators)
+            <ul class="nav nav-underline mb-3">
+                @foreach (['overview' => ['fa-gauge-high', __('Overview')], 'indicators' => ['fa-chart-line', __('Detailed indicators')]] as $key => [$icon, $text])
+                    <li class="nav-item">
+                        <a @class(['nav-link portal-icon-btn d-flex align-items-center gap-2', 'active' => $tab === $key]) href="{{ route('indicators.index', ['tab' => $key] + request()->only(['category', 'month'])) }}"><i class="fa-solid {{ $icon }}"></i>{{ $text }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @include('partials.category-filter')
+
+        @if ($tab === 'overview')
+
         <div class="row g-3 mb-3">
             @if ($decisions->isNotEmpty())
                 <div class="col-12 col-lg-4">
@@ -19,6 +33,22 @@
                                     </a>
                                 @endforeach
                             </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($fleet !== null)
+                <div class="col-12 col-lg-4">
+                    <div class="card bg-surface border rounded-4 h-100">
+                        <div class="card-body p-3">
+                            <h2 class="h6 fw-semibold">@lang('Fleet status')</h2>
+                            @if (array_sum($fleet) > 0)
+                                <div role="img" aria-label="{{ collect($fleet)->map(fn ($total, $label) => "{$label}: {$total}")->implode(', ') }}"
+                                    data-chart="{{ json_encode(['type' => 'donut', 'height' => 260, 'labels' => array_keys($fleet), 'series' => array_values($fleet), 'totalLabel' => __('Total'), 'colors' => ['--bs-success', '--bs-warning', '--bs-danger']]) }}"></div>
+                            @else
+                                <p class="text-body-secondary mb-0">@lang('No records found.')</p>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -95,12 +125,62 @@
             @endif
         </div>
 
+        @if ($operations && $operations['cards'])
+            <h2 class="h6 fw-semibold">@lang('Operation at a glance')</h2>
+            <div class="row g-3 mb-3">
+                @foreach ($operations['cards'] as $card)
+                    <div class="col-12 col-sm-6 col-xl-4">
+                        <a href="{{ $card['url'] }}" class="card bg-surface border rounded-4 h-100 text-decoration-none text-body">
+                            <div class="card-body d-flex align-items-center gap-3 p-3">
+                                <span class="portal-date rounded-circle bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis"><i class="fa-solid {{ $card['icon'] }}"></i></span>
+                                <div class="min-w-0">
+                                    <div class="small text-body-secondary text-break">{{ $card['label'] }}</div>
+                                    <div class="h4 fw-semibold mb-0 text-break">{{ $card['value'] }}</div>
+                                    <div class="small text-body-secondary">{{ $card['hint'] }}</div>
+                                </div>
+                                <i class="fa-solid fa-chevron-right ms-auto text-body-secondary" aria-hidden="true"></i>
+                            </div>
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+
+            <h2 class="h6 fw-semibold">@lang('Needs your attention')</h2>
+            <div class="row g-3 mb-3">
+                @foreach ($operations['lists'] as $list)
+                    <div class="col-12 col-lg-6">
+                        <div class="card bg-surface border rounded-4 h-100">
+                            <div class="card-body p-3">
+                                <h3 class="h6 fw-semibold d-flex align-items-center gap-2">
+                                    <i class="fa-solid {{ $list['icon'] }} text-body-secondary" aria-hidden="true"></i>
+                                    <a href="{{ $list['url'] }}" class="text-body text-decoration-none">{{ $list['title'] }}</a>
+                                </h3>
+                                @forelse ($list['rows'] as $row)
+                                    <a href="{{ $row['url'] }}" class="d-flex justify-content-between gap-2 border-bottom py-2 text-decoration-none text-body small portal-icon-btn">
+                                        <span class="min-w-0 text-break fw-medium">{{ $row['title'] }}</span>
+                                        <span class="text-body-secondary text-end">{{ $row['detail'] }}</span>
+                                    </a>
+                                @empty
+                                    <p class="text-body-secondary small mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i>@lang('Nothing pending.')</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+        @else
         <form method="get" class="row g-2 mb-3">
+            <input type="hidden" name="tab" value="indicators">
+            @if (request('category'))
+                <input type="hidden" name="category" value="{{ request('category') }}">
+            @endif
             <div class="col-12 col-md-4 col-lg-3">
                 <label class="form-label" for="month">@lang('Month')</label>
                 <input type="month" class="form-control" id="month" name="month" value="{{ $month->format('Y-m') }}" data-autosubmit>
             </div>
         </form>
+
 
         @if ($seesIndicators)
         <div class="row g-3">
@@ -110,7 +190,7 @@
                         <div class="card-body p-3">
                             <h2 class="h6 fw-semibold">{{ __($indicator->name) }} <span class="text-body-secondary fw-normal">({{ str_replace('COP', \App\Models\SystemSetting::currencySymbol(), $indicator->unit) }})</span></h2>
 
-                            @forelse ($indicator->indicatorValues as $value)
+                            @forelse ($indicator->indicatorValues->take(5) as $value)
                                 @php($exceeded = $indicator->threshold !== null && $value->value > $indicator->threshold)
                                 <div class="d-flex justify-content-between gap-2 border-bottom py-1">
                                     <span class="min-w-0 text-break">{{ $value->vehicle?->plate ?? collect([$value->workshop?->name, $value->company?->name])->filter()->implode(' · ') }}</span>
@@ -124,6 +204,9 @@
                             @empty
                                 <p class="text-body-secondary mb-0">@lang('No records found.')</p>
                             @endforelse
+                            @if ($indicator->indicatorValues->count() > 5)
+                                <p class="small text-body-secondary mt-2 mb-0">{{ __('Showing the top :shown of :total.', ['shown' => 5, 'total' => $indicator->indicatorValues->count()]) }}</p>
+                            @endif
 
                             @php($trend = $trends[$indicator->id])
                             @php($peak = (float) $trend['months']->max())
@@ -163,6 +246,7 @@
                 </div>
             @endforeach
         </div>
+        @endif
         @endif
     </div>
 @endsection

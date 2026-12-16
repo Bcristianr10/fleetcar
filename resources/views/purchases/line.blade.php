@@ -17,6 +17,15 @@
             <label class="form-label">@lang('Estimated cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
             <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="lines[{{ $index }}][estimated_cost]" value="{{ $line['estimated_cost'] ?? '' }}">
         </div>
+        <div class="col-12 col-md-11">
+            <label class="form-label">@lang('Destination')</label>
+            <select class="form-select" name="lines[{{ $index }}][destination_ref]">
+                <option value="">—</option>
+                @foreach ($destinations as $id => $text)
+                    <option value="{{ $id }}" @selected((string) ($line['destination_ref'] ?? '') === (string) $id)>{{ $text }}</option>
+                @endforeach
+            </select>
+        </div>
         <div class="col-12 col-md-1 d-grid">
             <button type="button" class="btn btn-outline-danger portal-icon-btn" data-row-remove aria-label="@lang('Remove line')">
                 <i class="fa-solid fa-trash"></i>

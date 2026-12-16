@@ -18,7 +18,7 @@ use Laravel\Passkeys\PasskeyAuthenticatable;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale'])]
+#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale', 'hourly_cost'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
@@ -37,6 +37,7 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
             'password' => 'hashed',
             'active' => 'boolean',
             'is_internal' => 'boolean',
+            'hourly_cost' => 'decimal:2',
         ];
     }
 
@@ -178,6 +179,11 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
     public function resolvedExpenses(): HasMany
     {
         return $this->hasMany(ServiceOrderExternalExpense::class, 'resolved_by_id');
+    }
+
+    public function overtimeRequests(): HasMany
+    {
+        return $this->hasMany(OvertimeRequest::class, 'user_id');
     }
 
     /** Talleres en los que rota cada mecánico. */

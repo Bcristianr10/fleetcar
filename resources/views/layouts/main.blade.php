@@ -27,6 +27,7 @@
 
     <link rel="stylesheet" href="{{ asset('fonts/filament/filament/inter/index.css') }}">
     @vite(['resources/scss/app.scss', 'resources/css/app.css', 'resources/js/app.js'])
+    <meta name="map-tiles" content="{{ config('services.maps.tile_url') }}" data-attribution="{{ config('services.maps.attribution') }}">
     @stack('css')
     @PwaHead
 </head>

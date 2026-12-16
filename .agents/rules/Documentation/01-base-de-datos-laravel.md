@@ -71,7 +71,7 @@ Crear en este orden (respeta las dependencias de FK):
 49. `service_order_checklist_answers`
 50. `service_order_external_expenses`
 
-Agregadas después: `user_workshop`, `passkeys` y `push_subscriptions`. Cambios posteriores: coordenadas opcionales en `service_order_location_events` y `rejection_reason` en `service_order_voids` y `odometer_readings`.
+Agregadas después: `user_workshop`, `passkeys`, `push_subscriptions`, `audit_logs`, las de `spatie/laravel-permission` (`permissions`, `model_has_permissions`, `role_has_permissions`), `maintenance_plans`, `asset_loans`, `asset_loan_notes`, `loan_types`, `engine_types`, `warranty_approvals`, `overtime_requests` y `historical_part_usages`. Cambios posteriores: coordenadas opcionales en `service_order_location_events` y `rejection_reason` en `service_order_voids` y `odometer_readings`.
 
 ## 3. Detalle de tablas, modelos, relaciones e índices
 
@@ -88,6 +88,9 @@ Personas que inician sesión (administrador, usuario administrativo, aprobador, 
 | `email` | VARCHAR(150) | no |  |
 | `password` | VARCHAR(255) | no |  |
 | `active` | BOOLEAN | no |  |
+| `hourly_cost` | DECIMAL(14,2) | sí | costo interno por hora del mecánico |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -120,6 +123,8 @@ $table->boolean('active')->default(true);
 - `requestedVoids()` → `hasMany(ServiceOrderVoid::class, 'requested_by_id')`
 - `authorizedVoids()` → `hasMany(ServiceOrderVoid::class, 'authorized_by_id')`
 - `roles()` → `belongsToMany(Role::class, 'model_has_roles')`
+
+Otras columnas de `users`: `is_internal` (entra con Microsoft 365), `azure_id`, `sso_provider`, `locale` (`en`, `es`), `email_verified_at`, `remember_token`.
 
 ### `roles` — modelo `Role`
 
@@ -258,6 +263,9 @@ Proveedores de insumos y piezas.
 | `id` | BIGINT UNSIGNED | no | PK |
 | `name` | VARCHAR(150) | no |  |
 | `active` | BOOLEAN | no |  |
+| `payment_terms` | VARCHAR(10) | no | CASH, CREDIT |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -285,6 +293,9 @@ Catálogo de insumos y piezas (con vida útil y avisos para las piezas).
 | `lifespan_days` | INT UNSIGNED | sí |  |
 | `warning_km` | INT UNSIGNED | sí |  |
 | `warning_days` | INT UNSIGNED | sí |  |
+| `is_high_rotation` | BOOLEAN | no | repuesto de alta rotación |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -337,6 +348,12 @@ Orden de compra con flujo de aprobación.
 | `status` | ENUM | no | valores: PENDING_APPROVAL, REJECTED, APPROVED, PARTIAL, CLOSED, CANCELLED |
 | `rejection_reason` | VARCHAR(500) | sí |  |
 | `date` | DATETIME | no |  |
+| `receipt_flow` | VARCHAR(10) | no | BULK, LOCAL |
+| `payment_terms` | VARCHAR(10) | no | CASH, CREDIT |
+| `is_emergency` | BOOLEAN | no | |
+| `service_order_id` | BIGINT UNSIGNED | sí | FK → `service_orders` (compra de emergencia) |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -376,6 +393,10 @@ Líneas de la orden de compra.
 | `item_id` | BIGINT UNSIGNED | no | FK → `items` |
 | `ordered_quantity` | DECIMAL(12,3) | no |  |
 | `estimated_cost` | DECIMAL(14,2) | sí |  |
+| `destination` | VARCHAR(10) | sí | VEHICLE, STOCK |
+| `vehicle_id` | BIGINT UNSIGNED | sí | FK → `vehicles` |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -402,6 +423,12 @@ Llegada de mercancía de una OC aprobada.
 | `purchase_order_id` | BIGINT UNSIGNED | no | FK → `purchase_orders` |
 | `received_by` | BIGINT UNSIGNED | no | FK → `users` |
 | `received_at` | DATETIME | no |  |
+| `reference` | VARCHAR(100) | sí | factura o contenedor |
+| `invoice_date` | DATE | sí | |
+| `file_url` | VARCHAR(500) | sí | factura adjunta |
+| `disk` | VARCHAR(40) | sí | |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -551,6 +578,16 @@ Camión: km actual, promedio diario y garantía.
 | `average_daily_km` | DECIMAL(8,2) | sí |  |
 | `warranty_until_date` | DATE | sí |  |
 | `warranty_until_km` | INT UNSIGNED | sí |  |
+| `category` | VARCHAR(20) | sí | TRACTOR, CHASSIS, GENERATOR, HEAVY, LIGHT; con índice |
+| `meter_type` | VARCHAR(10) | no | KM, HOURS, NONE |
+| `description` | VARCHAR(150) | sí | |
+| `operational_status` | VARCHAR(15) | no | OPERATIVE (por defecto), INOPERATIVE; con índice |
+| `engine_type_id` | BIGINT UNSIGNED | sí | FK → `engine_types` (restrictOnDelete); solo cabezales |
+| `chassis_number` | VARCHAR(20) | sí | número de chasis interno |
+| `ownership` | VARCHAR(10) | no | INTERNAL (por defecto), EXTERNAL; con índice |
+| `color` | VARCHAR(7) | sí | color de la ilustración del equipo |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -575,6 +612,20 @@ $table->unsignedInteger('warranty_until_km')->nullable();
 - `odometerReadings()` → `hasMany(OdometerReading::class, 'vehicle_id')`
 - `indicatorValues()` → `hasMany(IndicatorValue::class, 'vehicle_id')`
 
+### `engine_types` — modelo `EngineType`
+
+Catálogo de motores de los cabezales.
+
+| Columna | Tipo | Nulo | Notas |
+|---|---|---|---|
+| `id` | BIGINT UNSIGNED | no | PK |
+| `name` | VARCHAR(60) | no | único |
+| `active` | BOOLEAN | no | los inactivos no se ofrecen en equipos nuevos |
+
+**Relaciones Eloquent:**
+
+- `vehicles()` → `hasMany(Vehicle::class, 'engine_type_id')`
+
 ### `service_requests` — modelo `ServiceRequest`
 
 Inicio de un servicio: vehículo, tipo, km, garantía.
@@ -588,6 +639,11 @@ Inicio de un servicio: vehículo, tipo, km, garantía.
 | `mileage` | INT UNSIGNED | no |  |
 | `under_warranty` | BOOLEAN | no |  |
 | `date` | DATETIME | no |  |
+| `is_retroactive` | BOOLEAN | no | registro histórico |
+| `recorded_by_id` | BIGINT UNSIGNED | sí | FK → `users` |
+| `maintenance_plan_id` | BIGINT UNSIGNED | sí | FK → `maintenance_plans` |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -660,6 +716,12 @@ Orden interna de servicio: estado, tiempos, costo total.
 | `net_minutes` | INT UNSIGNED | sí |  |
 | `diagnosis` | TEXT | sí |  |
 | `notes` | TEXT | sí |  |
+| `site` | VARCHAR(10) | no | WORKSHOP, ROAD |
+| `hourly_cost_applied` | DECIMAL(14,2) | sí | |
+| `internal_labor_cost` | DECIMAL(14,2) | sí | |
+| `delivered_to` | VARCHAR(150) | sí | quién retira el equipo |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -1102,7 +1164,7 @@ Ubicación en cada inicio, pausa, reanudación y fin; resultado de la geocerca.
 | `service_order_id` | BIGINT UNSIGNED | no | FK → `service_orders` |
 | `user_id` | BIGINT UNSIGNED | no | FK → `users` |
 | `pause_id` | BIGINT UNSIGNED | sí | FK → `pauses` |
-| `action` | ENUM | no | valores: START, PAUSE, RESUME, FINISH |
+| `action` | VARCHAR(10) | no | valores: OPEN, START, PAUSE, RESUME, FINISH, CLOSE |
 | `latitude` | DECIMAL(9,6) | sí | nulo sin GPS |
 | `longitude` | DECIMAL(9,6) | sí | nulo sin GPS |
 | `accuracy_meters` | DECIMAL(8,2) | sí |  |
@@ -1499,6 +1561,9 @@ Valor calculado de cada indicador por periodo.
 | `vehicle_id` | BIGINT UNSIGNED | sí | FK → `vehicles` |
 | `period` | DATE | no |  |
 | `value` | DECIMAL(14,2) | no |  |
+| `vehicle_category` | VARCHAR(20) | sí | nulo = valor general |
+
+Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
 **Migración (columnas):**
 ```php
@@ -1656,6 +1721,67 @@ Suscripciones de notificaciones push del navegador.
 | `public_key` | VARCHAR(255) | no |  |
 | `auth_token` | VARCHAR(255) | no |  |
 
+## Tablas agregadas el 2026-12-11
+
+### `maintenance_plans` — modelo `MaintenancePlan`
+Plan preventivo por equipo y tipo de trabajo. Único `(vehicle_id, job_type_id)`; índice `(active, next_due_on)`.
+Columnas: `id`, `vehicle_id` FK (nulo en plantillas de categoría), `category` (plantilla), `template_id` FK a sí misma (plan heredado), `is_excluded`, `job_type_id` FK, `interval_days`, `interval_meter`, `last_done_on`, `last_done_meter`, `next_due_on`, `active`. Único también `(category, job_type_id)`.
+Relaciones: `vehicle()`, `jobType()`, `template()`, `instances()`.
+
+### `asset_loans` — modelo `AssetLoan`
+Préstamo de un equipo a un tercero. Índice `(returned_on, expected_return_on)`.
+Columnas: `id`, `vehicle_id` FK, `loan_type_id` FK `loan_types` (nulo en los préstamos anteriores; obligatorio al registrar), `registered_by_id` FK `users`, `borrower_name`, `borrower_document`, `borrower_phone`, `out_on`, `expected_return_on`, `returned_on`, `location`, `departure_condition` (GOOD, FAIR, DAMAGED; obligatorio al registrar, nulo en los anteriores), `departure_notes`, `return_condition` (mismos valores; obligatorio al registrar el regreso), `return_notes`, `rental_amount` DECIMAL(14,2) (obligatorio si el tipo es de alquiler, nulo si no), `damage_amount` DECIMAL(14,2) (solo si volvió dañado; se puede fijar después del regreso).
+Relaciones: `vehicle()`, `loanType()`, `registeredBy()`, `notes()`.
+
+### `loan_types` — modelo `LoanType`
+Catálogo de motivos de préstamo (inicial: préstamo temporal, alquiler, traslado entre empresas, demostración). Columnas: `id`, `name` único, `active`, `is_rental` (los de alquiler piden un monto y suman en Finanzas). Se mantiene en Catálogos → Tipos de préstamo (permiso `manage-loan-types`); uno en uso no se elimina, se desactiva.
+
+### `asset_loan_notes` — modelo `AssetLoanNote`
+Columnas: `id`, `asset_loan_id` FK (cascada), `user_id` FK, `note`, `location`, `date`.
+
+### `warranty_approvals` — modelo `WarrantyApproval`
+Aprobación de trabajo interno en garantía; se usa una sola vez. Índice `(status, vehicle_id)`.
+Columnas: `id`, `vehicle_id` FK, `requested_by_id` FK, `resolved_by_id` FK, `service_request_id` FK (la orden que la consumió), `status`, `reason`, `rejection_reason`, `requested_at`, `resolved_at`.
+
+### `overtime_requests` — modelo `OvertimeRequest`
+Fase 2, sin pantallas. Índice `(status, user_id)`.
+Columnas: `id`, `service_order_id` FK, `user_id` FK, `approved_by_id` FK, `started_at`, `finished_at`, `reason`, `status`, `resolved_at`.
+
+### `historical_part_usages` — modelo `HistoricalPartUsage`
+Repuestos usados antes del sistema; sin lote, no afectan inventario ni Finanzas. `source_ref` único evita duplicar la carga.
+Columnas: `id`, `vehicle_id` FK, `item_id` FK, `service_order_id` FK (nulo si no hay orden), `quantity`, `used_on`, `source_ref`.
+
+### `audit_logs` — modelo `AuditLog`
+Accesos (inicio de sesión local y con Microsoft, aceptados y rechazados). Columnas: `id`, `user_id` (0 si no se identificó; sin FK), `event`, `module`, `description`, `ip_address`, `user_agent`, fechas. Se escribe con `App\Helpers\Audit::log()`.
+
+### `passkeys` — paquete `laravel/passkeys`
+Llaves de acceso (Face ID, huella): `user_id`, `name`, `credential_id`, `credential`, `last_used_at`.
+
+### Permisos — `spatie/laravel-permission`
+`permissions` (`name`, `guard_name`), `role_has_permissions` y `model_has_permissions`; `roles` incluye `guard_name` y el pivote de usuarios usa `model_type` y `model_id`. Los permisos están en `App\Enums\PermissionsEnum` y se asignan en Administración → Permisos.
+
+### Enums nuevos
+| Enum | Valores |
+|---|---|
+| `AssetCategoryEnum` | TRACTOR, CHASSIS, GENERATOR, HEAVY, LIGHT |
+| `MeterTypeEnum` | KM, HOURS, NONE |
+| `PaymentTermsEnum` | CASH, CREDIT |
+| `ReceiptFlowEnum` | BULK, LOCAL |
+| `PartDestinationEnum` | VEHICLE, STOCK |
+| `ServiceSiteEnum` | WORKSHOP, ROAD |
+| `ApprovalStatusEnum` | PENDING, APPROVED, REJECTED |
+| `LoanConditionEnum` | GOOD, FAIR, DAMAGED |
+| `OperationalStatusEnum` | OPERATIVE, INOPERATIVE |
+| `OwnershipEnum` | INTERNAL, EXTERNAL |
+| `LocaleEnum` | en, es |
+| `RolesEnum` | admin, office, approver, mechanic, user |
+| `PartPositionEnum` | Front left, Front right, Rear left outer, Rear left inner, Rear right inner, Rear right outer, Front axle, Rear axle, Engine, Transmission, Cabin |
+| `PauseReasonEnum` | Waiting for parts, Waiting for authorization, Meal break, End of shift, Urgent job on another vehicle |
+| `ReturnConditionEnum` | GOOD, DAMAGED |
+| `AlertTypeEnum` | PART_REPLACEMENT, BATCH_EXPIRATION, WARRANTY_EXPIRATION, INDICATOR_THRESHOLD, OUTSIDE_GEOFENCE, PURCHASE_PENDING, PURCHASE_RESOLVED, EXPENSE_PENDING, EXPENSE_RESOLVED, ODOMETER_PENDING, ODOMETER_RESOLVED, VOID_PENDING, VOID_RESOLVED, SYNC_CONFLICT, STOCK_DEPLETED, SYNC_RESOLVED, NOTIFICATION_FAILED, LOAN_DUE_SOON, LOAN_OVERDUE, MAINTENANCE_DUE, WARRANTY_WORK_PENDING, WARRANTY_WORK_RESOLVED, TEST |
+
+Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
+
 ## 4. Enums (valores)
 
 - `items.type`: SUPPLY, PART
@@ -1669,7 +1795,8 @@ Suscripciones de notificaciones push del navegador.
 - `service_order_checklist_answers.result`: OK, FAILURE, NOT_APPLICABLE
 - `service_order_evidences.type`: BEFORE, AFTER, REMOVED_PART, ODOMETER, OTHER
 - `service_order_signatures.stage`: CHECK_IN, CHECK_OUT
-- `service_order_location_events.action`: START, PAUSE, RESUME, FINISH
+- `service_orders.rescue_amount`: DECIMAL(14,2), 0 por defecto; valor del servicio de rescate en equipos externos
+- `service_order_location_events.action`: OPEN, ARRIVE, CLOSE, START, PAUSE, RESUME, FINISH
 - `service_order_location_events.result`: INSIDE, TOLERANCE, OUTSIDE, NOT_VALIDATED
 - `material_return_lines.status`: GOOD, DAMAGED
 - `odometer_readings.status`: VALID, SUSPICIOUS, REJECTED
@@ -1695,6 +1822,9 @@ Suscripciones de notificaciones push del navegador.
 | `min_evidence_photos` | fotos mínimas al terminar el trabajo | 2 |
 | `warranty_warning_km` | km antes del fin de la garantía para avisar | 1000 |
 | `expense_approval_amount` | gastos externos desde este monto requieren aprobación (0: todos) | 0 |
+| `currency_symbol` | símbolo que acompaña los valores de dinero | $ |
+| `signature_required` | exigir la firma de entrega para cerrar | 0 |
+| `maintenance_by_usage` | programar mantenimiento también por km u horas (0: solo por días) | 0 |
 
 ## 6. Pendientes de definición
 

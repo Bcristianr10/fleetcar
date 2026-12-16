@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Actions\PurchaseOrderActions;
+use App\Enums\PartDestinationEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Http\Requests\PurchaseOrderRequest;
 use App\Models\Batch;
 use App\Models\Company;
 use App\Models\Item;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
 use App\Models\Supplier;
+use App\Models\Vehicle;
 use App\Models\Workshop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +38,7 @@ class PurchaseOrderController extends Controller
 
         // Duplicar: copia proveedor, destino y líneas de una orden anterior.
         if ($source = PurchaseOrder::with('purchaseOrderLines')->find($request->integer('from'))) {
-            $order->fill($source->only(['supplier_id', 'company_id', 'workshop_id']))->setRelation('purchaseOrderLines', $source->purchaseOrderLines);
+            $order->fill($source->only(['supplier_id', 'company_id', 'workshop_id', 'receipt_flow']))->setRelation('purchaseOrderLines', $source->purchaseOrderLines);
         }
 
         return $this->form($order);
@@ -64,7 +67,7 @@ class PurchaseOrderController extends Controller
 
     public function show(PurchaseOrder $purchase): View
     {
-        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy']);
+        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'serviceOrder.serviceRequest.vehicle', 'purchaseOrderLines.vehicle', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy']);
 
         return view('purchases.show', ['order' => $purchase]);
     }
@@ -124,7 +127,12 @@ class PurchaseOrderController extends Controller
             'companies' => Company::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'workshops' => Workshop::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'items' => Item::orderBy('name')->get()->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->name} ({$item->unit})"]),
-            'lines' => old('lines', $order->purchaseOrderLines->map->only(['item_id', 'ordered_quantity', 'estimated_cost'])->all() ?: [[]]),
+            'destinations' => [PartDestinationEnum::Stock->value => PartDestinationEnum::Stock->label()]
+                + Vehicle::with('company')->orderBy('plate')->get()->mapWithKeys(fn (Vehicle $vehicle): array => [$vehicle->id => "{$vehicle->plate} · {$vehicle->company->name}"])->all(),
+            'lines' => old('lines', $order->purchaseOrderLines->map(fn (PurchaseOrderLine $line): array => [
+                ...$line->only(['item_id', 'ordered_quantity', 'estimated_cost']),
+                'destination_ref' => $line->destination === PartDestinationEnum::Stock ? PartDestinationEnum::Stock->value : $line->vehicle_id,
+            ])->all() ?: [[]]),
         ]);
     }
 }

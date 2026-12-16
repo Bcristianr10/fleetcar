@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days'])]
+#[Fillable(['code', 'name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days', 'is_high_rotation'])]
 class Item extends Model
 {
     /** @use HasFactory<ItemFactory> */
@@ -30,6 +30,7 @@ class Item extends Model
             'lifespan_days' => 'integer',
             'warning_km' => 'integer',
             'warning_days' => 'integer',
+            'is_high_rotation' => 'boolean',
         ];
     }
 

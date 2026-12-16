@@ -38,3 +38,6 @@ Servicio `GeofenceService::evaluate(Workshop, lat, lng, accuracy): LocationResul
 
 ## Estado de implementación
 Ubicación en inicio, pausa, reanudación y fin. Sin GPS o con baja precisión el evento queda `NOT_VALIDATED`; fuera del área advierte y crea una alerta. Nunca bloquea. La ubicación y el radio del taller se eligen en un mapa (Leaflet con OpenStreetMap y búsqueda de direcciones). El detalle de la orden muestra los eventos en el mapa.
+
+## Rescate en ruta (2026-12-11)
+Las órdenes con `site` = `ROAD` registran además las acciones `OPEN` y `CLOSE`. No se comparan con la geocerca: quedan `NOT_VALIDATED` y no generan alerta. Las coordenadas se ven junto a las fotos, en el mapa y en el informe PDF.

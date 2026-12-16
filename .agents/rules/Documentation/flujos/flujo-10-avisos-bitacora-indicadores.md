@@ -39,4 +39,25 @@ Sistema · Servicio de notificaciones · Usuario destinatario.
 Observers o un trait `Auditable` para la bitácora; eventos de dominio → *listener* → `NotificationService`; comando programado `indicators:calculate` y `alerts:trigger`.
 
 ## Estado de implementación
-Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación y el correo se activa en el perfil. `alerts:trigger` e `indicators:calculate` corren a diario (requiere el cron `php artisan schedule:run`). En el panel: parámetros, tipos de alerta, plantillas de correo y bitácora. Notificaciones push del navegador (se activan en el perfil; claves con `php artisan webpush:keys`, envío por la cola). Pendiente: WhatsApp (falta proveedor). Leer un aviso no atiende la alerta. Garantías avisadas por fecha y por km (`warranty_warning_km`). `backup:run` respalda a diario la base y los archivos en `storage/app/backups` (falta copiarlos fuera del servidor). El menú muestra contadores de pendientes. Los indicadores muestran la tendencia de los últimos 6 meses.
+Avisos en `app/Actions/Notifier.php`; el canal `PUSH` representa el aviso dentro de la aplicación y el correo se activa en el perfil. `alerts:trigger` e `indicators:calculate` corren a diario (requiere el cron `php artisan schedule:run`). En Administración: parámetros, tipos de alerta, plantillas de correo y bitácora. Notificaciones push del navegador (se activan en el perfil; claves con `php artisan webpush:keys`, envío por la cola). Pendiente: WhatsApp (falta proveedor). Leer un aviso no atiende la alerta. Garantías avisadas por fecha y por km (`warranty_warning_km`). `backup:run` respalda a diario la base y los archivos en `storage/app/backups` (falta copiarlos fuera del servidor). El menú muestra contadores de pendientes. Los indicadores muestran la tendencia de los últimos 6 meses.
+
+## Ampliación 2026-12-11
+- Tipos de alerta nuevos: préstamo por vencer, préstamo vencido, mantenimiento por vencer, trabajo en garantía pendiente y resuelto. Salen con el mismo `alerts:trigger` diario.
+- `indicator_values.vehicle_category`: además del valor general se guarda uno por categoría. Las alertas por umbral usan solo el general.
+
+## Tablero operativo (2026-12-16)
+Para quien consulta indicadores, el tablero muestra "Operación de un vistazo" (`App\Actions\OperationsOverview`): tarjetas con color verde, amarillo o rojo y enlace a la pantalla donde se actúa, y listas de "lo que requiere atención". Cada tarjeta o lista solo sale si el rol tiene el permiso de esa pantalla, y respeta el filtro de categoría.
+
+| Tarjeta | Qué mide | Rojo / amarillo |
+|---|---|---|
+| Disponibilidad de la flota | equipos operativos y fuera de taller sobre el total | menos de 75 % / menos de 90 % |
+| Mantenimiento al día | planes de equipos sin vencer sobre los activos; muestra vencidos y los que vencen en 7 días | verde solo sin vencidos; amarillo desde 90 % |
+| Órdenes detenidas | órdenes sin cerrar con 3 o más días | más de 3 / de 1 a 3 |
+| Proporción de trabajo preventivo | solicitudes preventivas del mes sobre el total | menos de 40 % / menos de 60 % |
+| Garantías por vencer | equipos cuya garantía termina en 30 días | amarillo si hay alguno |
+| Préstamos vencidos | préstamos abiertos pasados de su fecha de regreso | rojo si hay alguno |
+| Costo de mantenimiento del mes | costo de las órdenes cerradas frente al mes anterior | más de 20 % / hasta 20 % de aumento |
+
+El tablero tiene dos pestañas: **Resumen** (decisiones pendientes, órdenes, estado de la flota y operación de un vistazo) e **Indicadores detallados** (indicadores mensuales, tendencias, pausas y tiempo por trabajo, con el filtro de mes). Cada indicador mensual y cada detalle (pausas, tiempo por tipo de trabajo) muestran solo los 5 primeros; los indicadores por equipo avisan cuántos más hay.
+
+Listas: mantenimiento vencido, órdenes abiertas hace más tiempo, equipos con 3 o más correctivos en 90 días y equipos con mayor costo del mes. Los umbrales son constantes de la clase y se ajustan allí.

@@ -34,6 +34,26 @@ class ServiceOrderLocationEvent extends Model
         ];
     }
 
+    /** Por qué el punto quedó sin validar. */
+    public function notValidatedReason(Workshop $workshop): ?string
+    {
+        if ($this->result !== LocationResultEnum::NotValidated) {
+            return null;
+        }
+
+        $accuracy = (int) round((float) $this->accuracy_meters);
+        $maximum = (int) SystemSetting::find('gps_max_accuracy_m')?->value;
+
+        return match (true) {
+            $this->latitude === null => __('The device did not send its location.'),
+            $this->serviceOrder->site === \App\Enums\ServiceSiteEnum::Road => __('Roadside rescue: not compared with the workshop.'),
+            ! $workshop->requires_location => __('The workshop does not require location.'),
+            $this->distance_meters === null => __('The workshop has no location on the map.'),
+            $maximum > 0 && $accuracy > $maximum => __('Imprecise GPS: ±:accuracy m (maximum :maximum m).', ['accuracy' => $accuracy, 'maximum' => $maximum]),
+            default => __('GPS accuracy: ±:accuracy m.', ['accuracy' => $accuracy]),
+        };
+    }
+
     public function serviceOrder(): BelongsTo
     {
         return $this->belongsTo(ServiceOrder::class, 'service_order_id');

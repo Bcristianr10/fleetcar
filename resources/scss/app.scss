@@ -473,14 +473,157 @@ $portal-switch-knob: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/200
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgba(0, 0, 0, 0.35);
+    padding: 1rem;
+    overflow-y: auto;
+    touch-action: none;
+    background-color: rgba(var(--bs-body-bg-rgb), 0.7);
+    backdrop-filter: blur(2px);
 
     &.d-none {
         display: none;
     }
+}
 
-    .spinner-border {
-        width: 3rem;
-        height: 3rem;
+.portal-loader-card {
+    max-width: 26rem;
+    margin: auto;
+}
+
+// El camión se mece como si estuviera en marcha.
+.portal-loader-art {
+    animation: portal-loader-drive 1.2s ease-in-out infinite;
+}
+
+.portal-loader-bar {
+    position: relative;
+    height: 0.375rem;
+    overflow: hidden;
+    background-color: rgba(var(--bs-primary-rgb), 0.15);
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0 60% 0 0;
+        border-radius: inherit;
+        background-color: var(--bs-primary);
+        animation: portal-loader-progress 1.4s ease-in-out infinite;
+    }
+}
+
+@keyframes portal-loader-drive {
+    50% {
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes portal-loader-progress {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(250%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-loader-art,
+    .portal-loader-bar::after {
+        animation: none;
+    }
+}
+
+// Bloque cuadrado para fechas e iconos de resumen.
+.portal-date {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3.25rem;
+}
+
+.portal-pre-line {
+    white-space: pre-line;
+}
+
+// Ilustración de equipos: dúo-tono con el color de su categoría, legible en claro y oscuro.
+.fleet-tile {
+    --fleet-tint: var(--bs-secondary-color);
+
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    color: var(--bs-body-color);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--fleet-tint) 22%, transparent), color-mix(in srgb, var(--fleet-tint) 8%, transparent));
+    border: 1px solid color-mix(in srgb, var(--fleet-tint) 35%, transparent);
+    border-radius: var(--bs-border-radius-lg);
+
+    svg {
+        width: 2.4rem;
+        height: auto;
+    }
+
+    .fleet-body {
+        fill: var(--fleet-tint);
+    }
+
+    .fleet-shade {
+        fill: color-mix(in srgb, var(--fleet-tint) 55%, #000);
+    }
+
+    .fleet-glass {
+        fill: color-mix(in srgb, var(--fleet-tint) 18%, #fff);
+    }
+
+    .fleet-dark {
+        fill: color-mix(in srgb, var(--bs-body-color) 85%, transparent);
+    }
+
+    .fleet-stroke {
+        stroke: color-mix(in srgb, var(--fleet-tint) 55%, #000);
+    }
+}
+
+.fleet-tile-lg {
+    width: 4rem;
+    height: 4rem;
+
+    svg {
+        width: 3.2rem;
+    }
+}
+
+@include media-breakpoint-up(md) {
+    .fleet-tile-md {
+        width: 3.25rem;
+        height: 3.25rem;
+    }
+}
+
+$fleet-tints: (
+    tractor: 'accent1',
+    chassis: 'secondary',
+    generator: 'warning',
+    heavy: 'success',
+    light: 'info',
+);
+
+@each $category, $color in $fleet-tints {
+    .fleet-tile-#{$category} {
+        --fleet-tint: var(--bs-#{$color});
+    }
+}
+
+.fleet-tile-sm {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--bs-border-radius);
+
+    svg {
+        width: 1.8rem;
     }
 }

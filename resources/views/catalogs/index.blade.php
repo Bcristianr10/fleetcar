@@ -10,6 +10,10 @@
             </a>
         @endif
 
+        @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
+            @include('partials.category-filter')
+        @endif
+
         @if ($records->isEmpty())
             @include('partials.empty')
         @else
@@ -26,13 +30,30 @@
                         <tbody>
                             @foreach ($records as $record)
                                 <tr>
-                                    <td>{{ $record->name ?? $record->plate }}</td>
+                                    <td>
+                                        @if ($section === \App\Enums\PortalSectionEnum::Vehicles)
+                                            <div class="d-flex align-items-center gap-3"><x-fleet-icon :vehicle="$record"/><span class="fw-semibold">{{ $record->plate }}</span></div>
+                                        @else
+                                            {{ $record->name ?? $record->plate }}
+                                        @endif
+                                    </td>
                                     <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
                                             {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
-                                            {{ number_format($record->current_km) }} km
+                                            {{ $record->category?->label() ?? __('Uncategorized') }} · {{ $record->formatMeter() }}
+                                            @if ($record->engineType) · {{ $record->engineType->name }} @endif
+                                            @if ($record->ownership === \App\Enums\OwnershipEnum::External)
+                                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-handshake me-1"></i>{{ $record->ownership->label() }}</span>
+                                            @endif
+                                            @if ($record->chassis_number) · {{ __('Chassis number') }} {{ $record->chassis_number }} @endif
+                                            <span class="badge rounded-pill {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">
+                                                <i class="fa-solid {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->operational_status->label() }}
+                                            </span>
                                             @if ($record->isUnderWarranty($record->current_km, now()))
                                                 <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>@lang('Warranty')</span>
+                                            @endif
+                                            @if ($onLoan->has($record->id))
+                                                <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-people-carry-box me-1"></i>@lang('On loan')</span>
                                             @endif
                                             @if ($openOrders->has($record->id))
                                                 <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-screwdriver-wrench me-1"></i>@lang('Open order')</span>

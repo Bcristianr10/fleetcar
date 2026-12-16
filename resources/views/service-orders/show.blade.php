@@ -3,7 +3,14 @@
 @section('contenido')
     @php($local = fn ($date) => $date?->timezone('America/Bogota')->format('d/m/Y H:i') ?? '—')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name])
+        @include('partials.page-header', ['title' => __('Order #:id', ['id' => $order->id]), 'backUrl' => route('service-orders.index'), 'actionUrl' => route('vehicles.history', $order->serviceRequest->vehicle), 'actionLabel' => __('Vehicle history'), 'actionIcon' => 'fa-truck', 'actionOutline' => true, 'subtitle' => $order->serviceRequest->vehicle->plate.' · '.$order->workshop->name.($order->site === \App\Enums\ServiceSiteEnum::Road ? ' · '.$order->site->label() : '')])
+
+        @if ($order->serviceRequest->is_retroactive)
+            <div class="alert alert-secondary d-flex align-items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>@lang('Historical record entered by :user.', ['user' => $order->serviceRequest->recordedBy?->name ?? '—'])</span>
+            </div>
+        @endif
 
         @if ($order->finished_at)
             <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route('service-orders.print', $order) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i>@lang('Customer report')</a>
@@ -12,7 +19,7 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0">
                 @foreach ([__('Status') => $order->status->label(), __('Mechanics') => $order->serviceRequest->mechanic->name, __('Start') => $local($order->started_at),
-                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => \App\Models\SystemSetting::money($order->total_cost)] as $label => $value)
+                    __('Finish') => $local($order->finished_at), __('Minutes (net / estimated)') => ($order->net_minutes ?? '—').' / '.($order->estimated_minutes ?? '—'), __('Cost') => \App\Models\SystemSetting::money($order->total_cost)] + ($order->delivered_to ? [__('Delivered to') => $order->delivered_to] : []) as $label => $value)
                     <div class="col-6 col-md-4">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
                         <dd class="fw-medium mb-0">{{ $value }}</dd>
@@ -20,6 +27,38 @@
                 @endforeach
             </dl>
         </div>
+
+        @if (auth()->user()->seesAllServiceOrders() && $order->real_cost !== null)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <dl class="card-body row g-3 mb-0">
+                    @foreach ([
+                        __('Internal labor') => \App\Models\SystemSetting::money($order->internal_labor_cost).' · '.\App\Models\SystemSetting::money($order->hourly_cost_applied).'/h',
+                        __('Outsourced expenses') => \App\Models\SystemSetting::money($order->externalExpenses->where('status', \App\Enums\ExpenseStatusEnum::Approved)->sum('amount')),
+                        __('Real cost') => \App\Models\SystemSetting::money($order->real_cost),
+                    ] as $label => $value)
+                        <div class="col-12 col-md-4">
+                            <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
+                            <dd class="fw-medium mb-0">{{ $value }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
+        @endif
+
+        @if ($order->billsRescue() && auth()->user()->can(\App\Enums\PermissionsEnum::ManageServiceOrders->value))
+            <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('service-orders.rescue-amount', $order) }}">
+                @csrf
+                @method('put')
+                <div class="card-body">
+                    <label class="form-label" for="rescue_amount">@lang('Rescue service amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                    <div class="input-group">
+                        <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control @error('rescue_amount') is-invalid @enderror" id="rescue_amount" name="rescue_amount" value="{{ old('rescue_amount', $order->rescue_amount) }}">
+                        <button type="submit" class="btn btn-outline-primary portal-icon-btn"><i class="fa-solid fa-floppy-disk me-1"></i>@lang('Save')</button>
+                    </div>
+                    <div class="form-text">@lang('It adds to what is billed to the owner in the finance report.')</div>
+                </div>
+            </form>
+        @endif
 
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
@@ -69,6 +108,31 @@
                     </li>
                 @endforeach
             </ul>
+        @endif
+
+        @if ($order->notes)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body">
+                    <h2 class="h6 fw-semibold">@lang('Notes')</h2>
+                    <p class="mb-0 text-break" style="white-space: pre-line">{{ $order->notes }}</p>
+                </div>
+            </div>
+        @endif
+
+        @if ($order->historicalPartUsages->isNotEmpty())
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body">
+                    <h2 class="h6 fw-semibold">@lang('Parts from the historical record')</h2>
+                    <ul class="list-group list-group-flush">
+                        @foreach ($order->historicalPartUsages as $usage)
+                            <li class="list-group-item bg-transparent px-0 d-flex justify-content-between gap-2">
+                                <span>{{ $usage->item->name }}</span>
+                                <span class="text-nowrap">{{ (float) $usage->quantity }} {{ $usage->item->unit }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
         @endif
 
         @if ($order->materialIssues->isNotEmpty())
@@ -150,7 +214,14 @@
                         <a href="{{ route('service-orders.evidence', $evidence) }}" target="_blank">
                             <img class="img-fluid rounded-3 border" src="{{ route('service-orders.evidence', $evidence) }}" alt="{{ $evidence->type->label() }}" loading="lazy">
                         </a>
-                        <figcaption class="small text-body-secondary">{{ $evidence->type->label() }} · {{ $local($evidence->device_date) }}</figcaption>
+                        <figcaption class="small text-body-secondary">
+                            {{ $evidence->type->label() }} · {{ $local($evidence->device_date) }}
+                            @if ($evidence->latitude !== null)
+                                <a class="d-flex align-items-center gap-1 portal-icon-btn text-break" href="https://www.openstreetmap.org/?mlat={{ $evidence->latitude }}&mlon={{ $evidence->longitude }}&zoom=17" target="_blank" rel="noopener noreferrer">
+                                    <i class="fa-solid fa-location-dot text-secondary"></i>{{ $evidence->latitude }}, {{ $evidence->longitude }}
+                                </a>
+                            @endif
+                        </figcaption>
                     </figure>
                 @endforeach
             </div>
@@ -168,24 +239,29 @@
             </div>
         @endif
 
-        @if ($order->locationEvents->isNotEmpty())
+        @php($located = $order->evidences->whereNotNull('latitude'))
+        @if ($order->locationEvents->isNotEmpty() || $located->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Location')</h2>
             @php($points = $order->locationEvents->whereNotNull('latitude')->values())
-            @if ($points->isNotEmpty())
+            @if ($points->isNotEmpty() || $located->isNotEmpty())
                 <div class="portal-map rounded-3 border mb-2" data-order-map="{{ json_encode([
                     'workshop' => $order->workshop->latitude !== null ? ['latitude' => (float) $order->workshop->latitude, 'longitude' => (float) $order->workshop->longitude, 'radius' => $order->workshop->radius_meters] : null,
-                    'points' => $points->map(fn ($event) => ['latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)]),
+                    'points' => $points->map(fn ($event) => ['color' => $event->action->color(), 'latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude, 'label' => $event->action->label().' · '.$event->result->label().' · '.$local($event->device_date)])
+                        ->concat($located->map(fn ($evidence) => ['color' => 'secondary', 'latitude' => (float) $evidence->latitude, 'longitude' => (float) $evidence->longitude, 'label' => __('Photo').' · '.$evidence->type->label().' · '.$local($evidence->device_date)]))->values(),
                 ]) }}"></div>
             @endif
             <ul class="list-group mb-3">
                 @foreach ($order->locationEvents as $event)
                     <li class="list-group-item bg-surface">
-                        {{ $event->action->label() }} · <strong @class(['text-danger' => $event->result === \App\Enums\LocationResultEnum::Outside])>{{ $event->result->label() }}</strong>
+                        <i class="fa-solid fa-location-dot text-{{ $event->action->color() }} me-1" aria-hidden="true"></i>{{ $event->action->label() }} · <strong @class(['text-danger' => $event->result === \App\Enums\LocationResultEnum::Outside])>{{ $event->result->label() }}</strong>
                         @if ($event->distance_meters !== null)
                             · {{ round((float) $event->distance_meters) }} m
                         @endif
                         @if ($event->latitude !== null)
                             · <a href="https://www.openstreetmap.org/?mlat={{ $event->latitude }}&mlon={{ $event->longitude }}" target="_blank" rel="noopener noreferrer">@lang('Map')</a>
+                        @endif
+                        @if ($reason = $event->notValidatedReason($order->workshop))
+                            <div class="small text-warning-emphasis"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ $reason }}</div>
                         @endif
                         <div class="small text-body-secondary">{{ $local($event->device_date) }} {{ $event->comment }}</div>
                     </li>

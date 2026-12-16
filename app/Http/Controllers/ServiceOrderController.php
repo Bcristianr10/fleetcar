@@ -6,6 +6,7 @@ use App\Actions\VoidActions;
 use App\Enums\ActivityActionEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\RolesEnum;
+use App\Enums\ExpenseStatusEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\ServiceOrderExternalExpense;
@@ -30,13 +31,22 @@ class ServiceOrderController extends Controller
 {
     public function index(Request $request): View
     {
+        $serviceRequests = ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'serviceOrder.labors', 'serviceOrder.externalExpenses', 'externalService'])
+            ->visibleTo($request->user())
+            ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
+            ->where(fn ($query) => $query->where('date', '>=', $this->since())
+                ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
+            ->latest('id')->get();
+
         return view('service-orders.index', [
-            'serviceRequests' => ServiceRequest::with(['vehicle', 'mechanic', 'serviceOrder.workshop', 'externalService'])
-                ->visibleTo($request->user())
-                ->where(fn ($query) => $query->where('date', '>=', $this->since())
-                    ->orWhereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
-                ->latest('id')->get(),
+            'serviceRequests' => $serviceRequests,
             'since' => $this->since(),
+            // Comparación entre lo que cuesta hacerlo en casa y lo pagado a terceros.
+            'costs' => $request->user()->seesAllServiceOrders() ? [
+                __('Internal real cost') => $serviceRequests->sum(fn (ServiceRequest $item): float => $item->serviceOrder?->status === ServiceOrderStatusEnum::Voided ? 0 : (float) $item->serviceOrder?->real_cost),
+                __('Outsourced services') => $serviceRequests->sum(fn (ServiceRequest $item): float => (float) $item->externalService?->cost
+                    + (float) $item->serviceOrder?->externalExpenses->where('status', ExpenseStatusEnum::Approved)->sum('amount')),
+            ] : [],
         ]);
     }
 
@@ -46,7 +56,7 @@ class ServiceOrderController extends Controller
 
         $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
             'labors.jobType', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
-            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'voids.requestedBy', 'voids.authorizedBy']);
+            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 
         $isOpen = ! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true);
 
@@ -78,7 +88,7 @@ class ServiceOrderController extends Controller
         return Pdf::loadView('service-orders.report', [
             'order' => $order,
             'logo' => $logoFile ? 'data:image/svg+xml;base64,'.base64_encode(File::get($logoFile->getPathname())) : null,
-            'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date)])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
+            'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date), 'location' => $evidence->latitude !== null ? "{$evidence->latitude}, {$evidence->longitude}" : null])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
             'signatures' => $order->signatures->map(fn (ServiceOrderSignature $signature): array => ['src' => $image($signature->disk, $signature->signature_url), 'name' => $signature->signer_name, 'document' => $signature->signer_document, 'date' => $local($signature->date)]),
         ])->setPaper('a4')->stream("orden-{$order->number}-{$order->serviceRequest->vehicle->plate}.pdf");
     }
@@ -94,6 +104,21 @@ class ServiceOrderController extends Controller
             $order->serviceRequest->update($data);
 
             ActivityLog::record($order, ActivityActionEnum::Update, $old, $data);
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    public function rescueAmount(Request $request, ServiceOrder $order): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        abort_unless($order->billsRescue(), 409);
+        $data = $request->validate(['rescue_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999']], attributes: ['rescue_amount' => __('Rescue service amount')]);
+
+        DB::transaction(function () use ($order, $data): void {
+            $old = $order->only('rescue_amount');
+            $order->update(['rescue_amount' => $data['rescue_amount'] ?? 0]);
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, $order->only('rescue_amount'));
         });
 
         return back()->with('success', __('Saved successfully.'));

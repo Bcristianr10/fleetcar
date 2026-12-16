@@ -3,6 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
+use App\Enums\AssetCategoryEnum;
+use App\Enums\MeterTypeEnum;
+use App\Enums\OperationalStatusEnum;
+use App\Enums\OwnershipEnum;
+use App\Enums\PaymentTermsEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ItemTypeEnum;
 use App\Helpers\Ean13;
@@ -10,10 +15,13 @@ use App\Enums\PermissionsEnum;
 use App\Enums\PortalSectionEnum;
 use App\Enums\RolesEnum;
 use App\Models\ActivityLog;
+use App\Models\AssetLoan;
 use App\Models\ChecklistTemplate;
 use App\Models\ChecklistTemplateItem;
 use App\Models\Company;
+use App\Models\EngineType;
 use App\Models\Item;
+use App\Models\LoanType;
 use App\Models\JobType;
 use App\Models\Supplier;
 use App\Models\User;
@@ -39,11 +47,14 @@ class CatalogController extends Controller
 
         return view('catalogs.index', [
             'section' => $section,
-            'records' => $model::query()->orderBy($section === PortalSectionEnum::Vehicles ? 'plate' : 'name')->get(),
+            'records' => $section === PortalSectionEnum::Vehicles
+                ? Vehicle::with('engineType')->ofCategory($request->query('category'))->orderBy('plate')->get()
+                : $model::query()->orderBy('name')->get(),
             // Vehículos con una orden sin cerrar.
             'openOrders' => $section === PortalSectionEnum::Vehicles
                 ? ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->pluck('vehicle_id')->flip()
                 : collect(),
+            'onLoan' => $section === PortalSectionEnum::Vehicles ? AssetLoan::whereNull('returned_on')->pluck('vehicle_id')->flip() : collect(),
             'canManage' => $request->user()->can(($section === PortalSectionEnum::Vehicles ? PermissionsEnum::ManageVehicles : $section->permission())->value),
         ]);
     }
@@ -134,7 +145,13 @@ class CatalogController extends Controller
     private function save(Request $request, Model $record, PortalSectionEnum $section): RedirectResponse
     {
         if ($section === PortalSectionEnum::Vehicles) {
-            $request->merge(['plate' => str($request->input('plate'))->upper()->replace(' ', '')->value()]);
+            $meter = $request->input('meter_type') ?: (AssetCategoryEnum::tryFrom((string) $request->input('category'))?->defaultMeter() ?? MeterTypeEnum::Km)->value;
+            $request->merge([
+                'plate' => str($request->input('plate'))->upper()->replace(' ', '')->value(),
+                'meter_type' => $meter,
+                // Sin medidor no hay lectura inicial que pedir.
+                ...($meter === MeterTypeEnum::None->value && ! $record->exists ? ['current_km' => 0] : []),
+            ]);
         }
 
         $fields = collect($this->fields($section, $record));
@@ -177,20 +194,27 @@ class CatalogController extends Controller
             PortalSectionEnum::Workshops => Workshop::class,
             PortalSectionEnum::Vehicles => Vehicle::class,
             PortalSectionEnum::JobTypes => JobType::class,
+            PortalSectionEnum::EngineTypes => EngineType::class,
+            PortalSectionEnum::LoanTypes => LoanType::class,
             PortalSectionEnum::Checklists => ChecklistTemplate::class,
         }, $section];
     }
 
     private function fields(PortalSectionEnum $section, Model $record): array
     {
-        $field = fn (string $label, string $type, array $rules, mixed $options = null): array => compact('label', 'type', 'rules', 'options');
+        $field = fn (string $label, string $type, array $rules, mixed $options = null, ?string $hint = null): array => compact('label', 'type', 'rules', 'options', 'hint');
         $name = $field(__('Name'), 'text', ['required', 'string', 'max:150']);
         $active = $field(__('Active'), 'checkbox', ['boolean']);
         $integer = fn (string $label, bool $required = false): array => $field($label, 'integer', [$required ? 'required' : 'nullable', 'integer', 'min:0', 'max:4000000000']);
         $multiple = fn (string $label, string $model): array => $field($label, 'multiple', ['nullable', 'array'], $model::orderBy('name')->pluck('name', 'id'));
 
         return match ($section) {
-            PortalSectionEnum::Suppliers => ['name' => $name, 'active' => $active, 'items' => $multiple(__('Items'), Item::class)],
+            PortalSectionEnum::Suppliers => [
+                'name' => $name,
+                'active' => $active,
+                'payment_terms' => $field(__('Payment terms'), 'select', ['required', Rule::enum(PaymentTermsEnum::class)], PaymentTermsEnum::options()),
+                'items' => $multiple(__('Items'), Item::class),
+            ],
             PortalSectionEnum::Companies => ['name' => $name, 'active' => $active, 'workshops' => $multiple(__('Workshops'), Workshop::class)],
             PortalSectionEnum::Items => [
                 'code' => $field(__('EAN-13 code'), 'text', ['nullable', 'digits_between:12,13', fn (string $attribute, mixed $value, \Closure $fail) => match (true) {
@@ -205,6 +229,7 @@ class CatalogController extends Controller
                 'lifespan_days' => $integer(__('Lifespan (days)')),
                 'warning_km' => $integer(__('Warning (km)')),
                 'warning_days' => $integer(__('Warning (days)')),
+                'is_high_rotation' => $field(__('High rotation part'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Workshops => [
                 'name' => $name,
@@ -218,12 +243,29 @@ class CatalogController extends Controller
                 'requires_location' => $field(__('Requires location'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Vehicles => [
-                'plate' => $field(__('Plate'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
+                'plate' => $field(__('Plate or code'), 'text', ['required', 'string', 'max:15', Rule::unique('vehicles', 'plate')->ignore($record->getKey())]),
+                'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
+                'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
+                'engine_type_id' => [...$field(__('Engine type'), 'select', ['nullable', 'exists:engine_types,id'], ['' => '—'] + EngineType::where('active', true)->orWhere('id', $record->engine_type_id)->orderBy('name')->pluck('name', 'id')->all()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
+                'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
+                'color' => $field(__('Illustration color'), 'color', ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']),
+                'ownership' => $field(__('Ownership'), 'select', ['required', Rule::enum(OwnershipEnum::class)], OwnershipEnum::options(), __('External equipment: its maintenance is billed to the owner and shows in the finance report.')),
+                'operational_status' => $field(__('Operational status'), 'select', ['required', Rule::enum(OperationalStatusEnum::class)], OperationalStatusEnum::options()),
+                'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
                 // Después del alta solo cambia con lecturas de odómetro.
-                ...($record->exists ? [] : ['current_km' => $integer(__('Current km'), true)]),
+                ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true)]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
-                'warranty_until_km' => $integer(__('Warranty until (km)')),
+                'warranty_until_km' => $integer(__('Warranty until (km or hours)')),
+            ],
+            PortalSectionEnum::LoanTypes => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('loan_types', 'name')->ignore($record->getKey())]),
+                'is_rental' => $field(__('Rental (charges an amount)'), 'checkbox', ['boolean']),
+                'active' => $active,
+            ],
+            PortalSectionEnum::EngineTypes => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('engine_types', 'name')->ignore($record->getKey())]),
+                'active' => $active,
             ],
             PortalSectionEnum::JobTypes => [
                 'name' => $name,

@@ -10,8 +10,17 @@
         'signIn' => __('Sign in again to synchronize.'),
         'failed' => __('Something went wrong. Please try again.'),
         'saved' => __('Saved on the phone.'),
+        'busy' => [
+            'saving' => __('Saving: :action…'),
+            'sending' => __('Sending: :action…'),
+            'sync' => __('Synchronizing…'),
+            'location' => __('Getting your location…'),
+            'photo' => __('Processing the photo…'),
+        ],
         'lower' => __('Unusual mileage. An approver will review it.'),
         'record' => __('Record mileage'),
+        'currentKm' => __('Current km'),
+        'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
@@ -32,6 +41,11 @@
         'results' => collect(\App\Enums\ChecklistResultEnum::cases())->mapWithKeys(fn ($result) => [$result->value => $result->label()]),
         'newService' => __('New service'),
         'warranty' => __('Under warranty'),
+        'rescue' => __('Roadside rescue'),
+        'needPhotoTypes' => __('A roadside rescue is missing these photos: :types.'),
+        'warrantyApproved' => __('In-house work approved by a supervisor.'),
+        'warrantyPending' => __('In-house work is waiting for approval.'),
+        'warrantyNeedsApproval' => __('Working in-house needs a supervisor approval.'),
         'finishConfirm' => __('Finish this repair?'),
         'estimated' => __('Estimated: :minutes min'),
         'selectJob' => __('Select at least one job.'),
@@ -95,7 +109,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="vehicle_id">
-                    <label class="form-label" for="km">@lang('Current km')</label>
+                    <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control" id="km" name="km" required>
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="justification">@lang('Justification')</label>
@@ -119,28 +133,44 @@
                     <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="alert alert-info d-none" data-warranty-notice>@lang('This vehicle is under factory warranty: it goes to the agency.')</div>
+                    <div class="alert alert-warning d-none" data-warranty-notice>
+                        <strong><i class="fa-solid fa-shield-halved me-1"></i>@lang('This equipment has factory warranty.')</strong>
+                        <div class="small" data-warranty-state></div>
+                    </div>
+                    <div class="btn-group w-100 mb-3 d-none" role="group" aria-label="@lang('Warranty')" data-warranty-choice>
+                        <input type="radio" class="btn-check" name="route" id="route-agency" value="agency" autocomplete="off">
+                        <label class="btn btn-outline-primary portal-icon-btn" for="route-agency">@lang('Send to agency')</label>
+                        <input type="radio" class="btn-check" name="route" id="route-internal" value="internal" autocomplete="off">
+                        <label class="btn btn-outline-primary portal-icon-btn" for="route-internal">@lang('Work in-house')</label>
+                    </div>
                     <div class="alert alert-danger d-none" data-service-error></div>
                     <input type="hidden" name="vehicle_id">
 
+                    <fieldset data-service-fields class="border-0 p-0 m-0">
                     <label class="form-label" for="service-type">@lang('Type')</label>
                     <select class="form-select mb-3" id="service-type" name="type" required>
                         @foreach (\App\Enums\ServiceRequestTypeEnum::cases() as $type)
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>
-                    <label class="form-label" for="service-km">@lang('Current km')</label>
+                    <div data-meter>
+                    <label class="form-label" for="service-km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
                     <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
                     <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
                     <div class="form-label mt-3">@lang('Odometer photo')</div>
                     <x-photo-field name="photo" required class="mb-3" />
+                    </div>
 
                     <fieldset data-internal>
                         <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>
                         <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
+                        <label class="form-check portal-icon-btn d-flex align-items-center gap-2 mb-3 ps-0">
+                            <input type="checkbox" class="form-check-input m-0" name="rescue" value="1">
+                            <span><i class="fa-solid fa-road me-1"></i>@lang('Roadside rescue (outside the workshop)')</span>
+                        </label>
                         <div class="form-label">@lang('Jobs')</div>
                         <div class="list-group" data-jobs></div>
                     </fieldset>
@@ -154,6 +184,70 @@
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="cost" name="cost">
                         <label class="form-label" for="details">@lang('Detail')</label>
                         <textarea class="form-control" id="details" name="details" rows="3" maxlength="5000"></textarea>
+                    </fieldset>
+                    </fieldset>
+                    <fieldset data-warranty-request class="border-0 p-0 m-0 d-none" disabled>
+                        <label class="form-label" for="warranty-reason">@lang('Why do it in-house?')</label>
+                        <textarea class="form-control" id="warranty-reason" name="reason" rows="3" maxlength="500" required></textarea>
+                    </fieldset>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="close-modal" tabindex="-1" aria-labelledby="close-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content bg-surface" data-close-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="close-title">@lang('Close order')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="delivered-to">@lang('Delivered to (optional)')</label>
+                    <input type="text" class="form-control" id="delivered-to" name="delivered_to" maxlength="150" autocomplete="off">
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Close order')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="purchase-modal" tabindex="-1" aria-labelledby="purchase-title" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-purchase-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="purchase-title">@lang('Emergency purchase')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <div class="list-group mb-3" data-purchase-list></div>
+                    <fieldset class="border-0 p-0 m-0" data-purchase-request>
+                        <p class="small text-body-secondary">@lang('Request the approval before buying.')</p>
+                        <label class="form-label" for="purchase-supplier">@lang('Supplier')</label>
+                        <select class="form-select mb-3" id="purchase-supplier" name="supplier_id" required></select>
+                        <label class="form-label" for="purchase-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="purchase-item" name="item_id" required></select>
+                        <label class="form-label" for="purchase-quantity">@lang('Quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="purchase-quantity" name="quantity" required>
+                        <label class="form-label" for="purchase-estimate">@lang('Estimated cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control" id="purchase-estimate" name="estimated_cost">
+                    </fieldset>
+                    <fieldset class="border-0 p-0 m-0 d-none" data-purchase-receipt disabled>
+                        <input type="hidden" name="purchase_id">
+                        <label class="form-label" for="received-quantity">@lang('Received quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="received-quantity" name="received_quantity" required>
+                        <label class="form-label" for="actual-cost">@lang('Actual unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="actual-cost" name="actual_unit_cost" required>
+                        <label class="form-label" for="purchase-reference">@lang('Invoice number')</label>
+                        <input type="text" class="form-control mb-3" id="purchase-reference" name="reference" maxlength="100">
+                        <div class="form-label">@lang('Invoice photo')</div>
+                        <x-photo-field name="photo" />
                     </fieldset>
                 </div>
                 <div class="modal-footer d-grid">

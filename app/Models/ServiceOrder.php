@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\OwnershipEnum;
 use App\Enums\ServiceOrderStatusEnum;
+use App\Enums\ServiceSiteEnum;
 use Database\Factories\ServiceOrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -11,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -30,7 +32,18 @@ class ServiceOrder extends Model
             'total_cost' => 'decimal:2',
             'estimated_minutes' => 'integer',
             'net_minutes' => 'integer',
+            'site' => ServiceSiteEnum::class,
+            'hourly_cost_applied' => 'decimal:2',
+            'internal_labor_cost' => 'decimal:2',
+            'rescue_amount' => 'decimal:2',
         ];
+    }
+
+    /** El valor del servicio de rescate solo se cobra por equipos externos, con el trabajo terminado. */
+    public function billsRescue(): bool
+    {
+        return $this->site === ServiceSiteEnum::Road && $this->finished_at !== null && $this->status !== ServiceOrderStatusEnum::Voided
+            && $this->serviceRequest->vehicle->ownership === OwnershipEnum::External;
     }
 
     public function serviceRequest(): BelongsTo
@@ -46,6 +59,24 @@ class ServiceOrder extends Model
     public function workshop(): BelongsTo
     {
         return $this->belongsTo(Workshop::class, 'workshop_id');
+    }
+
+    public function overtimeRequests(): HasMany
+    {
+        return $this->hasMany(OvertimeRequest::class, 'service_order_id');
+    }
+
+    public function emergencyPurchases(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class, 'service_order_id');
+    }
+
+    /** Costo real: materiales y gastos externos, con la mano de obra interna en lugar de la tarifa fija. */
+    protected function realCost(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->internal_labor_cost === null ? null : bcadd(
+            bcsub($this->total_cost, (string) $this->labors->sum('applied_rate'), 2), $this->internal_labor_cost, 2,
+        ));
     }
 
     public function pauses(): HasMany
@@ -87,6 +118,11 @@ class ServiceOrder extends Model
     public function locationEvents(): HasMany
     {
         return $this->hasMany(ServiceOrderLocationEvent::class, 'service_order_id');
+    }
+
+    public function historicalPartUsages(): HasMany
+    {
+        return $this->hasMany(HistoricalPartUsage::class, 'service_order_id');
     }
 
     public function materialReturns(): HasMany

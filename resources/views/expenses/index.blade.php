@@ -29,7 +29,10 @@
                         <tbody>
                             @foreach ($expenses as $expense)
                                 <tr>
-                                    <td>{{ $expense->serviceOrder->serviceRequest->vehicle->plate }}</td>
+                                    <td>
+                                        @php($vehicle = $expense->serviceOrder->serviceRequest->vehicle)
+                                        <div class="d-flex align-items-center gap-2"><x-fleet-icon size="sm" :vehicle="$vehicle"/>{{ $vehicle->plate }}</div>
+                                    </td>
                                     <td>
                                         {{ $expense->description }}
                                         @if ($expense->file_url)

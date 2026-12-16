@@ -26,6 +26,11 @@ class JobType extends Model
         ];
     }
 
+    public function maintenancePlans(): HasMany
+    {
+        return $this->hasMany(MaintenancePlan::class, 'job_type_id');
+    }
+
     public function labors(): HasMany
     {
         return $this->hasMany(ServiceOrderLabor::class, 'job_type_id');

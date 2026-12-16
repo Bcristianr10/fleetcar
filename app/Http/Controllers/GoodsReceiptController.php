@@ -3,6 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegisterGoodsReceipt;
+use App\Enums\PartDestinationEnum;
+use App\Models\GoodsReceipt;
+use App\Models\Vehicle;
+use Closure;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\PurchaseOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,20 +28,39 @@ class GoodsReceiptController extends Controller
     {
         abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($purchase->id)->exists(), 403);
 
-        return view('receipts.form', ['order' => $purchase->load(['supplier', 'workshop', 'purchaseOrderLines.item', 'purchaseOrderLines.batches'])]);
+        return view('receipts.form', [
+            'order' => $purchase->load(['supplier', 'workshop', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'purchaseOrderLines.vehicle']),
+            'vehicles' => Vehicle::where('company_id', $purchase->company_id)->orderBy('plate')->pluck('plate', 'id'),
+        ]);
+    }
+
+    public function invoice(GoodsReceipt $receipt): StreamedResponse
+    {
+        abort_if($receipt->file_url === null, 404);
+
+        return Storage::disk($receipt->disk)->response($receipt->file_url);
     }
 
     public function store(Request $request, PurchaseOrder $purchase, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse
     {
         abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($purchase->id)->exists(), 403);
 
-        $lines = $request->validate([
+        $data = $request->validate([
+            'reference' => ['nullable', 'string', 'max:100'],
+            'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'invoice' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
+            'lines.*.destination_ref' => ['nullable', 'string', function (string $attribute, mixed $value, Closure $fail) use ($purchase): void {
+                if ($value !== PartDestinationEnum::Stock->value && ! Vehicle::whereKey($value)->where('company_id', $purchase->company_id)->exists()) {
+                    $fail(__('That equipment does not belong to the selected company.'));
+                }
+            }],
             'lines' => ['required', 'array'],
             'lines.*.quantity' => ['nullable', 'decimal:0,3', 'min:0', 'max:999999999'],
             'lines.*.actual_unit_cost' => ['nullable', 'required_unless:lines.*.quantity,null,0', 'decimal:0,2', 'min:0', 'max:999999999999'],
             'lines.*.manufactured_on' => ['nullable', 'date', 'before_or_equal:today'],
             'lines.*.expires_on' => ['nullable', 'date', 'after:lines.*.manufactured_on'],
-        ])['lines'];
+        ], attributes: ['reference' => __('Invoice or container number'), 'invoice_date' => __('Invoice date'), 'invoice' => __('Invoice')]);
+        $lines = $data['lines'];
 
         $received = collect($lines)->filter(fn (array $line): bool => (float) ($line['quantity'] ?? 0) > 0);
 
@@ -44,7 +69,12 @@ class GoodsReceiptController extends Controller
             'lines' => __('Enter the actual cost of every received line.'),
         ]));
 
-        $registerGoodsReceipt->handle($purchase, $lines, $request->user());
+        $registerGoodsReceipt->handle($purchase, $lines, $request->user(), [
+            'reference' => $data['reference'] ?? null,
+            'invoice_date' => $data['invoice_date'] ?? null,
+            'file_url' => $request->file('invoice')?->store("receipts/{$purchase->id}", config('filesystems.uploads_disk')),
+            'disk' => config('filesystems.uploads_disk'),
+        ]);
 
         return to_route('purchases.show', $purchase)->with('success', __('Receipt registered.'));
     }

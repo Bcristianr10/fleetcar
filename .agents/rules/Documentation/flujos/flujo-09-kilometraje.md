@@ -34,3 +34,9 @@ Servicio `OdometerService::validate(Vehicle, km, deviceDate): OdometerReadingSta
 
 ## Estado de implementación
 Reglas en `app/Actions/OdometerActions.php`. La foto del odómetro se pide al registrar km y al crear un servicio. Una lectura inusual no frena el servicio: queda `SUSPICIOUS` y el aprobador decide en `/odometer-readings`; mientras tanto `current_km` no cambia. Si se rechaza, el servicio y sus alertas de piezas vuelven al km vigente. `current_km` solo se digita al crear el vehículo. `average_daily_km` se calcula con las lecturas válidas del último año y reprograma las alertas de piezas por km. El mecánico recibe el aviso de la decisión y, tras un cambio de odómetro aprobado, las alertas conservan la vida útil restante.
+
+## Medidor por equipo (2026-12-11)
+- `vehicles.meter_type`: `KM`, `HOURS` o `NONE`. Generadores y equipo pesado usan horas; los chasis no tienen medidor y su control es por fecha.
+- En horómetros el máximo es 24 horas por día. Sin medidor no se pide lectura.
+- La vida útil en km de una pieza solo aplica a equipos en `KM`.
+- Un servicio pasado no hace retroceder el medidor (flujo 13).

@@ -5,7 +5,7 @@
         @include('partials.page-header', ['backUrl' => route("{$section->value}.index"), 'title' => $section->label().' · '.__('Import'), 'subtitle' => __('Save your Excel sheet as CSV with these columns.')])
 
         <p class="small font-monospace text-break">{{ implode(' ; ', $columns) }}</p>
-        <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route("{$section->value}.import.template") }}">
+        <a class="btn btn-outline-primary portal-icon-btn mb-3 d-inline-flex align-items-center gap-2" href="{{ route("{$section->value}.import.template") }}" data-no-loader>
             <i class="fa-solid fa-download"></i>@lang('Download template')
         </a>
 

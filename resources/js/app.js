@@ -8,7 +8,7 @@ import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
 
 import './camera';
-import { hideLoader, lockButtons, showLoader } from './busy';
+import { busyText, hideLoader, lockButtons, showLoader, whileBusy } from './busy';
 
 import * as FilePond from 'filepond';
 import FilePondPluginFileValidateSize from 'filepond-plugin-file-validate-size';
@@ -38,6 +38,9 @@ const loadGeofence = () => {
 };
 
 jQuery(document).on('shown.bs.modal', '#form-modal', loadGeofence);
+// Aplica el filtro inicial de las listas dependientes (formulario en modal o en página).
+jQuery(document).on('shown.bs.modal', '#form-modal', () => jQuery('select[data-filters], select[data-reveals]').trigger('change'));
+jQuery(() => jQuery('select[data-filters], select[data-reveals]').trigger('change'));
 jQuery(loadGeofence);
 
 // Las gráficas se descargan solo en las pantallas que las usan.
@@ -159,6 +162,34 @@ jQuery(document)
     .on('click', (event) => {
         jQuery('[data-multi]').not(jQuery(event.target).closest('[data-multi]')).each((index, box) => refreshMulti(jQuery(box), false));
     })
+    .on('change', 'select[data-reveals]', function () {
+        // Muestra un bloque solo si la opción elegida lo pide (p. ej. el monto de un alquiler).
+        const shown = jQuery(this).find('option:selected').is('[data-reveal]');
+
+        jQuery(this.form).find(`#${this.dataset.reveals}`).toggleClass('d-none', !shown).find('input').prop('disabled', !shown);
+    })
+    .on('change', 'select[data-filters]', function () {
+        // Limita las opciones de otra lista a las del grupo elegido (p. ej. equipos por tipo).
+        const target = jQuery(this.form).find(`#${this.dataset.filters}`);
+
+        target.find('option[data-group]').each((index, option) => {
+            const hidden = this.value !== '' && option.dataset.group !== this.value;
+            option.hidden = hidden;
+            option.disabled = hidden;
+        });
+
+        target.find('option:selected').is(':disabled') && target.val('');
+    })
+    .on('change', 'select', function () {
+        // Campos que solo aplican a un valor de otro (p. ej. el motor de un cabezal).
+        jQuery(this.form).find(`[data-show-if="${this.name}"]`).each((index, box) => jQuery(box).toggleClass('d-none', box.dataset.showValue !== this.value));
+    })
+    .on('input', '[data-color-input]', function () {
+        // El color elegido se guarda en el campo oculto y se ve al instante en la ilustración.
+        const field = jQuery(this).closest('[data-color-field]');
+        field.find('[data-color-value]').val(this.value);
+        field.find('[data-color-preview]')[0].style.setProperty('--fleet-tint', this.value);
+    })
     .on('change', '[data-autosubmit]', function () {
         this.form.requestSubmit();
     });
@@ -193,7 +224,7 @@ jQuery(document)
         }
 
         this.disabled = true;
-        showLoader();
+        showLoader(busyText('processing'));
         // submit() nativo: no vuelve a disparar la confirmación.
         formToConfirm?.submit();
     });
@@ -270,15 +301,18 @@ jQuery(document)
 
         this.dataset.busy = '1';
         const unlock = lockButtons(this, event.originalEvent?.submitter);
-        const response = await requestModal(this.action, {
-            method: 'POST',
-            body: new FormData(this),
-            headers: { Accept: 'application/json' },
-        }).catch(() => null);
-        const data = await response?.json().catch(() => null);
+        const [response, data] = await whileBusy(busyText('saving'), async () => {
+            const result = await requestModal(this.action, {
+                method: 'POST',
+                body: new FormData(this),
+                headers: { Accept: 'application/json' },
+            }).catch(() => null);
+
+            return [result, await result?.json().catch(() => null)];
+        });
 
         if (data?.redirect) {
-            showLoader();
+            showLoader(busyText('processing'));
             window.location.assign(data.redirect);
 
             return;
@@ -296,6 +330,7 @@ $(document).on('click', '[data-scan-camera]', async function () {
 
     startScanner(form.querySelector('[data-scan-area]'), form.dataset.scanError, (code) => {
         form.querySelector('[name="code"]').value = code;
+        showLoader(busyText('searching'));
         form.submit();
     });
 });

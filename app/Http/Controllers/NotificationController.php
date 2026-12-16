@@ -22,6 +22,18 @@ class NotificationController extends Controller
         ]);
     }
 
+    /** Clic en un aviso: queda leído y abre su detalle. */
+    public function open(Request $request, NotificationMessage $message): RedirectResponse
+    {
+        abort_unless($message->user_id === $request->user()->id, 403);
+
+        if ($message->read_at === null) {
+            $message->update(['status' => NotificationStatusEnum::Read, 'read_at' => now()]);
+        }
+
+        return redirect($message->alert?->detailUrl($request->user()) ?? route('notifications.index'));
+    }
+
     /** Leer un aviso es personal: la alerta sigue pendiente. */
     public function read(Request $request, NotificationMessage $message): RedirectResponse
     {

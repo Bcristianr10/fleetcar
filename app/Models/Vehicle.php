@@ -2,7 +2,13 @@
 
 namespace App\Models;
 
+use App\Actions\MaintenanceSchedule;
+use App\Enums\AssetCategoryEnum;
+use App\Enums\MeterTypeEnum;
+use App\Enums\OperationalStatusEnum;
+use App\Enums\OwnershipEnum;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -20,6 +26,8 @@ class Vehicle extends Model
 
     public $timestamps = false;
 
+    protected $attributes = ['meter_type' => 'KM', 'operational_status' => 'OPERATIVE', 'ownership' => 'INTERNAL'];
+
     protected function casts(): array
     {
         return [
@@ -27,7 +35,61 @@ class Vehicle extends Model
             'average_daily_km' => 'decimal:2',
             'warranty_until_date' => 'date',
             'warranty_until_km' => 'integer',
+            'category' => AssetCategoryEnum::class,
+            'meter_type' => MeterTypeEnum::class,
+            'operational_status' => OperationalStatusEnum::class,
+            'ownership' => OwnershipEnum::class,
         ];
+    }
+
+    /** Segmenta listados y reportes; sin valor válido no filtra. */
+    public function scopeOfCategory(Builder $query, ?string $category): void
+    {
+        $query->when($category === 'UNSET', fn (Builder $query) => $query->whereNull('category'))
+            ->when(AssetCategoryEnum::tryFrom((string) $category), fn (Builder $query, AssetCategoryEnum $value) => $query->where('category', $value));
+    }
+
+    /** Lectura con su unidad (km u horas). */
+    public function formatMeter(?int $value = null): string
+    {
+        return $this->meter_type === MeterTypeEnum::None ? '—' : number_format($value ?? $this->current_km).' '.$this->meter_type->unit();
+    }
+
+    /** Al crear un equipo o cambiar su categoría se ajustan los planes que heredan. */
+    protected static function booted(): void
+    {
+        // El motor solo aplica a cabezales.
+        static::saving(function (self $vehicle): void {
+            if ($vehicle->category !== AssetCategoryEnum::Tractor) {
+                $vehicle->engine_type_id = null;
+            }
+        });
+
+        static::saved(function (self $vehicle): void {
+            if ($vehicle->wasRecentlyCreated || $vehicle->wasChanged('category')) {
+                app(MaintenanceSchedule::class)->syncVehicle($vehicle);
+            }
+        });
+    }
+
+    public function engineType(): BelongsTo
+    {
+        return $this->belongsTo(EngineType::class, 'engine_type_id');
+    }
+
+    public function maintenancePlans(): HasMany
+    {
+        return $this->hasMany(MaintenancePlan::class, 'vehicle_id');
+    }
+
+    public function loans(): HasMany
+    {
+        return $this->hasMany(AssetLoan::class, 'vehicle_id');
+    }
+
+    public function warrantyApprovals(): HasMany
+    {
+        return $this->hasMany(WarrantyApproval::class, 'vehicle_id');
     }
 
     public function company(): BelongsTo

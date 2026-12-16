@@ -7,15 +7,18 @@ use App\Models\Stock;
 use App\Models\MaterialIssueLine;
 use App\Models\Batch;
 use App\Enums\AlertTypeEnum;
+use App\Enums\ApprovalStatusEnum;
 use App\Enums\VoidStatusEnum;
 use App\Models\Alert;
 use App\Enums\PartAlertCriterionEnum;
 use App\Enums\ItemTypeEnum;
+use App\Enums\MeterTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
+use App\Enums\ServiceSiteEnum;
 use App\Models\ActivityLog;
 use App\Models\JobType;
 use App\Models\PartAlert;
@@ -36,19 +39,22 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control, private Notifier $notifier) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance) {}
 
-    /** Orden interna para un vehículo sin garantía. */
+    /** Orden interna: sin garantía vigente, o con la aprobación de un supervisor. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
     {
         $data = $this->validate($payload, [
             'workshop_id' => ['required', 'integer'],
             'job_type_ids' => ['required', 'array', 'min:1'],
             'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
+            'site' => ['nullable', Rule::enum(ServiceSiteEnum::class)],
         ]);
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
 
-        $this->ensure(! $vehicle->isUnderWarranty($data['km'], $at), __('The vehicle is under factory warranty.'));
+        $underWarranty = $vehicle->isUnderWarranty($data['km'], $at);
+        $approval = $underWarranty ? $vehicle->warrantyApprovals()->available()->oldest('resolved_at')->first() : null;
+        $this->ensure(! $underWarranty || $approval !== null, __('The vehicle is under factory warranty.'));
         $this->ensure(
             $mechanic->workshops()->whereKey($data['workshop_id'])->whereHas('companies', fn ($query) => $query->whereKey($vehicle->company_id))->exists(),
             __('The workshop is not assigned to you or does not serve this company.'),
@@ -61,11 +67,15 @@ class ServiceActions
 
         $jobTypes = JobType::findMany($data['job_type_ids']);
 
-        $order = $this->createRequest($data, $vehicle, $mechanic, $at, false)->serviceOrder()->create([
+        $request = $this->createRequest($data, $vehicle, $mechanic, $at, $underWarranty);
+        $approval?->update(['service_request_id' => $request->id]);
+
+        $order = $request->serviceOrder()->create([
             'uuid' => $uuid,
             'company_id' => $vehicle->company_id,
             'workshop_id' => $data['workshop_id'],
             'status' => ServiceOrderStatusEnum::Open,
+            'site' => $data['site'] ?? ServiceSiteEnum::Workshop,
             'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
             'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
         ]);
@@ -102,6 +112,27 @@ class ServiceActions
         return $request;
     }
 
+    /** Pide a un supervisor trabajar internamente un equipo en garantía. */
+    public function requestWarrantyWork(array $payload, User $mechanic, Carbon $at): void
+    {
+        $data = Validator::make($payload, [
+            'vehicle_id' => ['required', 'exists:vehicles,id'],
+            'reason' => ['required', 'string', 'max:500'],
+        ])->validate();
+        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+
+        $this->ensure($vehicle->isUnderWarranty($vehicle->current_km, $at), __('The vehicle is no longer under warranty.'));
+        $this->ensure(
+            ! $vehicle->warrantyApprovals()->where(fn ($query) => $query->where('status', ApprovalStatusEnum::Pending)->orWhere(fn ($query) => $query->available()))->exists(),
+            __('There is already a request for this equipment.'),
+        );
+
+        $approval = $vehicle->warrantyApprovals()->create(['requested_by_id' => $mechanic->id, 'status' => ApprovalStatusEnum::Pending, 'reason' => $data['reason'], 'requested_at' => $at]);
+
+        ActivityLog::record($approval, ActivityActionEnum::Create);
+        $this->notifier->raise(AlertTypeEnum::WarrantyWorkPending, $approval, __(':user asks to work on :plate under warranty: :reason', ['user' => $mechanic->name, 'plate' => $vehicle->plate, 'reason' => $data['reason']]));
+    }
+
     public function start(ServiceOrder $order, Carbon $at): void
     {
         $this->ensureStatus($order, ServiceOrderStatusEnum::Open);
@@ -133,9 +164,15 @@ class ServiceActions
 
         $paused = $order->pauses()->get()->sum(fn ($pause): float => $pause->started_at->diffInSeconds($pause->finished_at ?? $at));
 
+        $minutes = max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60));
+        // La tarifa queda copiada: un cambio posterior no altera órdenes ya hechas.
+        $hourly = $order->serviceRequest->mechanic->hourly_cost;
+
         $order->update([
             'finished_at' => $at,
-            'net_minutes' => max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60)),
+            'net_minutes' => $minutes,
+            'hourly_cost_applied' => $hourly,
+            'internal_labor_cost' => $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2),
         ]);
     }
 
@@ -207,17 +244,20 @@ class ServiceActions
     }
 
     /** Cierre formal: programa las alertas de las piezas instaladas. */
-    public function close(ServiceOrder $order, Carbon $at): void
+    public function close(ServiceOrder $order, Carbon $at, array $payload = []): void
     {
+        $data = Validator::make($payload, ['delivered_to' => ['nullable', 'string', 'max:150']])->validate();
+
         $this->ensure($order->finished_at !== null && $order->status === ServiceOrderStatusEnum::InProgress, __('The order status does not allow this action.'));
         $this->control->ensureChecklist($order, CheckStageEnum::CheckOut);
         $this->control->ensureEvidence($order);
         $this->control->ensureSignature($order);
         $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
-        $order->update(['status' => ServiceOrderStatusEnum::Closed]);
+        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'delivered_to' => $data['delivered_to'] ?? null]);
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
         $this->schedulePartAlerts($order, $lines, $at);
+        $this->maintenance->complete($order, $at);
 
         ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
     }
@@ -260,14 +300,17 @@ class ServiceActions
         foreach ($lines as $line) {
             $item = $line->batch->purchaseOrderLine->item;
 
-            if ($item->type !== ItemTypeEnum::Part || (! $item->lifespan_km && ! $item->lifespan_days)) {
+            // La vida útil en km solo aplica a equipos con odómetro.
+            $lifespanKm = $request->vehicle->meter_type === MeterTypeEnum::Km ? $item->lifespan_km : null;
+
+            if ($item->type !== ItemTypeEnum::Part || (! $lifespanKm && ! $item->lifespan_days)) {
                 continue;
             }
 
             $daily = (float) $request->vehicle->average_daily_km;
             $days = collect([
                 $item->lifespan_days,
-                $item->lifespan_km && $daily > 0 ? (int) floor($item->lifespan_km / $daily) : null,
+                $lifespanKm && $daily > 0 ? (int) floor($lifespanKm / $daily) : null,
             ])->filter()->min();
             $dueOn = $days ? $at->copy()->addDays($days) : null;
 
@@ -287,10 +330,10 @@ class ServiceActions
                 'material_issue_line_id' => $line->id,
                 'installed_on' => $at,
                 'base_km' => $request->mileage,
-                'target_km' => $item->lifespan_km ? $request->mileage + $item->lifespan_km : null,
+                'target_km' => $lifespanKm ? $request->mileage + $lifespanKm : null,
                 'criterion' => match (true) {
-                    $item->lifespan_km && $item->lifespan_days => PartAlertCriterionEnum::Both,
-                    (bool) $item->lifespan_km => PartAlertCriterionEnum::Mileage,
+                    $lifespanKm && $item->lifespan_days => PartAlertCriterionEnum::Both,
+                    (bool) $lifespanKm => PartAlertCriterionEnum::Mileage,
                     default => PartAlertCriterionEnum::Days,
                 },
             ]);

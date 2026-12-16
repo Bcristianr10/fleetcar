@@ -24,10 +24,28 @@
                             </select>
                         </div>
                     @endforeach
+
+                    <div class="col-12 col-md-4">
+                        <label class="form-label" for="receipt_flow">@lang('Receipt flow')</label>
+                        <select class="form-select" id="receipt_flow" name="receipt_flow">
+                            @foreach (\App\Enums\ReceiptFlowEnum::options() as $value => $text)
+                                <option value="{{ $value }}" @selected(old('receipt_flow', $order->receipt_flow?->value) === $value)>{{ $text }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-md-8">
+                        <span class="form-label d-block">@lang('Emergency purchase')</span>
+                        <label class="form-control portal-switch form-switch" for="is_emergency">
+                            <span class="portal-switch-text" data-on="@lang('Yes')" data-off="@lang('No')"></span>
+                            <input type="checkbox" class="form-check-input" role="switch" id="is_emergency" name="is_emergency" value="1" @checked(old('is_emergency', $order->is_emergency))>
+                        </label>
+                    </div>
                 </div>
             </div>
 
             <h2 class="h6 fw-semibold">@lang('Items')</h2>
+            <p class="small text-body-secondary">@lang('Payment terms come from the supplier. Credit purchases need a plate or "Contingency / Stock" on every line.')</p>
             <div data-rows>
                 @foreach ($lines as $index => $line)
                     @include('purchases.line', ['index' => $index, 'line' => $line])

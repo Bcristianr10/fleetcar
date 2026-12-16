@@ -50,7 +50,11 @@
                             @foreach ($orders as $order)
                                 <tr>
                                     <td>{{ $order->id }}</td>
-                                    <td>{{ $order->supplier->name }}</td>
+                                    <td>{{ $order->supplier->name }}
+                                        @if ($order->is_emergency)
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis"><i class="fa-solid fa-bolt me-1"></i>@lang('Emergency purchase')</span>
+                                        @endif
+                                    </td>
                                     <td class="d-none d-md-table-cell">{{ $order->workshop->name }}</td>
                                     <td class="d-none d-md-table-cell">{{ $order->company->name }}</td>
                                     <td class="d-none d-md-table-cell" data-order="{{ $order->date->timestamp }}">{{ $order->date->timezone('America/Bogota')->format('d/m/Y') }}</td>

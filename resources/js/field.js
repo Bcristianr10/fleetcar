@@ -46,10 +46,13 @@ const isUnusualKm = (vehicle, km) => {
     const known = currentKm(vehicle);
     const lastAt = operations.findLast((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.km !== undefined)?.device_date
         ?? vehicle.last_reading_at;
-    const maximum = Number(snapshot.settings?.max_daily_km || 0);
+    const maximum = vehicle.meter_type === 'HOURS' ? 24 : Number(snapshot.settings?.max_daily_km || 0);
 
     return km < known || Boolean(lastAt && maximum && km - known > maximum * Math.max(1, Math.ceil((Date.now() - Date.parse(lastAt)) / 86400000)));
 };
+
+const hasMeter = (vehicle) => vehicle.meter_type !== 'NONE';
+const meterText = (vehicle, value) => (hasMeter(vehicle) ? `${value.toLocaleString(config.locale)} ${vehicle.meter_type === 'HOURS' ? 'h' : 'km'}` : null);
 
 const isUnderWarranty = (vehicle, km) => {
     const until = vehicle.warranty_until_date?.slice(0, 10);
@@ -62,11 +65,11 @@ const isUnderWarranty = (vehicle, km) => {
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], evidence_types: [...(order.evidence_types ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => payload.job_type_ids.includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -81,7 +84,8 @@ const openOrders = () => {
         } else if (type === 'signature') {
             order.signatures.push(payload.stage);
         } else if (type === 'evidence') {
-            order.photos += 1;
+            order.photos += order.status === 'FINISHED' ? 1 : 0;
+            order.evidence_types.push(payload.type);
         } else if (type === 'delete_evidence') {
             const before = order.evidences.length;
 
@@ -101,6 +105,8 @@ const openOrders = () => {
             if (line) {
                 line.quantity = Math.round((line.quantity - payload.quantity) * 1000) / 1000;
             }
+        } else if (type === 'arrive_service') {
+            order.arrived = true;
         } else if (type === 'start_service') {
             Object.assign(order, { status: 'IN_PROGRESS', started_at: at });
         } else if (type === 'pause_service') {
@@ -136,23 +142,30 @@ const stageOf = (order) => ({ OPEN: 'CHECK_IN', FINISHED: 'CHECK_OUT' })[order.s
 const templateFor = (stage) => (snapshot?.checklists ?? []).find((template) => template.stage === stage);
 const missingChecklist = (order, stage) => snapshot?.settings?.checklist_required === '1' && Boolean(templateFor(stage)) && !order.checklists.includes(stage);
 
+// Un rescate pide la foto de antes para finalizar y la de después para cerrar: cada una cuando aún se puede tomar.
+const missingRoadPhoto = (order, type) => (order.site === 'ROAD' && !order.evidence_types.includes(type) ? texts.needPhotoTypes.replace(':types', texts.evidenceTypes[type]) : null);
+
+// En un rescate la foto de antes también cuenta; en el taller, solo las del trabajo terminado.
+const photoCount = (order) => (order.site === 'ROAD' ? order.evidence_types.length : order.photos);
+
 const controlButtons = (order) => {
     const stage = stageOf(order);
 
     return [
         stage && templateFor(stage) && !order.checklists.includes(stage) ? ['checklist', 'fa-list-check', 'outline-primary'] : null,
-        order.status === 'FINISHED' ? ['evidence', 'fa-camera', 'outline-primary'] : null,
+        order.status === 'FINISHED' || order.site === 'ROAD' ? ['evidence', 'fa-camera', 'outline-primary'] : null,
         order.status === 'FINISHED' && !order.signatures.includes('CHECK_OUT') ? ['signature', 'fa-signature', 'outline-primary'] : null,
     ].filter(Boolean);
 };
 
 const voidButtons = (order) => [
+    snapshot?.suppliers?.length ? ['request_purchase', 'fa-cart-plus', 'outline-primary'] : null,
     order.void_requested ? null : ['request_void', 'fa-ban', 'outline-danger'],
 ].filter(Boolean);
 
 const progress = (order) => [
     order.void_requested ? texts.voidRequested : null,
-    `${texts.photos}: ${order.photos}`,
+    `${texts.photos}: ${photoCount(order)}`,
     order.checklists.length ? `${texts.checklist} ✓${order.checklists.length}` : null,
     order.signatures.length ? `${texts.signature} ✓${order.signatures.length}` : null,
 ].filter(Boolean).join(' · ');
@@ -176,9 +189,14 @@ const renderOrders = () => {
             FINISHED: [['close_service', 'fa-lock', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
         }[order.status] ?? [];
 
+        // En un rescate, ya iniciado, se registra dónde se encontró el vehículo.
+        if (order.site === 'ROAD' && ['IN_PROGRESS', 'PAUSED'].includes(order.status) && !order.arrived) {
+            actions.unshift(['arrive_service', 'fa-location-crosshairs', 'primary']);
+        }
+
         return $('<div class="col-12 col-md-6">').append($('<div class="card bg-surface border rounded-4 h-100">').append($('<div class="card-body p-3">').append(
             $('<div class="d-flex justify-content-between gap-2 mb-2">').append(
-                $('<span class="fw-semibold">').text(order.plate),
+                $('<span class="fw-semibold">').text(order.plate).append(order.site === 'ROAD' ? $('<i class="fa-solid fa-road ms-2 text-warning">').attr({ title: texts.rescue, 'aria-label': texts.rescue, role: 'img' }) : null),
                 $('<span class="badge rounded-pill bg-primary-subtle text-primary-emphasis align-self-start">').text(texts.orderStatuses[order.status]),
             ),
             $('<div class="fs-3 fw-semibold" role="timer">').append('<i class="fa-solid fa-stopwatch fa-sm me-2 text-body-secondary"></i>', document.createTextNode(elapsed(order))),
@@ -232,9 +250,9 @@ const render = () => {
         return $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">').append(
             $('<div class="me-auto">').append(
                 $('<div class="fw-semibold">').text(vehicle.plate),
-                $('<div class="small text-body-secondary">').text([`${km.toLocaleString(config.locale)} km`, isUnderWarranty(vehicle, km) ? texts.warranty : null].filter(Boolean).join(' · ')),
+                $('<div class="small text-body-secondary">').text([meterText(vehicle, km), isUnderWarranty(vehicle, km) ? texts.warranty : null].filter(Boolean).join(' · ')),
             ),
-            button('data-mileage', 'fa-gauge-high', texts.record),
+            hasMeter(vehicle) ? button('data-mileage', 'fa-gauge-high', texts.record) : null,
             button('data-service', 'fa-screwdriver-wrench', texts.newService),
         );
     }));
@@ -263,6 +281,9 @@ const request = async (url, options = {}) => {
 
     return response.json();
 };
+
+// Bloqueo global de pantalla con lo que se está haciendo.
+const busy = (message, task) => window.portalLoader.while(message, task);
 
 const download = async () => {
     const data = await request(config.dataUrl);
@@ -354,7 +375,10 @@ const sync = async () => {
     }
 };
 
-app.on('click', '[data-sync]', sync);
+// Con mala señal se libera la pantalla a los 20 s y el envío sigue de fondo.
+const send = (message = texts.busy.sync) => navigator.onLine && busy(message, () => Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, 20000))]));
+
+app.on('click', '[data-sync]', () => send());
 app.on('input', '[data-search]', render);
 
 // Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
@@ -401,11 +425,14 @@ const enqueue = (type, payload, label, at = new Date().toISOString(), sequence =
 }));
 
 const queue = async (type, payload, label, message = texts.saved, at = new Date().toISOString()) => {
-    await enqueue(type, payload, label, at);
+    const action = texts.types[type];
 
-    notice(message);
-    await load();
-    await sync();
+    await busy(texts.busy.saving.replace(':action', action), async () => {
+        await enqueue(type, payload, label, at);
+        notice(message);
+        await load();
+    });
+    await send(texts.busy.sending.replace(':action', action));
 };
 
 const toggleAnomaly = (form) => {
@@ -428,6 +455,11 @@ const openVehicleForm = (selector, vehicle) => {
     form.find('[name="km"]').attr('placeholder', currentKm(vehicle));
     form.find('[data-plate]').text(vehicle.plate);
     form.find('[data-form-error]').addClass('d-none');
+    // Sin medidor no se pide lectura ni foto.
+    form.find('[data-meter]').toggleClass('d-none', !hasMeter(vehicle));
+    form.find('[name="km"], [name="photo"]').prop('required', hasMeter(vehicle));
+    form.find('[name="km"]').val(hasMeter(vehicle) ? '' : currentKm(vehicle));
+    form.find('[data-meter-label]').text(vehicle.meter_type === 'HOURS' ? texts.currentHours : texts.currentKm);
     toggleAnomaly(form);
     showModal(selector);
 
@@ -438,15 +470,26 @@ app.on('click', '[data-mileage]', function () {
     openVehicleForm('#mileage-modal', findVehicle(this.dataset.mileage));
 });
 
-// Muestra la rama interna o la de garantía según el kilometraje digitado.
+// Aprobación para trabajar en garantía: la descargada o la solicitud aún sin enviar.
+const warrantyWork = (vehicle) => (operations.some((operation) => operation.status === 'PENDING' && operation.type === 'request_warranty_work' && operation.payload.vehicle_id === vehicle.id)
+    ? 'PENDING' : vehicle.warranty_work);
+
+// Muestra la rama interna, la de agencia o la solicitud de aprobación.
 const toggleBranch = () => {
     const form = $('[data-service-form]');
     const vehicle = findVehicle(form.find('[name="vehicle_id"]').val());
     const warranty = isUnderWarranty(vehicle, Number(form.find('[name="km"]').val() || currentKm(vehicle)));
+    const state = warrantyWork(vehicle);
+    const internal = !warranty || form.find('[name="route"]:checked').val() === 'internal';
+    const asking = warranty && internal && state !== 'APPROVED';
 
-    form.find('[data-warranty-notice]').toggleClass('d-none', !warranty);
-    form.find('[data-external]').toggleClass('d-none', !warranty).prop('disabled', !warranty);
-    form.find('[data-internal]').toggleClass('d-none', warranty).prop('disabled', warranty);
+    form.find('[data-warranty-notice], [data-warranty-choice]').toggleClass('d-none', !warranty);
+    form.find('[data-warranty-state]').text({ APPROVED: texts.warrantyApproved, PENDING: texts.warrantyPending }[state] ?? texts.warrantyNeedsApproval);
+    form.find('#route-internal').prop('disabled', warranty && state === 'PENDING');
+    form.find('[data-service-fields]').toggleClass('d-none', asking).prop('disabled', asking);
+    form.find('[data-warranty-request]').toggleClass('d-none', !asking).prop('disabled', !asking);
+    form.find('[data-external]').toggleClass('d-none', internal).prop('disabled', internal);
+    form.find('[data-internal]').toggleClass('d-none', !internal).prop('disabled', !internal);
 };
 
 app.on('click', '[data-service]', function () {
@@ -462,21 +505,34 @@ app.on('click', '[data-service]', function () {
         $('<input type="checkbox" class="form-check-input m-0" name="job_type_ids">').val(job.id),
         $('<span>').text(job.name),
     )));
+    form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
     toggleBranch();
 });
 
-$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', async function (event) {
+$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
     event.preventDefault();
 
     const values = new FormData(this);
     const vehicle = findVehicle(values.get('vehicle_id'));
-    const payload = { vehicle_id: vehicle.id, type: values.get('type'), km: Number(values.get('km')) };
-    const warranty = isUnderWarranty(vehicle, payload.km);
 
-    if (warranty) {
+    if (values.has('reason')) {
+        hideModal('#service-modal');
+        await queue('request_warranty_work', { vehicle_id: vehicle.id, reason: values.get('reason') }, vehicle.plate);
+
+        return;
+    }
+
+    const payload = { vehicle_id: vehicle.id, type: values.get('type'), km: Number(values.get('km')) };
+    const agency = isUnderWarranty(vehicle, payload.km) && values.get('route') !== 'internal';
+
+    if (agency) {
         Object.assign(payload, { agency: values.get('agency'), date: values.get('date'), cost: values.get('cost') || null, details: values.get('details') || null });
     } else {
         Object.assign(payload, { workshop_id: Number(values.get('workshop_id')), job_type_ids: values.getAll('job_type_ids').map(Number) });
+
+        if (values.has('rescue')) {
+            Object.assign(payload, { site: 'ROAD', location: await currentLocation() });
+        }
 
         if (!payload.job_type_ids.length || !payload.workshop_id) {
             $(this).find('[data-service-error]').text(payload.workshop_id ? texts.selectJob : texts.noWorkshop).removeClass('d-none');
@@ -488,7 +544,9 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', a
     payload.justification = values.get('justification') || null;
 
     try {
-        payload.image = await compress(values.get('photo'));
+        if (hasMeter(vehicle)) {
+            payload.image = await compress(values.get('photo'));
+        }
     } catch {
         $(this).find('[data-service-error]').text(texts.photoFailed).removeClass('d-none');
 
@@ -496,7 +554,7 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('submit', a
     }
 
     hideModal('#service-modal');
-    await queue(warranty ? 'warranty_service' : 'create_service', payload, vehicle.plate);
+    await queue(agency ? 'warranty_service' : 'create_service', payload, vehicle.plate);
 });
 
 // Delegado en el documento: los modales quedan fuera de #field-app.
@@ -527,8 +585,9 @@ $(document).on('click', '[data-order-action]', async function () {
 
         const missing = [
             missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
-            order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
-            order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
+            photoCount(order) < minimum ? texts.needPhotos.replace(':count', minimum) : null,
+            missingRoadPhoto(order, 'AFTER'),
+            snapshot?.settings?.signature_required !== '1' || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
         ].filter(Boolean);
 
         if (missing.length) {
@@ -536,6 +595,19 @@ $(document).on('click', '[data-order-action]', async function () {
 
             return;
         }
+
+        const form = $('[data-close-form]');
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+        showModal('#close-modal');
+
+        return;
+    }
+
+    if (type === 'request_purchase') {
+        openPurchaseForm(order);
+
+        return;
     }
 
     if (type === 'return_material') {
@@ -563,6 +635,14 @@ $(document).on('click', '[data-order-action]', async function () {
     }
 
     if (type === 'finish_service') {
+        const missing = missingRoadPhoto(order, 'BEFORE');
+
+        if (missing) {
+            notice(missing);
+
+            return;
+        }
+
         const form = $('[data-finish-form]');
         form.find('[name="order_uuid"]').val(order.uuid);
         showModal('#finish-modal');
@@ -579,11 +659,77 @@ $(document).on('click', '[data-order-action]', async function () {
     this.disabled = true;
     const payload = { order_uuid: order.uuid, vehicle_id: order.vehicle_id };
 
-    if (type === 'start_service' || type === 'resume_service') {
+    if (['arrive_service', 'start_service', 'resume_service'].includes(type)) {
         await queueWithLocation(type, payload, order);
     } else {
         await queue(type, payload, order.plate);
     }
+});
+
+$('[data-close-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = Object.fromEntries(new FormData(this));
+    const order = openOrders().find((item) => item.uuid === values.order_uuid);
+
+    hideModal('#close-modal');
+    const location = order.site === 'ROAD' ? await currentLocation() : null;
+    await queue('close_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, delivered_to: values.delivered_to.trim() || null, location }, order.plate);
+});
+
+// Compra de emergencia: solicitar, y confirmar lo comprado cuando ya está aprobada.
+const openPurchaseForm = (order) => {
+    const form = $('[data-purchase-form]');
+    const waiting = new Set(operations.filter((operation) => operation.status === 'PENDING' && operation.type === 'receive_purchase').map((operation) => operation.payload.purchase_id));
+
+    form[0].reset();
+    form.find('[name="order_uuid"]').val(order.uuid);
+    form.find('[name="supplier_id"]').empty().append(snapshot.suppliers.map((supplier) => $('<option>').val(supplier.id).text(supplier.name)));
+    form.find('[name="item_id"]').empty().append(snapshot.items.map((item) => $('<option>').val(item.id).text(`${item.name} (${item.unit})`)));
+    togglePurchaseReceipt(null);
+    $('[data-purchase-list]').empty().append((order.purchases ?? []).map((purchase) => $('<div class="list-group-item bg-surface d-flex justify-content-between align-items-center gap-2">').append(
+        $('<div>').append(
+            $('<div>').text(`${purchase.item} × ${Number(purchase.quantity)}`),
+            $('<div class="small text-body-secondary">').text(`${purchase.supplier} · ${waiting.has(purchase.id) ? texts.pending : purchase.label}`),
+        ),
+        purchase.receivable && !waiting.has(purchase.id)
+            ? $('<button type="button" class="btn btn-sm btn-primary portal-icon-btn">').attr('data-confirm-purchase', purchase.id).data('purchase', purchase).text(texts.types.receive_purchase)
+            : null,
+    )));
+    showModal('#purchase-modal');
+};
+
+const togglePurchaseReceipt = (purchase) => {
+    $('[data-purchase-request]').toggleClass('d-none', Boolean(purchase)).prop('disabled', Boolean(purchase));
+    $('[data-purchase-receipt]').toggleClass('d-none', !purchase).prop('disabled', !purchase);
+    $('[data-purchase-form] [name="purchase_id"]').val(purchase?.id ?? '');
+    $('[data-purchase-form] [name="received_quantity"]').val(purchase ? Number(purchase.quantity) : '');
+    $('[data-purchase-form] [name="actual_unit_cost"]').val(purchase?.estimated_cost ?? '');
+};
+
+$('[data-purchase-list]').on('click', '[data-confirm-purchase]', function () {
+    togglePurchaseReceipt($(this).data('purchase'));
+});
+
+$('[data-purchase-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = new FormData(this);
+    const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+    const base = { order_uuid: order.uuid, vehicle_id: order.vehicle_id };
+
+    if (!values.has('received_quantity')) {
+        hideModal('#purchase-modal');
+        await queue('request_purchase', { ...base, supplier_id: Number(values.get('supplier_id')), item_id: Number(values.get('item_id')), quantity: Number(values.get('quantity')), estimated_cost: values.get('estimated_cost') || null }, order.plate);
+
+        return;
+    }
+
+    const file = values.get('photo');
+    const image = file?.size ? await compress(file).catch(() => null) : null;
+
+    hideModal('#purchase-modal');
+    await queue('receive_purchase', { ...base, purchase_id: Number(values.get('purchase_id')), quantity: Number(values.get('received_quantity')), actual_unit_cost: Number(values.get('actual_unit_cost')), reference: values.get('reference') || null, ...(image ? { image } : {}) }, order.plate);
 });
 
 $('[data-void-form]').on('submit', async function (event) {
@@ -831,7 +977,7 @@ $('[data-mileage-form]').on('submit', async function (event) {
 });
 
 // Ubicación y geocerca: advierte, nunca bloquea.
-const currentLocation = () => new Promise((resolve) => {
+const currentLocation = () => busy(texts.busy.location, () => new Promise((resolve) => {
     if (!navigator.geolocation) {
         resolve(null);
 
@@ -843,7 +989,7 @@ const currentLocation = () => new Promise((resolve) => {
         () => resolve(null),
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );
-});
+}));
 
 const distanceTo = (workshop, point) => {
     const rad = (degrees) => degrees * Math.PI / 180;
@@ -861,7 +1007,7 @@ const queueWithLocation = async (type, payload, order) => {
     const maximum = Number(snapshot.settings?.gps_max_accuracy_m || 0);
     const send = (comment = null) => queue(type, { ...payload, location, comment }, order.plate);
 
-    if (location && workshop?.requires_location && workshop.latitude !== null && (!maximum || location.accuracy <= maximum)) {
+    if (location && order.site !== 'ROAD' && workshop?.requires_location && workshop.latitude !== null && (!maximum || location.accuracy <= maximum)) {
         const distance = distanceTo(workshop, location);
 
         if (distance > workshop.radius_meters + workshop.tolerance_meters) {
@@ -927,14 +1073,14 @@ canvas.addEventListener('pointermove', (event) => {
 $('[data-signature-clear]').on('click', clearSignature);
 
 // Reduce la foto antes de guardarla en el teléfono.
-const compress = async (file) => {
+const compress = (file) => busy(texts.busy.photo, async () => {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
     const target = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
     target.getContext('2d').drawImage(bitmap, 0, 0, target.width, target.height);
 
     return target.toDataURL('image/jpeg', 0.7);
-};
+});
 
 const openControlForm = (name, order) => {
     const form = $(`[data-${name}-form]`);
@@ -949,7 +1095,7 @@ const openControlForm = (name, order) => {
     }
 
     if (name === 'photo') {
-        form.find('[name="type"]').val('AFTER');
+        form.find('[name="type"]').val(order.status === 'FINISHED' ? 'AFTER' : 'BEFORE');
         renderPhotos(order.uuid);
     }
 
@@ -1003,9 +1149,11 @@ $('[data-pending-photos]').on('click', '[data-discard-photo]', async function ()
     }
 
     const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
-    await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
-    await load();
-    renderPhotos(orderUuid);
+    await busy(texts.deletePhoto, async () => {
+        await store('operations', 'readwrite', (target) => target.delete(this.dataset.discardPhoto));
+        await load();
+        renderPhotos(orderUuid);
+    });
 });
 
 // Fotos ya guardadas en la orden: se ven y se pueden eliminar, también sin conexión.
@@ -1033,10 +1181,13 @@ $('[data-saved-photos]').on('click', '[data-delete-photo]', async function () {
     const orderUuid = $(this).closest('form').find('[name="order_uuid"]').val();
     const order = openOrders().find((item) => item.uuid === orderUuid);
 
-    await enqueue('delete_evidence', { order_uuid: orderUuid, vehicle_id: order.vehicle_id, evidence_id: Number(this.dataset.deletePhoto) }, order.plate);
-    await load();
+    await busy(texts.deletePhoto, async () => {
+        await enqueue('delete_evidence', { order_uuid: orderUuid, vehicle_id: order.vehicle_id, evidence_id: Number(this.dataset.deletePhoto) }, order.plate);
+        await load();
+        renderPhotos(orderUuid);
+    });
+    await send(texts.busy.sending.replace(':action', texts.types.delete_evidence));
     renderPhotos(orderUuid);
-    sync();
 });
 
 $('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
@@ -1081,14 +1232,16 @@ $('[data-photo-form]').on('submit', async function (event) {
         const at = new Date().toISOString();
         const type = this.elements.type.value;
 
-        for (const [index, image] of images.entries()) {
-            await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
-        }
+        await busy(texts.busy.saving.replace(':action', texts.types.evidence), async () => {
+            for (const [index, image] of images.entries()) {
+                await enqueue('evidence', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, type, image, latitude: location?.latitude ?? null, longitude: location?.longitude ?? null }, order.plate, at, Date.now() + index);
+            }
 
-        hideModal('#photo-modal');
-        notice(texts.saved);
-        await load();
-        await sync();
+            hideModal('#photo-modal');
+            notice(texts.saved);
+            await load();
+        });
+        await send(texts.busy.sending.replace(':action', texts.types.evidence));
     } catch (failure) {
         error(failure.message);
     }

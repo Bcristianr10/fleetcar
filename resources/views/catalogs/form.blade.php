@@ -27,7 +27,9 @@
                             <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}">
                             @continue
                         @endif
-                        <div class="col-12 col-lg-6">
+                        @php($showIf = $field['showIf'] ?? null)
+                        <div @class(['col-12 col-lg-6', 'd-none' => $showIf && old($showIf[0], $record->{$showIf[0]}?->value) !== $showIf[1]])
+                            @if ($showIf) data-show-if="{{ $showIf[0] }}" data-show-value="{{ $showIf[1] }}" @endif>
                             @if ($field['type'] === 'checkbox')
                                 <span class="form-label d-block">{{ $field['label'] }}</span>
                                 <label class="form-control portal-switch form-switch" for="{{ $name }}">
@@ -64,6 +66,12 @@
                                             <option value="{{ $id }}" @selected(in_array($id, (array) $value))>{{ $text }}</option>
                                         @endforeach
                                     </select>
+                                @elseif ($field['type'] === 'color')
+                                    <div class="d-flex align-items-center gap-3" data-color-field>
+                                        <x-fleet-icon size="lg" :category="$record->category" :color="$value" data-color-preview/>
+                                        <input type="hidden" id="{{ $name }}" name="{{ $name }}" value="{{ $value }}" data-color-value>
+                                        <input type="color" class="form-control form-control-color" value="{{ $value ?: '#000000' }}" aria-label="{{ $field['label'] }}" data-color-input>
+                                    </div>
                                 @elseif ($field['type'] === 'textarea')
                                     <textarea class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}" rows="4">{{ $value }}</textarea>
                                 @else

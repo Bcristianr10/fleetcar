@@ -11,7 +11,7 @@ Mecánico · Agencia externa (sin acceso al sistema) · Sistema.
 ## Pasos
 1. **Disparador:** solicitud de servicio.
 2. El mecánico selecciona **vehículo, tipo (Preventivo / Correctivo) y kilometraje actual**. → `service_requests`.
-3. **¿En garantía de fábrica?** (el sistema la calcula con `warranty_until_date` y `warranty_until_km` del vehículo).
+3. **¿En garantía de fábrica?** (el sistema la calcula con `warranty_until_date` y `warranty_until_km` del vehículo). Si lo está, el mecánico elige agencia (rama A) o pide trabajar internamente con aprobación (flujo 13).
 
 ### Rama A — En garantía (flujo externo)
 4. Se **deriva a la agencia externa**: no hay orden interna ni descuento de inventario.

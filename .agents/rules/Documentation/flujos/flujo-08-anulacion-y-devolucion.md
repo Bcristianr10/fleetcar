@@ -42,3 +42,6 @@ Acciones: `RequestVoid`, `ResolveVoid`, `RegisterMaterialReturn`. La devolución
 
 ## Estado de implementación
 Lógica en `app/Actions/VoidActions.php`. El mecánico solicita la anulación y devuelve material desde `/field`; el aprobador decide en `/voids`. Mientras hay una solicitud pendiente la orden no se puede cerrar. Al anular se rechazan los gastos pendientes. Las órdenes cerradas no se anulan (decisión del negocio). La oficina también puede pedir la anulación desde el detalle de la orden. El rechazo exige un motivo.
+
+## Devolución a inventario (2026-12-11)
+Toda salida está ligada a una orden, así que la devolución sigue siendo el flujo B. El reporte de Finanzas y las gráficas de rotación descuentan lo devuelto.
