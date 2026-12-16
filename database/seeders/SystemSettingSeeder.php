@@ -18,6 +18,7 @@ class SystemSettingSeeder extends Seeder
             'min_evidence_photos' => ['2', 'Minimum photos at the end of a service order'],
             'warranty_warning_km' => ['1000', 'Kilometers before the end of a warranty to raise the alert'],
             'expense_approval_amount' => ['0', 'External expenses from this amount require approval (0: all of them)'],
+            'parts_margin_percent' => ['0', 'Profit percentage added to parts billed to external equipment'],
             'currency_symbol' => ['$', 'Currency symbol shown next to every money value'],
             'signature_required' => ['0', 'Require the delivery signature to close a service order'],
             'maintenance_by_usage' => ['0', 'Also schedule maintenance by kilometers or hours of use (off: by days only)'],

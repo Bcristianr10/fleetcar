@@ -58,7 +58,7 @@ class FinanceReportController extends Controller
     {
         $start = CarbonImmutable::parse($month->format('Y-m-01'), 'America/Bogota');
 
-        return ServiceOrder::with(['serviceRequest.vehicle.company', 'labors.jobType'])
+        return ServiceOrder::with(['serviceRequest.vehicle.company', 'labors.jobType', 'materialIssues.materialIssueLines.materialReturnLines'])
             ->where('status', ServiceOrderStatusEnum::Closed)
             ->whereBetween('finished_at', [$start->utc(), $start->endOfMonth()->utc()])
             ->whereHas('serviceRequest.vehicle', fn ($query) => $query->where('ownership', OwnershipEnum::External)->ofCategory($request->query('category')))
@@ -71,7 +71,8 @@ class FinanceReportController extends Controller
                 'owner' => $order->serviceRequest->vehicle->company->name,
                 'jobs' => $order->labors->map(fn ($labor) => $labor->jobType->name)->implode(', '),
                 'rescue' => (float) $order->rescue_amount,
-                'amount' => (float) ($order->real_cost ?? $order->total_cost) + (float) $order->rescue_amount,
+                'margin' => $margin = $order->partsMargin(),
+                'amount' => (float) ($order->real_cost ?? $order->total_cost) + $margin + (float) $order->rescue_amount,
             ]);
     }
 

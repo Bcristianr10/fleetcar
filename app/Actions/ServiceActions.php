@@ -207,6 +207,7 @@ class ServiceActions
             'batch_id' => $data['batch_id'],
             'quantity' => $quantity,
             'unit_cost' => $unitCost,
+            'margin_percent' => $batch->purchaseOrderLine->item->salesMargin(),
             'position' => $data['position'] ?? null,
         ]);
         $order->update(['total_cost' => bcadd($order->total_cost, bcmul($quantity, $unitCost, 5), 2)]);
