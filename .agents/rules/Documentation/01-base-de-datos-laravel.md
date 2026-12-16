@@ -798,7 +798,6 @@ Catálogo de trabajos con tarifa fija y duración estimada.
 | `name` | VARCHAR(150) | no |  |
 | `flat_rate` | DECIMAL(14,2) | no |  |
 | `estimated_duration_minutes` | INT UNSIGNED | sí |  |
-| `alerts_outside_area` | BOOLEAN | no | 1 por defecto; en 0 no avisa si se registra fuera del taller |
 
 **Migración (columnas):**
 ```php

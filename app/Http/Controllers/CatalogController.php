@@ -271,7 +271,6 @@ class CatalogController extends Controller
                 'name' => $name,
                 'flat_rate' => $field(__('Flat rate'), 'money', ['required', 'decimal:0,2', 'min:0', 'max:999999999999']),
                 'estimated_duration_minutes' => $integer(__('Estimated duration (minutes)')),
-                'alerts_outside_area' => $field(__('Alert if outside the workshop'), 'checkbox', ['boolean']),
             ],
             PortalSectionEnum::Checklists => [
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:120']),

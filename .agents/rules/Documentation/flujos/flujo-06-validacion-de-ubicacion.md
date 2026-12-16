@@ -24,7 +24,6 @@ Mecánico (PWA) · Sistema · Responsable que recibe el aviso (usuario administr
 
 ## Reglas
 - **Nunca se bloquea** la acción por ubicación.
-- **Trabajos sin aviso:** cada tipo de trabajo tiene "Avisar si está fuera del taller" (`job_types.alerts_outside_area`). Si la orden incluye uno apagado, el punto se guarda con su resultado, pero no hay advertencia en el teléfono ni alerta.
 - **NOT_VALIDATED:** si `requires_location = 0`, el taller no tiene coordenadas, o no hay GPS, se guarda el punto (si existe) con resultado `NOT_VALIDATED`.
 - Si `accuracy_meters` supera `gps_max_accuracy_m`, se registra como `NOT_VALIDATED`.
 - En modo sin conexión la ubicación se captura en el momento y se valida al sincronizar contra el taller; la hora usada es `device_date`.

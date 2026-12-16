@@ -65,7 +65,6 @@ class FieldController extends Controller
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
                     'site' => $order->site->value,
-                    'alerts_outside_area' => $order->alertsOutsideArea(),
                     'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,
