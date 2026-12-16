@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "offline-cache-v15";
+const CACHE_NAME = "offline-cache-v16";
 const OFFLINE_URL = '/offline.html';
 
 const filesToCache = [
