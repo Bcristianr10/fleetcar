@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership', 'unit_code'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */

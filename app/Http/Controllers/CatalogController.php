@@ -260,6 +260,7 @@ class CatalogController extends Controller
                 'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
                 'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
                 'engine_type_id' => [...$field(__('Engine type'), 'select', ['nullable', 'exists:engine_types,id'], ['' => '—'] + EngineType::where('active', true)->orWhere('id', $record->engine_type_id)->orderBy('name')->pluck('name', 'id')->all()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
+                'unit_code' => $field(__('Door code'), 'text', ['nullable', 'string', 'max:20'], null, __('Code painted on the side doors. It can be used to search for the vehicle.')),
                 'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
                 'color' => $field(__('Illustration color'), 'color', ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']),
                 'ownership' => $field(__('Ownership'), 'select', ['required', Rule::enum(OwnershipEnum::class)], OwnershipEnum::options(), __('External equipment: its maintenance is billed to the owner and shows in the finance report.')),
