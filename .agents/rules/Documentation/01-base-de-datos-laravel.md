@@ -71,7 +71,7 @@ Crear en este orden (respeta las dependencias de FK):
 49. `service_order_checklist_answers`
 50. `service_order_external_expenses`
 
-Agregadas después: `user_workshop`, `passkeys` y `push_subscriptions`. Cambios posteriores: coordenadas opcionales en `service_order_location_events` y `rejection_reason` en `service_order_voids` y `odometer_readings`.
+Agregadas después: `user_workshop`, `passkeys`, `push_subscriptions`, `audit_logs`, las de `spatie/laravel-permission` (`permissions`, `model_has_permissions`, `role_has_permissions`), `maintenance_plans`, `asset_loans`, `asset_loan_notes`, `loan_types`, `engine_types`, `warranty_approvals`, `overtime_requests` y `historical_part_usages`. Cambios posteriores: coordenadas opcionales en `service_order_location_events` y `rejection_reason` en `service_order_voids` y `odometer_readings`.
 
 ## 3. Detalle de tablas, modelos, relaciones e índices
 
@@ -123,6 +123,8 @@ $table->boolean('active')->default(true);
 - `requestedVoids()` → `hasMany(ServiceOrderVoid::class, 'requested_by_id')`
 - `authorizedVoids()` → `hasMany(ServiceOrderVoid::class, 'authorized_by_id')`
 - `roles()` → `belongsToMany(Role::class, 'model_has_roles')`
+
+Otras columnas de `users`: `is_internal` (entra con Microsoft 365), `azure_id`, `sso_provider`, `locale` (`en`, `es`), `email_verified_at`, `remember_token`.
 
 ### `roles` — modelo `Role`
 
@@ -583,6 +585,7 @@ Camión: km actual, promedio diario y garantía.
 | `engine_type_id` | BIGINT UNSIGNED | sí | FK → `engine_types` (restrictOnDelete); solo cabezales |
 | `chassis_number` | VARCHAR(20) | sí | número de chasis interno |
 | `ownership` | VARCHAR(10) | no | INTERNAL (por defecto), EXTERNAL; con índice |
+| `color` | VARCHAR(7) | sí | color de la ilustración del equipo |
 
 Las columnas añadidas el 2026-12-11 no figuran en el bloque de migración de abajo (ver `database/migrations/2026_12_11_*`).
 
@@ -1748,6 +1751,15 @@ Columnas: `id`, `service_order_id` FK, `user_id` FK, `approved_by_id` FK, `start
 Repuestos usados antes del sistema; sin lote, no afectan inventario ni Finanzas. `source_ref` único evita duplicar la carga.
 Columnas: `id`, `vehicle_id` FK, `item_id` FK, `service_order_id` FK (nulo si no hay orden), `quantity`, `used_on`, `source_ref`.
 
+### `audit_logs` — modelo `AuditLog`
+Accesos (inicio de sesión local y con Microsoft, aceptados y rechazados). Columnas: `id`, `user_id` (0 si no se identificó; sin FK), `event`, `module`, `description`, `ip_address`, `user_agent`, fechas. Se escribe con `App\Helpers\Audit::log()`.
+
+### `passkeys` — paquete `laravel/passkeys`
+Llaves de acceso (Face ID, huella): `user_id`, `name`, `credential_id`, `credential`, `last_used_at`.
+
+### Permisos — `spatie/laravel-permission`
+`permissions` (`name`, `guard_name`), `role_has_permissions` y `model_has_permissions`; `roles` incluye `guard_name` y el pivote de usuarios usa `model_type` y `model_id`. Los permisos están en `App\Enums\PermissionsEnum` y se asignan en Administración → Permisos.
+
 ### Enums nuevos
 | Enum | Valores |
 |---|---|
@@ -1758,6 +1770,15 @@ Columnas: `id`, `vehicle_id` FK, `item_id` FK, `service_order_id` FK (nulo si no
 | `PartDestinationEnum` | VEHICLE, STOCK |
 | `ServiceSiteEnum` | WORKSHOP, ROAD |
 | `ApprovalStatusEnum` | PENDING, APPROVED, REJECTED |
+| `LoanConditionEnum` | GOOD, FAIR, DAMAGED |
+| `OperationalStatusEnum` | OPERATIVE, INOPERATIVE |
+| `OwnershipEnum` | INTERNAL, EXTERNAL |
+| `LocaleEnum` | en, es |
+| `RolesEnum` | admin, office, approver, mechanic, user |
+| `PartPositionEnum` | Front left, Front right, Rear left outer, Rear left inner, Rear right inner, Rear right outer, Front axle, Rear axle, Engine, Transmission, Cabin |
+| `PauseReasonEnum` | Waiting for parts, Waiting for authorization, Meal break, End of shift, Urgent job on another vehicle |
+| `ReturnConditionEnum` | GOOD, DAMAGED |
+| `AlertTypeEnum` | PART_REPLACEMENT, BATCH_EXPIRATION, WARRANTY_EXPIRATION, INDICATOR_THRESHOLD, OUTSIDE_GEOFENCE, PURCHASE_PENDING, PURCHASE_RESOLVED, EXPENSE_PENDING, EXPENSE_RESOLVED, ODOMETER_PENDING, ODOMETER_RESOLVED, VOID_PENDING, VOID_RESOLVED, SYNC_CONFLICT, STOCK_DEPLETED, SYNC_RESOLVED, NOTIFICATION_FAILED, LOAN_DUE_SOON, LOAN_OVERDUE, MAINTENANCE_DUE, WARRANTY_WORK_PENDING, WARRANTY_WORK_RESOLVED, TEST |
 
 Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
 
@@ -1800,6 +1821,9 @@ Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
 | `min_evidence_photos` | fotos mínimas al terminar el trabajo | 2 |
 | `warranty_warning_km` | km antes del fin de la garantía para avisar | 1000 |
 | `expense_approval_amount` | gastos externos desde este monto requieren aprobación (0: todos) | 0 |
+| `currency_symbol` | símbolo que acompaña los valores de dinero | $ |
+| `signature_required` | exigir la firma de entrega para cerrar | 0 |
+| `maintenance_by_usage` | programar mantenimiento también por km u horas (0: solo por días) | 0 |
 
 ## 6. Pendientes de definición
 

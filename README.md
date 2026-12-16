@@ -1,6 +1,6 @@
 # FleetCar
 
-Compras, inventario y mantenimiento de la flota (mulas, chasis, generadores, equipo pesado y liviano). Panel administrativo (`Filament`), portal web y pantalla del mecánico instalable (PWA) que funciona sin conexión.
+Compras, inventario y mantenimiento de la flota (mulas, chasis, generadores, equipo pesado y liviano). Portal web (incluida la administración) y pantalla del mecánico instalable (PWA) que funciona sin conexión.
 
 ## Requisitos
 
@@ -48,10 +48,13 @@ composer install --no-dev
 php artisan migrate --force
 php artisan db:seed --class=RolesAndPermissionsSeeder --force
 php artisan db:seed --class=SystemSettingSeeder --force
+php artisan db:seed --class=CatalogSeeder --force
 npm ci
 npm run build
 php artisan config:cache
 ```
+
+El primer usuario administrador se crea con `AdminUserSeeder` (correo fijo en el seeder: ajustarlo antes). Los datos históricos de Excel se cargan en **Administración → Carga inicial**.
 
 La cámara, la ubicación, la instalación como app y las notificaciones push requieren HTTPS.
 

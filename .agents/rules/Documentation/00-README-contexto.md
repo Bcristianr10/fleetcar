@@ -1,9 +1,9 @@
 # Sistema de compras, inventario y mantenimiento de camiones — contexto general
 
-Léase primero. Este paquete describe qué hace el sistema, quién lo usa y cómo se relacionan los archivos. Fuente visual: `Procesos_taller.drawio` (10 páginas).
+Léase primero. Este paquete describe qué hace el sistema, quién lo usa y cómo se relacionan los archivos. Diseño original: `Procesos_taller.drawio` (no está en el repositorio; puede no reflejar lo agregado después).
 
 ## 1. Stack y decisiones
-- **Backend:** Laravel 13, PHP 8.5, Filament 5 (panel). Base de datos: SQLite en la configuración actual; el esquema se diseñó para MariaDB 10.11 (motor de producción por definir).
+- **Backend:** Laravel 13, PHP 8.5, portal en Blade con Bootstrap 5.3 y jQuery (la administración es parte del portal; `filament/filament` sigue en `composer.json` pero no hay panel). Base de datos: SQLite en la configuración actual; el esquema se diseñó para MariaDB 10.11 (motor de producción por definir).
 - **Cliente del mecánico:** **PWA** instalable en celular o tablet, con trabajo sin conexión (ver `flujos/flujo-07-trabajo-sin-conexion.md`).
 - **Idioma:** código, tablas, columnas y valores de enums en inglés. Los textos de la aplicación se escriben en inglés y se traducen al español (`lang/es.json`). Esta documentación está en español.
 - **Esquema de datos:** `01-base-de-datos-laravel.md` (tablas, modelos, relaciones, índices, enums). Usuarios y roles usan `users` y `spatie/laravel-permission`.
@@ -58,12 +58,13 @@ La página 3 del drawio son los casos de uso (CU-01 a CU-38; CU-16 a CU-28 son l
 4. Las acciones del mecánico pueden llegar tarde (sin conexión). Siempre se guarda `device_date` (cuándo ocurrió) y `server_date` o de sincronización (cuándo llegó). Las reglas se evalúan con la hora real.
 5. La ubicación fuera del área **advierte pero no bloquea**; se guarda con comentario opcional.
 6. Lo anulado no se borra: cambia de estado y conserva motivo, quién y cuándo.
-7. Escanear (barras o QR) es siempre una alternativa a digitar: ítems, lotes y camiones tienen `scan_codes`.
+7. Toda acción que hace esperar (navegar, guardar, buscar, confirmar) bloquea la pantalla con un mensaje (`resources/js/busy.js`, `partials/loader`). Para una tarea nueva: `window.portalLoader.while(mensaje, tarea)`. Un enlace que descarga un archivo lleva `data-no-loader`. Si la página no llega a cambiar, el bloqueo se libera a los 30 s.
+8. Escanear (barras o QR) es siempre una alternativa a digitar: ítems, lotes y camiones tienen `scan_codes`.
 
 ## 6. Pendientes de negocio
 - Definir el motor de base de datos de producción.
 - Horas extra (fase 2): existe la tabla `overtime_requests`, sin pantallas.
 - Proveedor de WhatsApp.
-- Envío de operaciones sin conexión con la app cerrada, escaneo en la recepción y copia de respaldos fuera del servidor.
+- Envío de operaciones sin conexión con la app cerrada y copia de respaldos fuera del servidor.
 - Detalle por pieza en garantía: hoy hay resumen (`external_services.details`) y adjuntos.
 - Ajustar `max_daily_km`, `gps_max_accuracy_m` y `min_evidence_photos` con datos reales.
