@@ -10,5 +10,6 @@
     <div class="container py-5 text-center">
         <h1 class="fw-bold text-primary">{{ config('app.name') }}</h1>
     </div>
+    @include('partials.loader')
 </body>
 </html>

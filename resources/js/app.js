@@ -8,7 +8,7 @@ import DataTable from 'datatables.net-bs5';
 import 'datatables.net-bs5/css/dataTables.bootstrap5.css';
 
 import './camera';
-import { hideLoader, lockButtons, showLoader } from './busy';
+import { busyText, hideLoader, lockButtons, showLoader, whileBusy } from './busy';
 
 import * as FilePond from 'filepond';
 import FilePondPluginFileValidateSize from 'filepond-plugin-file-validate-size';
@@ -224,7 +224,7 @@ jQuery(document)
         }
 
         this.disabled = true;
-        showLoader();
+        showLoader(busyText('processing'));
         // submit() nativo: no vuelve a disparar la confirmación.
         formToConfirm?.submit();
     });
@@ -301,15 +301,18 @@ jQuery(document)
 
         this.dataset.busy = '1';
         const unlock = lockButtons(this, event.originalEvent?.submitter);
-        const response = await requestModal(this.action, {
-            method: 'POST',
-            body: new FormData(this),
-            headers: { Accept: 'application/json' },
-        }).catch(() => null);
-        const data = await response?.json().catch(() => null);
+        const [response, data] = await whileBusy(busyText('saving'), async () => {
+            const result = await requestModal(this.action, {
+                method: 'POST',
+                body: new FormData(this),
+                headers: { Accept: 'application/json' },
+            }).catch(() => null);
+
+            return [result, await result?.json().catch(() => null)];
+        });
 
         if (data?.redirect) {
-            showLoader();
+            showLoader(busyText('processing'));
             window.location.assign(data.redirect);
 
             return;
@@ -327,6 +330,7 @@ $(document).on('click', '[data-scan-camera]', async function () {
 
     startScanner(form.querySelector('[data-scan-area]'), form.dataset.scanError, (code) => {
         form.querySelector('[name="code"]').value = code;
+        showLoader(busyText('searching'));
         form.submit();
     });
 });

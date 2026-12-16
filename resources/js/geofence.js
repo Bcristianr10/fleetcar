@@ -70,7 +70,7 @@ export const initGeofence = (box) => {
 
         try {
             const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query.value.trim())}`;
-            const [result] = await (await fetch(url, { headers: { Accept: 'application/json' } })).json();
+            const [result] = await window.portalLoader.while(window.portalLoader.text('searching'), async () => (await fetch(url, { headers: { Accept: 'application/json' } })).json());
 
             if (!result) {
                 fail(box.dataset.notFound);

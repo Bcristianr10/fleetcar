@@ -50,6 +50,16 @@ export const whileBusy = async (message, task) => {
     }
 };
 
+/** Mensajes ya traducidos que trae la capa: saving, processing, searching. */
+export const busyText = (key) => loader()?.dataset[key];
+
+// Salida de la página: si no llega a ocurrir (p. ej. se canceló), se libera sola.
+const leaving = (message) => {
+    const entry = showLoader(message);
+
+    setTimeout(() => hideLoader(entry), MAX_BUSY_MS);
+};
+
 // La capa frena el toque y el ratón; esto frena el teclado.
 window.addEventListener('keydown', (event) => {
     if (stack.length) {
@@ -82,11 +92,24 @@ export const lockButtons = (form, submitter = null) => {
     };
 };
 
-window.portalLoader = { show: showLoader, hide: hideLoader, while: whileBusy };
+window.portalLoader = { show: showLoader, hide: hideLoader, while: whileBusy, text: busyText };
+
+// Enlaces a otra pantalla. En window para correr después de quien haya cancelado el clic (modales).
+window.addEventListener('click', (event) => {
+    const link = event.target.closest?.('a[href]');
+
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+        || (link.target && link.target !== '_self') || link.matches('[download], [data-no-loader], [data-bs-toggle], [href^="#"]')
+        || !['http:', 'https:'].includes(link.protocol) || (link.hash && link.pathname === location.pathname && link.search === location.search)) {
+        return;
+    }
+
+    leaving();
+});
 
 // Formularios con navegación normal: bloquea el reenvío y muestra el loader.
 // Los que otros manejadores ya cancelaron (modales, offline, confirmación) se omiten.
-document.addEventListener('submit', (event) => {
+window.addEventListener('submit', (event) => {
     const form = event.target;
 
     if (form.dataset.busy === '1') {
@@ -101,7 +124,7 @@ document.addEventListener('submit', (event) => {
     }
 
     form.dataset.busy = '1';
-    showLoader();
+    const entry = showLoader(form.method === 'get' ? busyText('searching') : busyText('saving'));
 
     // Se deshabilita después de que el navegador toma los datos (conserva el valor del botón).
     setTimeout(() => {
@@ -109,7 +132,7 @@ document.addEventListener('submit', (event) => {
 
         setTimeout(() => {
             unlock();
-            hideLoader();
+            hideLoader(entry);
             delete form.dataset.busy;
         }, MAX_BUSY_MS);
     }, 0);

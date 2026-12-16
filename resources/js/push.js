@@ -44,6 +44,7 @@ $(document)
 
         const button = $(this).prop('disabled', true).prepend('<span class="spinner-border spinner-border-sm me-2" data-push-busy></span>');
         let step = 'permission';
+        const overlay = window.portalLoader.show(window.portalLoader.text('processing'));
 
         try {
             if (await within(Notification.requestPermission()) !== 'granted') {
@@ -65,6 +66,7 @@ $(document)
             const unanswered = step === 'permission' && exception.name === 'TimeoutError';
             error.text(unanswered ? data.unanswered : `${data.failed} (${step}: ${exception.name} ${exception.message})`).removeClass('d-none');
         } finally {
+            window.portalLoader.hide(overlay);
             button.prop('disabled', false).find('[data-push-busy]').remove();
         }
 
@@ -72,12 +74,14 @@ $(document)
     })
     .on('click', '[data-push-disable]', async function () {
         const data = $(this).closest('[data-push]')[0].dataset;
-        const subscription = await current();
+        await window.portalLoader.while(window.portalLoader.text('processing'), async () => {
+            const subscription = await current();
 
-        if (subscription) {
-            await send(data, 'DELETE', { endpoint: subscription.endpoint }).catch(() => {});
-            await subscription.unsubscribe();
-        }
+            if (subscription) {
+                await send(data, 'DELETE', { endpoint: subscription.endpoint }).catch(() => {});
+                await subscription.unsubscribe();
+            }
+        });
 
         localStorage.removeItem('push-user');
         paint();

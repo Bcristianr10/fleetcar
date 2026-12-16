@@ -38,7 +38,7 @@ const run = async (button, action) => {
     button.disabled = true;
 
     try {
-        await action(box[0].dataset);
+        await window.portalLoader.while(window.portalLoader.text('processing'), () => action(box[0].dataset));
     } catch (exception) {
         if (!['NotAllowedError', 'AbortError'].includes(exception.name)) {
             error.text(exception.name === 'InvalidStateError' ? box[0].dataset.exists : exception.message || box[0].dataset.failed).removeClass('d-none');
