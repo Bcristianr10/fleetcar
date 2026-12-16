@@ -40,6 +40,7 @@
                                     <td>@if ($section === \App\Enums\PortalSectionEnum::Items)
                                             {{ $record->type->label() }}@if ($record->code) · <span class="font-monospace">{{ $record->code }}</span>@endif
                                         @elseif ($section === \App\Enums\PortalSectionEnum::Vehicles)
+                                            @if ($record->unit_code) <span class="fw-semibold">{{ $record->unit_code }}</span> · @endif
                                             {{ $record->category?->label() ?? __('Uncategorized') }} · {{ $record->formatMeter() }}
                                             @if ($record->engineType) · {{ $record->engineType->name }} @endif
                                             @if ($record->ownership === \App\Enums\OwnershipEnum::External)

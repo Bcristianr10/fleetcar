@@ -28,7 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ImportController extends Controller
 {
     private const array COLUMNS = [
-        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description', 'engine_type', 'chassis_number', 'operational_status', 'ownership'],
+        'vehicles' => ['plate', 'company', 'current_km', 'warranty_until_date', 'warranty_until_km', 'category', 'description', 'engine_type', 'chassis_number', 'operational_status', 'ownership', 'unit_code'],
         'items' => ['name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days'],
     ];
 
@@ -133,6 +133,7 @@ class ImportController extends Controller
             'ownership' => ['required', Rule::enum(OwnershipEnum::class)],
             'engine_type_id' => ['nullable', 'exists:engine_types,id'],
             'chassis_number' => ['nullable', 'string', 'max:20'],
+            'unit_code' => ['nullable', 'string', 'max:20'],
             'operational_status' => ['required', Rule::enum(OperationalStatusEnum::class)],
             'category' => ['nullable', Rule::enum(AssetCategoryEnum::class)],
             'meter_type' => ['required'],

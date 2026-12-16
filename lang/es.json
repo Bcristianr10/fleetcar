@@ -1013,5 +1013,12 @@
     "Leave empty to use the category value, or the global one (:value%).": "Déjalo vacío para usar el de la categoría, o el global (:value%).",
     "Global value": "Valor global",
     "Parts margin": "Ganancia en repuestos",
-    "To bill": "A cobrar"
+    "To bill": "A cobrar",
+    "Read plate or code": "Leer placa o código",
+    "Reading the plate…": "Leyendo la placa…",
+    "No vehicle matches what was read. Correct the text in the search box.": "Ningún vehículo coincide con lo leído. Corrige el texto en el buscador.",
+    "The text could not be read. Type the plate or code.": "No se pudo leer el texto. Escribe la placa o el código.",
+    "Search by plate or code": "Buscar por placa o código",
+    "Door code": "Código de puerta",
+    "Code painted on the side doors. It can be used to search for the vehicle.": "Código pintado en las puertas laterales. Sirve para buscar el vehículo."
 }

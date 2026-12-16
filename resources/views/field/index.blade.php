@@ -29,6 +29,10 @@
         'deletePhoto' => __('Delete photo'),
         'evidenceTypes' => collect(\App\Enums\EvidenceTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'held' => __(':count actions are waiting for the office to resolve a conflict.'),
+        'readPlate' => __('Read plate or code'),
+        'readingPlate' => __('Reading the plate…'),
+        'plateNotFound' => __('No vehicle matches what was read. Correct the text in the search box.'),
+        'plateFailed' => __('The text could not be read. Type the plate or code.'),
         'cameraFailed' => __('The camera could not be opened.'),
         'codeNotAvailable' => __('That code does not match any available record.'),
         'signatureRequired' => __('The signature is required to close the order.'),
@@ -63,7 +67,7 @@
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4" id="field-app" data-user="{{ auth()->id() }}" data-locale="{{ app()->getLocale() }}" data-currency="{{ \App\Models\SystemSetting::currencySymbol() }}"
         data-url="{{ route('field.index', absolute: false) }}" data-data-url="{{ route('field.data', absolute: false) }}"
-        data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
+        data-ocr-url="{{ asset('ocr') }}" data-sync-url="{{ route('field.sync', absolute: false) }}" data-texts="{{ json_encode($texts) }}">
         @include('partials.page-header', ['title' => __('Start work')])
 
         <div class="d-flex align-items-center gap-2 mb-3">
