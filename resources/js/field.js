@@ -142,8 +142,8 @@ const stageOf = (order) => ({ OPEN: 'CHECK_IN', FINISHED: 'CHECK_OUT' })[order.s
 const templateFor = (stage) => (snapshot?.checklists ?? []).find((template) => template.stage === stage);
 const missingChecklist = (order, stage) => snapshot?.settings?.checklist_required === '1' && Boolean(templateFor(stage)) && !order.checklists.includes(stage);
 
-// Un rescate se cierra con fotos de antes y de después.
-const missingRoadPhotos = (order) => (order.site === 'ROAD' ? ['BEFORE', 'AFTER'].filter((type) => !order.evidence_types.includes(type)) : []);
+// Un rescate pide la foto de antes para finalizar y la de después para cerrar: cada una cuando aún se puede tomar.
+const missingRoadPhoto = (order, type) => (order.site === 'ROAD' && !order.evidence_types.includes(type) ? texts.needPhotoTypes.replace(':types', texts.evidenceTypes[type]) : null);
 
 const controlButtons = (order) => {
     const stage = stageOf(order);
@@ -583,7 +583,7 @@ $(document).on('click', '[data-order-action]', async function () {
         const missing = [
             missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
             order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
-            missingRoadPhotos(order).length ? texts.needPhotoTypes.replace(':types', missingRoadPhotos(order).map((type) => texts.evidenceTypes[type]).join(', ')) : null,
+            missingRoadPhoto(order, 'AFTER'),
             snapshot?.settings?.signature_required !== '1' || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
         ].filter(Boolean);
 
@@ -632,6 +632,14 @@ $(document).on('click', '[data-order-action]', async function () {
     }
 
     if (type === 'finish_service') {
+        const missing = missingRoadPhoto(order, 'BEFORE');
+
+        if (missing) {
+            notice(missing);
+
+            return;
+        }
+
         const form = $('[data-finish-form]');
         form.find('[name="order_uuid"]').val(order.uuid);
         showModal('#finish-modal');
@@ -1084,8 +1092,7 @@ const openControlForm = (name, order) => {
     }
 
     if (name === 'photo') {
-        // Terminado, se propone "Después"; en un rescate que ya la tiene, la que falte.
-        form.find('[name="type"]').val(order.status === 'FINISHED' ? (missingRoadPhotos(order).join() === 'BEFORE' ? 'BEFORE' : 'AFTER') : 'BEFORE');
+        form.find('[name="type"]').val(order.status === 'FINISHED' ? 'AFTER' : 'BEFORE');
         renderPhotos(order.uuid);
     }
 

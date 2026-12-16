@@ -156,10 +156,8 @@ class FieldControlActions
         $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
 
         if ($order->site === ServiceSiteEnum::Road) {
-            $this->ensure(
-                $order->evidences()->whereIn('type', [EvidenceTypeEnum::Before, EvidenceTypeEnum::After])->distinct()->count('type') === 2,
-                __('A roadside rescue needs photos before and after.'),
-            );
+            // La de antes la exige el teléfono al finalizar; aquí, ya terminado el trabajo, no se podría tomar.
+            $this->ensure($order->evidences()->where('type', EvidenceTypeEnum::After)->exists(), __('A roadside rescue is missing these photos: :types.', ['types' => EvidenceTypeEnum::After->label()]));
         }
     }
 

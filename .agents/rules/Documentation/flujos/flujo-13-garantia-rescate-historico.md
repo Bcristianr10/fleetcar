@@ -9,7 +9,7 @@
 ## Flujo B — Rescate en ruta
 1. Al crear la orden el mecánico la marca como rescate (`service_orders.site` = `ROAD`).
 2. Se captura el GPS al **abrir** y al **cerrar**.
-3. Son obligatorias la foto de **antes** y la de **después**.
+3. Son obligatorias la foto de **antes** (se exige en el teléfono para finalizar) y la de **después** (para cerrar).
 4. Fuera del taller no hay geocerca ni alerta de área.
 5. Después de iniciar (y antes de finalizar), el mecánico puede tocar **"Llegué donde el vehículo"** (`arrive_service`) para registrar la ubicación (`ARRIVE`).
 6. Con el trabajo terminado, y solo si el equipo es **externo**, quien gestiona órdenes fija el **valor del servicio** (`service_orders.rescue_amount`, 0 por defecto). Suma al mantenimiento de equipos externos en Finanzas cuando la orden está cerrada. En equipos internos no se pide ni se suma.
