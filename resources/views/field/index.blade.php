@@ -42,7 +42,7 @@
         'newService' => __('New service'),
         'warranty' => __('Under warranty'),
         'rescue' => __('Roadside rescue'),
-        'needBeforeAfter' => __('A roadside rescue needs photos before and after.'),
+        'needPhotoTypes' => __('A roadside rescue is missing these photos: :types.'),
         'warrantyApproved' => __('In-house work approved by a supervisor.'),
         'warrantyPending' => __('In-house work is waiting for approval.'),
         'warrantyNeedsApproval' => __('Working in-house needs a supervisor approval.'),

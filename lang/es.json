@@ -1003,5 +1003,6 @@
     "Arrival": "Llegada",
     "Rescue service": "Servicio de rescate",
     "Rescue service amount": "Valor del servicio de rescate",
-    "It adds to what is billed to the owner in the finance report.": "Se suma a lo que se cobra al dueño en el reporte de Finanzas."
+    "It adds to what is billed to the owner in the finance report.": "Se suma a lo que se cobra al dueño en el reporte de Finanzas.",
+    "A roadside rescue is missing these photos: :types.": "Al rescate en ruta le faltan estas fotos: :types."
 }
