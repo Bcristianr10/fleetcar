@@ -203,7 +203,7 @@
                             {{ $evidence->type->label() }} · {{ $local($evidence->device_date) }}
                             @if ($evidence->latitude !== null)
                                 <a class="d-flex align-items-center gap-1 portal-icon-btn text-break" href="https://www.openstreetmap.org/?mlat={{ $evidence->latitude }}&mlon={{ $evidence->longitude }}&zoom=17" target="_blank" rel="noopener noreferrer">
-                                    <i class="fa-solid fa-location-dot"></i>{{ $evidence->latitude }}, {{ $evidence->longitude }}
+                                    <i class="fa-solid fa-location-dot text-secondary"></i>{{ $evidence->latitude }}, {{ $evidence->longitude }}
                                 </a>
                             @endif
                         </figcaption>
@@ -238,7 +238,7 @@
             <ul class="list-group mb-3">
                 @foreach ($order->locationEvents as $event)
                     <li class="list-group-item bg-surface">
-                        {{ $event->action->label() }} · <strong @class(['text-danger' => $event->result === \App\Enums\LocationResultEnum::Outside])>{{ $event->result->label() }}</strong>
+                        <i class="fa-solid fa-location-dot text-{{ $event->action->color() }} me-1" aria-hidden="true"></i>{{ $event->action->label() }} · <strong @class(['text-danger' => $event->result === \App\Enums\LocationResultEnum::Outside])>{{ $event->result->label() }}</strong>
                         @if ($event->distance_meters !== null)
                             · {{ round((float) $event->distance_meters) }} m
                         @endif

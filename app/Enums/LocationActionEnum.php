@@ -15,6 +15,7 @@ enum LocationActionEnum: string
     public function color(): string
     {
         return match ($this) {
+            self::Start => 'danger',
             self::Pause => 'warning',
             self::Resume => 'info',
             self::Finish, self::Close => 'success',
