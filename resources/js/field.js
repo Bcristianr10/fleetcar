@@ -1,5 +1,6 @@
 // Módulo del mecánico: lee datos guardados en el teléfono y encola las acciones hasta tener señal.
 import { resetPhotoFields } from './camera';
+import { matchVehicles, ocrFiles, readText } from './plate-reader';
 import { parseCode, startScanner, stopScanner } from './scanner';
 
 const $ = window.jQuery;
@@ -10,6 +11,8 @@ const texts = JSON.parse(config.texts);
 let snapshot = null;
 let operations = [];
 let syncing = false;
+// Vehículos que coinciden con el último texto leído por la cámara.
+let scanned = null;
 
 const database = new Promise((resolve, reject) => {
     // Una base por usuario.
@@ -238,8 +241,9 @@ const render = () => {
     // Sin texto se ofrecen los últimos vehículos atendidos en este teléfono.
     const recent = [...new Set([...operations].sort((a, b) => b.sequence - a.sequence).map((operation) => operation.payload.vehicle_id))]
         .map((id) => snapshot?.vehicles.find((vehicle) => vehicle.id === id)).filter(Boolean).slice(0, 5);
-    const vehicles = term ? (snapshot?.vehicles ?? []).filter((vehicle) => vehicle.plate.toUpperCase().includes(term)) : recent;
-    app.find('[data-recent-label]').toggleClass('d-none', Boolean(term) || !recent.length);
+    const plain = (value) => String(value ?? '').toUpperCase().replace(/[\s-]/g, '');
+    const vehicles = scanned ?? (term ? (snapshot?.vehicles ?? []).filter((vehicle) => [vehicle.plate, vehicle.unit_code].some((value) => plain(value).includes(plain(term)))) : recent);
+    app.find('[data-recent-label]').toggleClass('d-none', Boolean(term) || Boolean(scanned) || !recent.length);
 
     app.find('[data-vehicles]').empty().append(vehicles.map((vehicle) => {
         const km = currentKm(vehicle);
@@ -249,7 +253,7 @@ const render = () => {
 
         return $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">').append(
             $('<div class="me-auto">').append(
-                $('<div class="fw-semibold">').text(vehicle.plate),
+                $('<div class="fw-semibold">').text([vehicle.plate, vehicle.unit_code].filter(Boolean).join(' · ')),
                 $('<div class="small text-body-secondary">').text([meterText(vehicle, km), isUnderWarranty(vehicle, km) ? texts.warranty : null].filter(Boolean).join(' · ')),
             ),
             hasMeter(vehicle) ? button('data-mileage', 'fa-gauge-high', texts.record) : null,
@@ -304,6 +308,8 @@ const cacheShell = async () => {
         .map((url) => url.pathname);
     const cache = await caches.open('field-v1');
     await Promise.allSettled([config.url, ...new Set(assets)].map((url) => cache.add(url)));
+    // Los archivos de lectura de placas pesan varios MB: solo se descargan si faltan.
+    await Promise.allSettled(ocrFiles(config.ocrUrl).map(async (url) => (await cache.match(url)) ?? cache.add(url)));
 };
 
 const orderOf = ({ uuid, type, payload }) => payload.order_uuid ?? (type === 'create_service' ? uuid : null);
@@ -379,7 +385,28 @@ const sync = async () => {
 const send = (message = texts.busy.sync) => navigator.onLine && busy(message, () => Promise.race([sync(), new Promise((resolve) => setTimeout(resolve, 20000))]));
 
 app.on('click', '[data-sync]', () => send());
-app.on('input', '[data-search]', render);
+app.on('input', '[data-search]', () => {
+    scanned = null;
+    render();
+});
+
+const readPlate = async (image) => {
+    try {
+        const text = await busy(texts.readingPlate, () => readText(image, config.ocrUrl));
+        const matches = matchVehicles(text, snapshot?.vehicles ?? []);
+        scanned = matches.length ? matches : null;
+        // Sin coincidencias queda lo leído en el buscador para corregirlo.
+        app.find('[data-search]').val(matches.length ? '' : text.replace(/\s+/g, ' '));
+        render();
+
+        if (!matches.length) {
+            notice(texts.plateNotFound);
+        }
+    } catch (error) {
+        console.error('OCR error:', error);
+        notice(texts.plateFailed);
+    }
+};
 
 // Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
 $(document).on('click', '[data-field-scan]', function () {
@@ -391,6 +418,7 @@ $(document).on('click', '[data-field-scan]', function () {
 
         if (target === 'vehicle') {
             const vehicle = parsed?.type === 'V' ? findVehicle(parsed.id) : null;
+            scanned = null;
             app.find('[data-search]').val(vehicle?.plate ?? code);
             render();
 
@@ -406,7 +434,7 @@ $(document).on('click', '[data-field-scan]', function () {
             notice(texts.codeNotAvailable);
             hideModal('#material-modal');
         }
-    });
+    }, target === 'vehicle' ? { label: texts.readPlate, onImage: readPlate } : null);
 });
 $(document).on('hidden.bs.modal', stopScanner);
 const findVehicle = (id) => snapshot.vehicles.find((vehicle) => vehicle.id === Number(id));
