@@ -183,8 +183,8 @@ const renderOrders = () => {
             FINISHED: [['close_service', 'fa-lock', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
         }[order.status] ?? [];
 
-        // En un rescate se registra primero dónde se encontró el vehículo.
-        if (order.site === 'ROAD' && order.status === 'OPEN' && !order.arrived) {
+        // En un rescate, ya iniciado, se registra dónde se encontró el vehículo.
+        if (order.site === 'ROAD' && ['IN_PROGRESS', 'PAUSED'].includes(order.status) && !order.arrived) {
             actions.unshift(['arrive_service', 'fa-location-crosshairs', 'primary']);
         }
 
