@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OwnershipEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
 use Database\Factories\ServiceOrderFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -34,7 +35,15 @@ class ServiceOrder extends Model
             'site' => ServiceSiteEnum::class,
             'hourly_cost_applied' => 'decimal:2',
             'internal_labor_cost' => 'decimal:2',
+            'rescue_amount' => 'decimal:2',
         ];
+    }
+
+    /** El valor del servicio de rescate solo se cobra por equipos externos, con el trabajo terminado. */
+    public function billsRescue(): bool
+    {
+        return $this->site === ServiceSiteEnum::Road && $this->finished_at !== null && $this->status !== ServiceOrderStatusEnum::Voided
+            && $this->serviceRequest->vehicle->ownership === OwnershipEnum::External;
     }
 
     public function serviceRequest(): BelongsTo

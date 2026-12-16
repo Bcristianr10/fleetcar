@@ -9,6 +9,7 @@ enum OfflineOperationTypeEnum: string
     case CreateService = 'create_service';
     case Warranty = 'warranty_service';
     case WarrantyRequest = 'request_warranty_work';
+    case Arrive = 'arrive_service';
     case Start = 'start_service';
     case Pause = 'pause_service';
     case Resume = 'resume_service';
@@ -32,6 +33,7 @@ enum OfflineOperationTypeEnum: string
             self::CreateService => __('New service order'),
             self::Warranty => __('Warranty service'),
             self::WarrantyRequest => __('Request in-house work'),
+            self::Arrive => __('Arrived at the vehicle'),
             self::Start => __('Start'),
             self::Pause => __('Pause'),
             self::Resume => __('Resume'),

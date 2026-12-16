@@ -1795,7 +1795,8 @@ Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
 - `service_order_checklist_answers.result`: OK, FAILURE, NOT_APPLICABLE
 - `service_order_evidences.type`: BEFORE, AFTER, REMOVED_PART, ODOMETER, OTHER
 - `service_order_signatures.stage`: CHECK_IN, CHECK_OUT
-- `service_order_location_events.action`: START, PAUSE, RESUME, FINISH
+- `service_orders.rescue_amount`: DECIMAL(14,2), 0 por defecto; valor del servicio de rescate en equipos externos
+- `service_order_location_events.action`: OPEN, ARRIVE, CLOSE, START, PAUSE, RESUME, FINISH
 - `service_order_location_events.result`: INSIDE, TOLERANCE, OUTSIDE, NOT_VALIDATED
 - `material_return_lines.status`: GOOD, DAMAGED
 - `odometer_readings.status`: VALID, SUSPICIOUS, REJECTED

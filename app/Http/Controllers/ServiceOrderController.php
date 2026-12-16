@@ -109,6 +109,21 @@ class ServiceOrderController extends Controller
         return back()->with('success', __('Saved successfully.'));
     }
 
+    public function rescueAmount(Request $request, ServiceOrder $order): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        abort_unless($order->billsRescue(), 409);
+        $data = $request->validate(['rescue_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999']], attributes: ['rescue_amount' => __('Rescue service amount')]);
+
+        DB::transaction(function () use ($order, $data): void {
+            $old = $order->only('rescue_amount');
+            $order->update(['rescue_amount' => $data['rescue_amount'] ?? 0]);
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, $order->only('rescue_amount'));
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
     /** Anulación iniciada desde la oficina; la autoriza quien tenga el permiso. */
     public function void(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
     {

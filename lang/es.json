@@ -998,5 +998,10 @@
     "Please wait a moment.": "Espera un momento.",
     "Saving…": "Guardando…",
     "Processing…": "Procesando…",
-    "Searching…": "Buscando…"
+    "Searching…": "Buscando…",
+    "Arrived at the vehicle": "Llegué donde el vehículo",
+    "Arrival": "Llegada",
+    "Rescue service": "Servicio de rescate",
+    "Rescue service amount": "Valor del servicio de rescate",
+    "It adds to what is billed to the owner in the finance report.": "Se suma a lo que se cobra al dueño en el reporte de Finanzas."
 }

@@ -5,6 +5,7 @@ namespace App\Enums;
 enum LocationActionEnum: string
 {
     case Open = 'OPEN';
+    case Arrive = 'ARRIVE';
     case Start = 'START';
     case Pause = 'PAUSE';
     case Resume = 'RESUME';
@@ -27,6 +28,7 @@ enum LocationActionEnum: string
     {
         return match ($this) {
             self::Open => __('Opening'),
+            self::Arrive => __('Arrival'),
             self::Start => __('Start'),
             self::Pause => __('Pause'),
             self::Resume => __('Resume'),

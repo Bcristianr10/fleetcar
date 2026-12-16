@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SyncOfflineOperation;
 use App\Actions\VoidActions;
 use App\Enums\ApprovalStatusEnum;
+use App\Enums\LocationActionEnum;
 use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
@@ -53,7 +54,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -65,6 +66,7 @@ class FieldController extends Controller
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
                     'site' => $order->site->value,
+                    'arrived' => $order->locationEvents->contains('action', LocationActionEnum::Arrive),
                     'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,

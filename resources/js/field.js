@@ -105,6 +105,8 @@ const openOrders = () => {
             if (line) {
                 line.quantity = Math.round((line.quantity - payload.quantity) * 1000) / 1000;
             }
+        } else if (type === 'arrive_service') {
+            order.arrived = true;
         } else if (type === 'start_service') {
             Object.assign(order, { status: 'IN_PROGRESS', started_at: at });
         } else if (type === 'pause_service') {
@@ -180,6 +182,11 @@ const renderOrders = () => {
             PAUSED: [['resume_service', 'fa-play', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
             FINISHED: [['close_service', 'fa-lock', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
         }[order.status] ?? [];
+
+        // En un rescate se registra primero dónde se encontró el vehículo.
+        if (order.site === 'ROAD' && order.status === 'OPEN' && !order.arrived) {
+            actions.unshift(['arrive_service', 'fa-location-crosshairs', 'primary']);
+        }
 
         return $('<div class="col-12 col-md-6">').append($('<div class="card bg-surface border rounded-4 h-100">').append($('<div class="card-body p-3">').append(
             $('<div class="d-flex justify-content-between gap-2 mb-2">').append(
@@ -638,7 +645,7 @@ $(document).on('click', '[data-order-action]', async function () {
     this.disabled = true;
     const payload = { order_uuid: order.uuid, vehicle_id: order.vehicle_id };
 
-    if (type === 'start_service' || type === 'resume_service') {
+    if (['arrive_service', 'start_service', 'resume_service'].includes(type)) {
         await queueWithLocation(type, payload, order);
     } else {
         await queue(type, payload, order.plate);

@@ -110,6 +110,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::CreateService => $this->open($operation),
             OfflineOperationTypeEnum::Warranty => $this->services->registerWarranty($payload, $user, $at),
             OfflineOperationTypeEnum::WarrantyRequest => $this->services->requestWarrantyWork($payload, $user, $at),
+            OfflineOperationTypeEnum::Arrive => $this->recordRoadLocation($this->order($operation), $operation, LocationActionEnum::Arrive),
             OfflineOperationTypeEnum::Start => $this->timed($operation, LocationActionEnum::Start),
             OfflineOperationTypeEnum::Pause => $this->timed($operation, LocationActionEnum::Pause),
             OfflineOperationTypeEnum::Resume => $this->timed($operation, LocationActionEnum::Resume),

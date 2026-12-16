@@ -58,7 +58,7 @@ Cola en IndexedDB (`resources/js/field.js`). Un error del servidor deja la opera
 Mientras una acción del mecánico se procesa, la pantalla queda bloqueada y dice qué hace: obtener la ubicación, procesar la foto, guardar y enviar. Si el envío tarda más de 20 s se libera y sigue de fondo (la acción ya quedó en el teléfono). La sincronización automática no bloquea.
 
 ## Operaciones (`OfflineOperationTypeEnum`)
-`odometer_reading`, `create_service`, `warranty_service`, `request_warranty_work`, `start_service`, `pause_service`, `resume_service`, `finish_service`, `close_service`, `issue_material`, `return_material`, `external_expense`, `evidence`, `delete_evidence`, `signature`, `checklist`, `request_void`, `request_purchase`, `receive_purchase`.
+`odometer_reading`, `create_service`, `warranty_service`, `request_warranty_work`, `arrive_service`, `start_service`, `pause_service`, `resume_service`, `finish_service`, `close_service`, `issue_material`, `return_material`, `external_expense`, `evidence`, `delete_evidence`, `signature`, `checklist`, `request_void`, `request_purchase`, `receive_purchase`.
 
 ## Operaciones nuevas (2026-12-11)
 `request_warranty_work`, `request_purchase` y `receive_purchase`. La orden de servicio admite el campo `site` y el cierre `delivered_to`; ambos son opcionales, para no romper operaciones pendientes en un teléfono.

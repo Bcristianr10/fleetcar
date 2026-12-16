@@ -168,6 +168,7 @@ Route::middleware('auth')->group(function (): void {
         Route::middleware('can:'.PermissionsEnum::ManageServiceOrders->value)->group(function (): void {
             Route::post('service-orders/{order}/reassign', 'reassign')->name('service-orders.reassign');
             Route::post('service-orders/{order}/void', 'void')->name('service-orders.void');
+            Route::put('service-orders/{order}/rescue-amount', 'rescueAmount')->name('service-orders.rescue-amount');
         });
     });
 

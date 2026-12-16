@@ -70,7 +70,8 @@ class FinanceReportController extends Controller
                 'vehicle' => $order->serviceRequest->vehicle->plate,
                 'owner' => $order->serviceRequest->vehicle->company->name,
                 'jobs' => $order->labors->map(fn ($labor) => $labor->jobType->name)->implode(', '),
-                'amount' => (float) ($order->real_cost ?? $order->total_cost),
+                'rescue' => (float) $order->rescue_amount,
+                'amount' => (float) ($order->real_cost ?? $order->total_cost) + (float) $order->rescue_amount,
             ]);
     }
 

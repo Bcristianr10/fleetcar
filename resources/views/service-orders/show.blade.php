@@ -45,6 +45,21 @@
             </div>
         @endif
 
+        @if ($order->billsRescue() && auth()->user()->can(\App\Enums\PermissionsEnum::ManageServiceOrders->value))
+            <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('service-orders.rescue-amount', $order) }}">
+                @csrf
+                @method('put')
+                <div class="card-body">
+                    <label class="form-label" for="rescue_amount">@lang('Rescue service amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                    <div class="input-group">
+                        <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control @error('rescue_amount') is-invalid @enderror" id="rescue_amount" name="rescue_amount" value="{{ old('rescue_amount', $order->rescue_amount) }}">
+                        <button type="submit" class="btn btn-outline-primary portal-icon-btn"><i class="fa-solid fa-floppy-disk me-1"></i>@lang('Save')</button>
+                    </div>
+                    <div class="form-text">@lang('It adds to what is billed to the owner in the finance report.')</div>
+                </div>
+            </form>
+        @endif
+
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">
