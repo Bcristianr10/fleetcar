@@ -148,12 +148,14 @@ class FieldControlActions
         $this->ensure($order->serviceOrderChecklists()->where('stage', $stage)->exists(), __('Complete the :stage checklist first.', ['stage' => $stage->label()]));
     }
 
-    /** Cuentan las fotos tomadas al final del trabajo. */
+    /** Cuentan las fotos del final del trabajo; en un rescate, todas (incluida la de antes). */
     public function ensureEvidence(ServiceOrder $order): void
     {
         $minimum = (int) SystemSetting::find('min_evidence_photos')?->value;
 
-        $this->ensure($order->evidences()->where('device_date', '>=', $order->finished_at)->count() >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
+        $counted = $order->evidences()->when($order->site !== ServiceSiteEnum::Road, fn ($query) => $query->where('device_date', '>=', $order->finished_at))->count();
+
+        $this->ensure($counted >= $minimum, __('Add at least :count photos before closing.', ['count' => $minimum]));
 
         if ($order->site === ServiceSiteEnum::Road) {
             // La de antes la exige el teléfono al finalizar; aquí, ya terminado el trabajo, no se podría tomar.

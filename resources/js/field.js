@@ -145,6 +145,9 @@ const missingChecklist = (order, stage) => snapshot?.settings?.checklist_require
 // Un rescate pide la foto de antes para finalizar y la de después para cerrar: cada una cuando aún se puede tomar.
 const missingRoadPhoto = (order, type) => (order.site === 'ROAD' && !order.evidence_types.includes(type) ? texts.needPhotoTypes.replace(':types', texts.evidenceTypes[type]) : null);
 
+// En un rescate la foto de antes también cuenta; en el taller, solo las del trabajo terminado.
+const photoCount = (order) => (order.site === 'ROAD' ? order.evidence_types.length : order.photos);
+
 const controlButtons = (order) => {
     const stage = stageOf(order);
 
@@ -162,7 +165,7 @@ const voidButtons = (order) => [
 
 const progress = (order) => [
     order.void_requested ? texts.voidRequested : null,
-    `${texts.photos}: ${order.photos}`,
+    `${texts.photos}: ${photoCount(order)}`,
     order.checklists.length ? `${texts.checklist} ✓${order.checklists.length}` : null,
     order.signatures.length ? `${texts.signature} ✓${order.signatures.length}` : null,
 ].filter(Boolean).join(' · ');
@@ -582,7 +585,7 @@ $(document).on('click', '[data-order-action]', async function () {
 
         const missing = [
             missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
-            order.photos < minimum ? texts.needPhotos.replace(':count', minimum) : null,
+            photoCount(order) < minimum ? texts.needPhotos.replace(':count', minimum) : null,
             missingRoadPhoto(order, 'AFTER'),
             snapshot?.settings?.signature_required !== '1' || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
         ].filter(Boolean);

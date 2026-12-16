@@ -29,7 +29,7 @@ Mecánico (PWA) · Conductor o representante (firma en pantalla, sin login) · S
 - **Checklist obligatorio:** no se puede iniciar sin checklist de entrada ni cerrar sin el de salida (parámetro `checklist_required`). Los puntos `required` deben tener respuesta.
 - **Firma:** una, de entrega (`CHECK_OUT`), **opcional** por defecto (parámetro `signature_required`); se guarda nombre y documento del firmante y la imagen.
 - **Costo real** (solo interno) = costo total − mano de obra de tarifa + horas netas × costo por hora del mecánico (`users.hourly_cost`).
-- **Evidencias:** mínimo configurable (`min_evidence_photos`), contadas desde que termina el trabajo (`finished_at`), con hora del dispositivo y coordenadas si hay.
+- **Evidencias:** mínimo configurable (`min_evidence_photos`), contadas desde que termina el trabajo (`finished_at`; en un rescate cuentan todas, incluida la de antes), con hora del dispositivo y coordenadas si hay.
 - **Tiempo neto** = (fin − inicio) − Σ pausas. Se compara con `estimated_minutes` y alimenta indicadores.
 - **Costo total** = mano de obra + materiales − devoluciones.
 - La ubicación **no bloquea** (flujo 6); solo advierte y registra.
