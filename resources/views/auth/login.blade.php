@@ -10,7 +10,7 @@
             <div class="login-card">
                 <div class="px-3 px-sm-4 pt-4 text-center">
                     <a href="{{ url('/') }}" class="d-flex flex-column align-items-center gap-2" aria-label="{{ config('app.name') }}">
-                        <span class="login-symbol d-none d-lg-flex">@include('partials.logos', ['set' => 'symbols'])</span>
+                        <span class="login-symbol d-flex">@include('partials.logos', ['set' => 'symbols'])</span>
                         <span class="login-wordmark d-flex">@include('partials.logos', ['set' => 'wordmarks'])</span>
                     </a>
                     <h1 class="login-title mt-3 mb-0">@lang('Welcome to :app', ['app' => config('app.name')])</h1>
