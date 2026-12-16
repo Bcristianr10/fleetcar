@@ -69,7 +69,7 @@ const openOrders = () => {
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, alerts_outside_area: !(snapshot?.job_types ?? []).some((job) => payload.job_type_ids.includes(job.id) && job.alerts_outside_area === false), evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => payload.job_type_ids.includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -986,7 +986,7 @@ const queueWithLocation = async (type, payload, order) => {
     const maximum = Number(snapshot.settings?.gps_max_accuracy_m || 0);
     const send = (comment = null) => queue(type, { ...payload, location, comment }, order.plate);
 
-    if (location && order.site !== 'ROAD' && workshop?.requires_location && workshop.latitude !== null && (!maximum || location.accuracy <= maximum)) {
+    if (location && order.site !== 'ROAD' && order.alerts_outside_area !== false && workshop?.requires_location && workshop.latitude !== null && (!maximum || location.accuracy <= maximum)) {
         const distance = distanceTo(workshop, location);
 
         if (distance > workshop.radius_meters + workshop.tolerance_meters) {

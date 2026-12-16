@@ -133,7 +133,7 @@ class FieldControlActions
             'server_date' => now(),
         ]);
 
-        if ($result === LocationResultEnum::Outside) {
+        if ($result === LocationResultEnum::Outside && $order->alertsOutsideArea()) {
             $this->alertOutside($order, $user, $action);
         }
     }

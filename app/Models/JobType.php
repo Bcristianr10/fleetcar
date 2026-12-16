@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'flat_rate', 'estimated_duration_minutes'])]
+#[Fillable(['name', 'flat_rate', 'estimated_duration_minutes', 'alerts_outside_area'])]
 class JobType extends Model
 {
     /** @use HasFactory<JobTypeFactory> */
@@ -18,11 +18,14 @@ class JobType extends Model
 
     public $timestamps = false;
 
+    protected $attributes = ['alerts_outside_area' => true];
+
     protected function casts(): array
     {
         return [
             'flat_rate' => 'decimal:2',
             'estimated_duration_minutes' => 'integer',
+            'alerts_outside_area' => 'boolean',
         ];
     }
 

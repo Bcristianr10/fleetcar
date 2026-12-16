@@ -75,6 +75,12 @@ class ServiceOrder extends Model
         return $this->hasMany(Pause::class, 'service_order_id');
     }
 
+    /** Basta un trabajo que se hace fuera del taller (p. ej. un rescate) para no avisar. */
+    public function alertsOutsideArea(): bool
+    {
+        return ! $this->labors()->whereRelation('jobType', 'alerts_outside_area', false)->exists();
+    }
+
     public function labors(): HasMany
     {
         return $this->hasMany(ServiceOrderLabor::class, 'service_order_id');
