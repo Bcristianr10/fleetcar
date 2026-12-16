@@ -14,8 +14,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Finance report'), 'subtitle' => __('What is owed and what comes in, for the month-end cut-off.')]
-            + ($tab !== 'summary' ? ['actionUrl' => route('finance.export', request()->query()), 'actionLabel' => __('Export CSV'), 'actionIcon' => 'fa-file-csv', 'actionModal' => false, 'actionOutline' => true] : []))
+        @include('partials.page-header', ['title' => __('Finance report'), 'subtitle' => __('What is owed and what comes in, for the month-end cut-off.')])
 
         <ul class="nav nav-underline mb-3">
             @foreach ($tabs as $key => [$icon, $text, $count])

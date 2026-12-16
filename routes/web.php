@@ -79,7 +79,6 @@ Route::middleware('auth')->group(function (): void {
     });
     Route::middleware($can(PermissionsEnum::ViewFinanceReport))->controller(FinanceReportController::class)->group(function (): void {
         Route::get('finance', 'index')->name('finance.index');
-        Route::get('finance/export', 'export')->name('finance.export');
     });
     Route::get('rotation', InventoryAnalyticsController::class)->middleware($can(PermissionsEnum::ViewInventoryAnalytics))->name('analytics.index');
     Route::get('inventory', InventoryController::class)->middleware($can(PermissionsEnum::ViewInventory))->name('inventory.index');

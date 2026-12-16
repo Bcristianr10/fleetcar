@@ -15,7 +15,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Conciliación del corte mensual: lo que se debe (compras a crédito, para qué equipo eran y dónde se usaron)
@@ -48,41 +47,6 @@ class FinanceReportController extends Controller
             ],
             'suppliers' => Supplier::orderBy('name')->pluck('name', 'id'),
         ]);
-    }
-
-    public function export(Request $request): StreamedResponse
-    {
-        $month = $this->month($request);
-        $tab = in_array($request->query('tab'), ['external', 'rentals'], true) ? $request->query('tab') : 'credit';
-
-        [$header, $lines] = match ($tab) {
-            'external' => [
-                [__('Date'), __('Service order'), __('Vehicle'), __('Owner'), __('Job'), __('Amount')],
-                $this->externalMaintenance($request, $month)->map(fn (array $row): array => [$row['date'], $row['order'], $row['vehicle'], $row['owner'], $row['jobs'], $row['amount']]),
-            ],
-            'rentals' => [
-                [__('Date'), __('Vehicle'), __('Borrower'), __('Loan type'), __('Status'), __('Amount')],
-                $this->rentals($request, $month)->map(fn (array $row): array => [$row['date'], $row['vehicle'], $row['borrower'], $row['type'], $row['status'], $row['amount']]),
-            ],
-            default => [
-                [__('Supplier'), __('Date'), __('Invoice or container number'), __('Purchase order'), __('Item'), __('Quantity'), __('Unit cost'), __('Total'), __('Destination'), __('Used on'), __('Still in stock')],
-                $this->rows($request, $month)->map(fn (array $row): array => [$row['supplier'], $row['date'], $row['reference'], $row['order'], $row['item'], $row['quantity'], $row['unit_cost'], $row['total'], $row['destination'], $row['used'], $row['stock']]),
-            ],
-        };
-
-        return response()->streamDownload(function () use ($header, $lines): void {
-            // El BOM hace que Excel lea bien los acentos.
-            echo "\xEF\xBB\xBF";
-            $output = fopen('php://output', 'w');
-            $line = fn (array $values) => fputcsv($output, array_map(fn (mixed $value): mixed => is_string($value) && preg_match('/^[=+\-@]/', $value) === 1 ? "'{$value}" : $value, $values), ';', '"', '');
-            $line($header);
-
-            foreach ($lines as $values) {
-                $line($values);
-            }
-
-            fclose($output);
-        }, "finance-{$tab}-{$month->format('Y-m')}.csv", ['Content-Type' => 'text/csv']);
     }
 
     /**
