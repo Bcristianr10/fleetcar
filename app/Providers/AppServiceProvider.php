@@ -33,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Role::class, RolePolicy::class);
         Gate::define('administer', fn (User $user): bool => $user->isAdmin());
+        // Los registros del sistema tienen datos sensibles: solo el administrador.
+        Gate::define('viewLogViewer', fn (User $user): bool => $user->isAdmin());
 
         // Un usuario desactivado no entra, aunque su llave sea válida.
         Passkeys::authorizeLoginUsing(function (Request $request, User $user): bool {

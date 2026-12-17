@@ -1020,5 +1020,7 @@
     "The text could not be read. Type the plate or code.": "No se pudo leer el texto. Escribe la placa o el código.",
     "Search by plate or code": "Buscar por placa o código",
     "Door code": "Código de puerta",
-    "Code painted on the side doors. It can be used to search for the vehicle.": "Código pintado en las puertas laterales. Sirve para buscar el vehículo."
+    "Code painted on the side doors. It can be used to search for the vehicle.": "Código pintado en las puertas laterales. Sirve para buscar el vehículo.",
+    "System logs": "Registros del sistema",
+    "Errors and system messages.": "Errores y mensajes del sistema."
 }
