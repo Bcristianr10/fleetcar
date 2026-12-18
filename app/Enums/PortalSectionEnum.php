@@ -56,6 +56,7 @@ enum PortalSectionEnum: string
     case Roles = 'roles';
     case Permissions = 'permissions';
     case Settings = 'settings';
+    case LogViewer = 'log-viewer';
     // Fuera del menú: se abren desde la campana.
     case Notifications = 'notifications';
 
@@ -94,6 +95,7 @@ enum PortalSectionEnum: string
             self::Roles => __('Roles'),
             self::Permissions => __('Permissions'),
             self::Settings => __('System settings'),
+            self::LogViewer => __('System logs'),
             self::Vehicles => __('Vehicles'),
             self::Maintenance => __('Maintenance'),
             self::AssetLoans => __('Loans'),
@@ -137,6 +139,7 @@ enum PortalSectionEnum: string
             self::Roles => 'fa-user-shield',
             self::Permissions => 'fa-key',
             self::Settings => 'fa-sliders',
+            self::LogViewer => 'fa-file-lines',
             self::Vehicles => 'fa-truck',
             self::Maintenance => 'fa-calendar-days',
             self::AssetLoans => 'fa-people-carry-box',
@@ -151,7 +154,7 @@ enum PortalSectionEnum: string
             self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance, self::Analytics => PortalGroupEnum::Purchasing,
             self::Suppliers, self::Items, self::ItemCategories, self::Companies, self::Workshops, self::JobTypes, self::EngineTypes, self::LoanTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
-            self::Users, self::Roles, self::Permissions, self::Settings, self::InitialLoad => PortalGroupEnum::Administration,
+            self::Users, self::Roles, self::Permissions, self::Settings, self::LogViewer, self::InitialLoad => PortalGroupEnum::Administration,
             self::Vehicles, self::Maintenance, self::AssetLoans => PortalGroupEnum::Fleet,
             default => null,
         };
@@ -193,6 +196,7 @@ enum PortalSectionEnum: string
             self::Roles => __('Groups of permissions.'),
             self::Permissions => __('What each role can do.'),
             self::Settings => __('Limits, currency and general rules.'),
+            self::LogViewer => __('Errors and system messages.'),
             default => '',
         };
     }
@@ -231,7 +235,7 @@ enum PortalSectionEnum: string
             self::Checklists => PermissionsEnum::ManageChecklists,
             self::Users => PermissionsEnum::ViewUsers,
             // Solo para el administrador.
-            self::ActivityLog, self::AlertTypes, self::NotificationTemplates, self::Roles, self::Permissions, self::Settings, self::InitialLoad => null,
+            self::ActivityLog, self::AlertTypes, self::NotificationTemplates, self::Roles, self::Permissions, self::Settings, self::LogViewer, self::InitialLoad => null,
         };
     }
 
