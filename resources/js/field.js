@@ -900,7 +900,7 @@ const availableStock = (order) => (snapshot?.stock ?? [])
             .reduce((total, operation) => total - operation.payload.quantity, Number(stock.quantity)),
     }))
     // Los vencidos se pueden usar, pero van al final y marcados.
-    .sort((a, b) => isExpired(a) - isExpired(b) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999'));
+    .sort((a, b) => isExpired(a) - isExpired(b) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999') || a.batch_id - b.batch_id);
 
 let refreshMaterial = () => {};
 
