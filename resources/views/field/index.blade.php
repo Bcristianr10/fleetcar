@@ -181,7 +181,6 @@
                     </div>
 
                     <fieldset data-internal>
-                        <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>
                         <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
                         <label class="form-check portal-icon-btn d-flex align-items-center gap-2 mb-3 ps-0">

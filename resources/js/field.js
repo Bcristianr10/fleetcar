@@ -1269,11 +1269,6 @@ $('[data-saved-photos]').on('click', '[data-delete-photo]', async function () {
 
 $('[data-all-ok]').on('click', () => $('[data-points] input[value="OK"]').prop('checked', true));
 
-$('[data-job-search]').on('input', function () {
-    const term = this.value.trim().toLowerCase();
-    $(this.form).find('[data-jobs] label').each((index, label) => $(label).toggleClass('d-none', !label.textContent.toLowerCase().includes(term)));
-}).on('keydown', (event) => event.key === 'Enter' && event.preventDefault());
-
 $('[data-checklist-form]').on('submit', function (event) {
     event.preventDefault();
     submitControl(this, 'checklist', 'checklist', (order) => ({
