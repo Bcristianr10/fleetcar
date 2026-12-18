@@ -1022,5 +1022,18 @@
     "Door code": "Código de puerta",
     "Code painted on the side doors. It can be used to search for the vehicle.": "Código pintado en las puertas laterales. Sirve para buscar el vehículo.",
     "System logs": "Registros del sistema",
-    "Errors and system messages.": "Errores y mensajes del sistema."
+    "Errors and system messages.": "Errores y mensajes del sistema.",
+    "Associate chassis and generator": "Asociar chasis y generador",
+    "Separate chassis and generator": "Separar chasis y generador",
+    "Equipment": "Equipo",
+    "There is no equipment available for this action.": "No hay equipos disponibles para esta acción.",
+    ":plate is already mounted on a chassis.": ":plate ya está montado en un chasis.",
+    ":plate already carries a generator.": ":plate ya lleva un generador.",
+    ":generator is not mounted on :chassis.": ":generator no está montado en :chassis.",
+    "Only chassis and generators can be associated.": "Solo se pueden asociar chasis y generadores.",
+    "Choose the equipment to associate.": "Elige el equipo a asociar.",
+    "A generator can only be associated with a chassis.": "Un generador solo se asocia con un chasis.",
+    "Mounted on chassis": "Montado en el chasis",
+    "Carries generator": "Lleva el generador",
+    "Leave empty to separate it. Orders can also associate or separate them.": "Déjalo vacío para separarlos. También se pueden asociar o separar con una orden de servicio."
 }

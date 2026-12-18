@@ -39,7 +39,7 @@ class PastServiceController extends Controller
                 }
             }],
             'mechanic_id' => ['required', Rule::in(User::role(RolesEnum::Mechanic->value)->pluck('id'))],
-            'type' => ['required', Rule::enum(ServiceRequestTypeEnum::class)],
+            'type' => ['required', Rule::enum(ServiceRequestTypeEnum::class)->except([ServiceRequestTypeEnum::Attach, ServiceRequestTypeEnum::Detach])],
             'date' => ['required', 'date_format:Y-m-d', 'before:today'],
             'km' => [Rule::requiredIf($vehicle && $vehicle->meter_type !== MeterTypeEnum::None), 'nullable', 'integer', 'min:0', 'max:4000000000'],
             'job_type_ids' => ['required', 'array', 'min:1'],

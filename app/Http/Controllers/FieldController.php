@@ -111,7 +111,7 @@ class FieldController extends Controller
                     ]),
                 ]),
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
-                ->select(['id', 'company_id', 'plate', 'unit_code', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
+                ->select(['id', 'company_id', 'plate', 'unit_code', 'mounted_on_id', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
                 ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
                 ->with(['warrantyApprovals' => fn ($query) => $query->whereNull('service_request_id')->where('status', '!=', ApprovalStatusEnum::Rejected)])
                 ->get()->map(fn (Vehicle $vehicle): array => [

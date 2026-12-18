@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['vehicle_id', 'mechanic_id', 'type', 'mileage', 'under_warranty', 'date', 'is_retroactive', 'recorded_by_id', 'maintenance_plan_id'])]
+#[Fillable(['vehicle_id', 'mechanic_id', 'type', 'mileage', 'under_warranty', 'date', 'is_retroactive', 'recorded_by_id', 'maintenance_plan_id', 'linked_vehicle_id'])]
 class ServiceRequest extends Model
 {
     /** @use HasFactory<ServiceRequestFactory> */
@@ -47,6 +47,12 @@ class ServiceRequest extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    /** Equipo que se asocia o se separa del de la orden. */
+    public function linkedVehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class, 'linked_vehicle_id');
     }
 
     public function mechanic(): BelongsTo

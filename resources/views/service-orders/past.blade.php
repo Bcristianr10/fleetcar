@@ -18,7 +18,7 @@
                         </select>
                         @error('vehicle_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
-                    @foreach (['workshop_id' => [__('Workshop'), $workshops], 'mechanic_id' => [__('Mechanic'), $mechanics], 'type' => [__('Type'), collect(\App\Enums\ServiceRequestTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()])]] as $name => [$label, $options])
+                    @foreach (['workshop_id' => [__('Workshop'), $workshops], 'mechanic_id' => [__('Mechanic'), $mechanics], 'type' => [__('Type'), collect(\App\Enums\ServiceRequestTypeEnum::cases())->reject->isLink()->mapWithKeys(fn ($type) => [$type->value => $type->label()])]] as $name => [$label, $options])
                         <div class="col-12 col-lg-6">
                             <label class="form-label" for="{{ $name }}">{{ $label }}</label>
                             <select class="form-select @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}" required>
