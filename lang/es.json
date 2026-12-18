@@ -1040,5 +1040,6 @@
     "Associate chassis": "Asociar chasis",
     "Separate chassis": "Separar chasis",
     "Search item": "Buscar repuesto",
-    ":count batch|:count batches": ":count lote|:count lotes"
+    ":count batch|:count batches": ":count lote|:count lotes",
+    "Batches": "Lotes"
 }
