@@ -1038,5 +1038,7 @@
     "Associate generator": "Asociar generador",
     "Separate generator": "Separar generador",
     "Associate chassis": "Asociar chasis",
-    "Separate chassis": "Separar chasis"
+    "Separate chassis": "Separar chasis",
+    "Search item": "Buscar repuesto",
+    ":count batch|:count batches": ":count lote|:count lotes"
 }
