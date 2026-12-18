@@ -53,6 +53,14 @@
         'finishConfirm' => __('Finish this repair?'),
         'estimated' => __('Estimated: :minutes min'),
         'selectJob' => __('Select at least one job.'),
+        'ATTACH_GENERATOR' => __('Associate generator'),
+        'DETACH_GENERATOR' => __('Separate generator'),
+        'ATTACH_CHASSIS' => __('Associate chassis'),
+        'DETACH_CHASSIS' => __('Separate chassis'),
+        'ATTACH_GENERATOR' => __('Associate generator'),
+        'DETACH_GENERATOR' => __('Separate generator'),
+        'ATTACH_CHASSIS' => __('Associate chassis'),
+        'DETACH_CHASSIS' => __('Separate chassis'),
         'linkNone' => __('There is no equipment available for this action.'),
         'types' => collect(\App\Enums\OfflineOperationTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'orderStatuses' => collect(\App\Enums\ServiceOrderStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->put('FINISHED', __('Finished')),
@@ -173,7 +181,6 @@
                     </div>
 
                     <fieldset data-internal>
-                        <input type="search" class="form-control mb-2" placeholder="@lang('Search job')" aria-label="@lang('Search job')" data-job-search>
                         <label class="form-label" for="service-workshop">@lang('Workshop')</label>
                         <select class="form-select mb-3" id="service-workshop" name="workshop_id" required></select>
                         <label class="form-check portal-icon-btn d-flex align-items-center gap-2 mb-3 ps-0">

@@ -596,7 +596,6 @@
     "Other reason": "Otro motivo",
     "Mark everything OK": "Marcar todo bien",
     "Preview": "Vista previa",
-    "Search job": "Buscar trabajo",
     "Recent vehicles": "Vehículos recientes",
     "Discard photo": "Descartar foto",
     "Open order": "Orden abierta",
@@ -1035,5 +1034,9 @@
     "A generator can only be associated with a chassis.": "Un generador solo se asocia con un chasis.",
     "Mounted on chassis": "Montado en el chasis",
     "Carries generator": "Lleva el generador",
-    "Leave empty to separate it. Orders can also associate or separate them.": "Déjalo vacío para separarlos. También se pueden asociar o separar con una orden de servicio."
+    "Leave empty to separate it. Orders can also associate or separate them.": "Déjalo vacío para separarlos. También se pueden asociar o separar con una orden de servicio.",
+    "Associate generator": "Asociar generador",
+    "Separate generator": "Separar generador",
+    "Associate chassis": "Asociar chasis",
+    "Separate chassis": "Separar chasis"
 }
