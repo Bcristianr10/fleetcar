@@ -627,3 +627,8 @@ $fleet-tints: (
         width: 1.8rem;
     }
 }
+
+// Filas que se abren al tocarlas.
+.portal-clickable {
+    cursor: pointer;
+}
