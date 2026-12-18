@@ -8,11 +8,12 @@
     {{-- Antes de pintar, para evitar el destello claro. Clave propia: Filament usa "theme". --}}
     <script>
         (() => {
-            const saved = localStorage.getItem('portal-theme');
+            const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+            const saved = read('portal-theme');
             const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.dataset.bsTheme = saved === 'light' || saved === 'dark' ? saved : (prefersDark ? 'dark' : 'light');
             document.querySelector('meta[name="color-scheme"]').content = document.documentElement.dataset.bsTheme === 'dark' ? 'dark' : 'only light';
-            document.documentElement.classList.toggle('portal-sidebar-collapsed', localStorage.getItem('portal-sidebar') === 'collapsed');
+            document.documentElement.classList.toggle('portal-sidebar-collapsed', read('portal-sidebar') === 'collapsed');
         })();
     </script>
     @head

@@ -1,6 +1,7 @@
 import * as bootstrap from 'bootstrap';
 window.bootstrap = bootstrap;
 import jQuery from 'jquery';
+import { storage } from './storage';
 window.$ = jQuery;
 window.jQuery = jQuery;
 
@@ -55,7 +56,7 @@ jQuery(() => {
 // Tema claro, oscuro o automático de la parte pública.
 const themeKey = 'portal-theme';
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
-const savedTheme = () => localStorage.getItem(themeKey) ?? 'auto';
+const savedTheme = () => storage.get(themeKey) ?? 'auto';
 
 const applyTheme = () => {
     const theme = savedTheme();
@@ -73,7 +74,7 @@ const applyTheme = () => {
 };
 
 jQuery(document).on('click', '[data-theme-value]', function () {
-    localStorage.setItem(themeKey, this.dataset.themeValue);
+    storage.set(themeKey, this.dataset.themeValue);
     applyTheme();
 });
 
@@ -84,7 +85,7 @@ applyTheme();
 // Panel lateral de escritorio: recuerda si está contraído.
 jQuery(document).on('click', '[data-sidebar-toggle]', () => {
     const collapsed = document.documentElement.classList.toggle('portal-sidebar-collapsed');
-    localStorage.setItem('portal-sidebar', collapsed ? 'collapsed' : 'expanded');
+    storage.set('portal-sidebar', collapsed ? 'collapsed' : 'expanded');
 });
 
 // Selección múltiple con buscador: lo elegido pasa a etiquetas con una x para quitarlo.

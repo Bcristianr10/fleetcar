@@ -1,4 +1,5 @@
 // Notificaciones push del navegador (en iPhone requiere la app instalada en la pantalla de inicio).
+import { storage } from './storage';
 const $ = window.jQuery;
 const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
@@ -60,7 +61,7 @@ $(document)
             const subscription = await within(registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(data.key) }));
             step = 'server';
             await within(send(data, 'POST', subscription.toJSON()));
-            localStorage.setItem('push-user', data.user);
+            storage.set('push-user', data.user);
         } catch (exception) {
             // El paso y el error permiten saber qué falló sin conectar el teléfono a un computador.
             const unanswered = step === 'permission' && exception.name === 'TimeoutError';
@@ -83,7 +84,7 @@ $(document)
             }
         });
 
-        localStorage.removeItem('push-user');
+        storage.remove('push-user');
         paint();
     })
     .on('shown.bs.modal', paint);
@@ -93,6 +94,6 @@ paint();
 // Al cerrar sesión el servidor olvida el dispositivo; si vuelve el mismo usuario se registra de nuevo.
 const sync = $('[data-push-sync]')[0]?.dataset;
 
-if (supported && sync && localStorage.getItem('push-user') === sync.user && Notification.permission === 'granted') {
+if (supported && sync && storage.get('push-user') === sync.user && Notification.permission === 'granted') {
     current().then((subscription) => subscription && send(sync, 'POST', subscription.toJSON())).catch(() => {});
 }
