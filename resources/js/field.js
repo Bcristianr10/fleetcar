@@ -73,7 +73,7 @@ const openOrders = () => {
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
             orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
-                .filter((job) => payload.job_type_ids.includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
+                .filter((job) => (payload.job_type_ids ?? []).includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
         const order = orders.get(payload.order_uuid);
@@ -520,6 +520,32 @@ const toggleBranch = () => {
     form.find('[data-internal]').toggleClass('d-none', !internal).prop('disabled', !internal);
 };
 
+const linkTypes = ['ATTACH', 'DETACH'];
+
+// Chasis y generador: con quién se asocia, o de quién se separa.
+const linkCandidates = (vehicle, type) => {
+    const other = { GENERATOR: 'CHASSIS', CHASSIS: 'GENERATOR' }[vehicle.category];
+    const mounted = (item) => (item.category === 'GENERATOR' ? item.mounted_on_id !== null : snapshot.vehicles.some((unit) => unit.mounted_on_id === item.id));
+    const paired = (item) => (vehicle.category === 'GENERATOR' ? vehicle.mounted_on_id === item.id : item.mounted_on_id === vehicle.id);
+
+    return snapshot.vehicles.filter((item) => item.category === other && (type === 'ATTACH' ? !mounted(item) && !mounted(vehicle) : paired(item)));
+};
+
+const toggleLink = () => {
+    const form = $('[data-service-form]');
+    const type = form.find('[name="type"]').val();
+    const box = form.find('[data-link-box]');
+    const select = box.find('select');
+    const isLink = linkTypes.includes(type);
+
+    box.toggleClass('d-none', !isLink);
+    select.prop('disabled', !isLink).empty();
+
+    if (isLink) {
+        select.append(linkCandidates(findVehicle(form.find('[name="vehicle_id"]').val()), type).map((item) => $('<option>').val(item.id).text(item.plate)));
+    }
+};
+
 app.on('click', '[data-service]', function () {
     const vehicle = findVehicle(this.dataset.service);
     const form = openVehicleForm('#service-modal', vehicle);
@@ -535,9 +561,10 @@ app.on('click', '[data-service]', function () {
     )));
     form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
     toggleBranch();
+    toggleLink();
 });
 
-$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
+$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '[name="type"]', toggleLink).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
     event.preventDefault();
 
     const values = new FormData(this);
@@ -562,8 +589,18 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '
             Object.assign(payload, { site: 'ROAD', location: await currentLocation() });
         }
 
-        if (!payload.job_type_ids.length || !payload.workshop_id) {
+        if (linkTypes.includes(payload.type)) {
+            payload.linked_vehicle_id = Number(values.get('linked_vehicle_id'));
+        }
+
+        if (!payload.workshop_id || (!payload.job_type_ids.length && !linkTypes.includes(payload.type))) {
             $(this).find('[data-service-error]').text(payload.workshop_id ? texts.selectJob : texts.noWorkshop).removeClass('d-none');
+
+            return;
+        }
+
+        if (linkTypes.includes(payload.type) && !payload.linked_vehicle_id) {
+            $(this).find('[data-service-error]').text(texts.linkNone).removeClass('d-none');
 
             return;
         }

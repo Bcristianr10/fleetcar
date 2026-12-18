@@ -39,14 +39,16 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance, private AssetLinkActions $links) {}
 
     /** Orden interna: sin garantía vigente, o con la aprobación de un supervisor. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
     {
+        $isLink = ServiceRequestTypeEnum::tryFrom((string) ($payload['type'] ?? ''))?->isLink() ?? false;
         $data = $this->validate($payload, [
             'workshop_id' => ['required', 'integer'],
-            'job_type_ids' => ['required', 'array', 'min:1'],
+            'linked_vehicle_id' => [$isLink ? 'required' : 'nullable', 'integer', 'exists:vehicles,id'],
+            'job_type_ids' => $isLink ? ['nullable', 'array'] : ['required', 'array', 'min:1'],
             'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
             'site' => ['nullable', Rule::enum(ServiceSiteEnum::class)],
         ]);
@@ -65,7 +67,13 @@ class ServiceActions
             __('The vehicle already has an open service order.'),
         );
 
-        $jobTypes = JobType::findMany($data['job_type_ids']);
+        if ($isLink) {
+            $linked = Vehicle::findOrFail($data['linked_vehicle_id']);
+            [$generator, $chassis] = $this->links->orderPair($vehicle, $linked);
+            $data['type'] === ServiceRequestTypeEnum::Attach->value ? $this->links->ensureCanAttach($generator, $chassis) : $this->links->ensureCanDetach($generator, $chassis);
+        }
+
+        $jobTypes = JobType::findMany($data['job_type_ids'] ?? []);
 
         $request = $this->createRequest($data, $vehicle, $mechanic, $at, $underWarranty);
         $approval?->update(['service_request_id' => $request->id]);
@@ -254,6 +262,7 @@ class ServiceActions
         $this->control->ensureEvidence($order);
         $this->control->ensureSignature($order);
         $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
+        $this->links->apply($order->serviceRequest);
         $order->update(['status' => ServiceOrderStatusEnum::Closed, 'delivered_to' => $data['delivered_to'] ?? null]);
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
@@ -357,6 +366,7 @@ class ServiceActions
             'mileage' => $data['km'],
             'under_warranty' => $underWarranty,
             'date' => $at,
+            'linked_vehicle_id' => ServiceRequestTypeEnum::from($data['type'])->isLink() ? ($data['linked_vehicle_id'] ?? null) : null,
         ]);
     }
 

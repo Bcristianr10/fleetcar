@@ -27,6 +27,7 @@ use App\Models\LoanType;
 use App\Models\JobType;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Actions\AssetLinkActions;
 use App\Models\Vehicle;
 use App\Models\Workshop;
 use App\Models\ServiceRequest;
@@ -43,6 +44,8 @@ use Illuminate\View\View;
 /** CRUD común de los catálogos. Solo se elimina lo que no se ha usado. */
 class CatalogController extends Controller
 {
+    public function __construct(private AssetLinkActions $links) {}
+
     public function index(Request $request): View
     {
         [$model, $section] = $this->catalog($request);
@@ -50,7 +53,7 @@ class CatalogController extends Controller
         return view('catalogs.index', [
             'section' => $section,
             'records' => $section === PortalSectionEnum::Vehicles
-                ? Vehicle::with('engineType')->ofCategory($request->query('category'))->orderBy('plate')->get()
+                ? Vehicle::with(['engineType', 'mountedOn', 'mountedUnit'])->ofCategory($request->query('category'))->orderBy('plate')->get()
                 : $model::query()->orderBy('name')->get(),
             // Vehículos con una orden sin cerrar.
             'openOrders' => $section === PortalSectionEnum::Vehicles
@@ -170,9 +173,14 @@ class CatalogController extends Controller
             $isNew = ! $record->exists;
             $old = $isNew ? null : $record->attributesToArray();
 
-            $record->fill($fields->whereNotIn('type', ['multiple', 'rows'])->map(fn (array $field, string $name) => $field['type'] === 'checkbox' ? $request->boolean($name) : ($data[$name] ?? null))->all())->save();
+            $record->fill($fields->except(['mounted_on_id', 'mounted_unit_id'])->whereNotIn('type', ['multiple', 'rows'])->map(fn (array $field, string $name) => $field['type'] === 'checkbox' ? $request->boolean($name) : ($data[$name] ?? null))->all())->save();
 
             $fields->where('type', 'multiple')->each(fn (array $field, string $name) => $record->{$name}()->sync($data[$name] ?? []));
+
+            if ($record instanceof Vehicle) {
+                $field = $record->category === AssetCategoryEnum::Chassis ? 'mounted_unit_id' : 'mounted_on_id';
+                $this->links->assign($record->load('mountedOn', 'mountedUnit'), (int) ($data[$field] ?? 0) ?: null, $field);
+            }
 
             if ($record instanceof ChecklistTemplate) {
                 $this->syncPoints($record, $data['points']);
@@ -260,6 +268,8 @@ class CatalogController extends Controller
                 'category' => $field(__('Category'), 'select', ['required', Rule::enum(AssetCategoryEnum::class)], ['' => '—'] + AssetCategoryEnum::options()),
                 'meter_type' => $field(__('Meter'), 'select', ['required', Rule::enum(MeterTypeEnum::class)], ['' => __('According to the category')] + MeterTypeEnum::options()),
                 'engine_type_id' => [...$field(__('Engine type'), 'select', ['nullable', 'exists:engine_types,id'], ['' => '—'] + EngineType::where('active', true)->orWhere('id', $record->engine_type_id)->orderBy('name')->pluck('name', 'id')->all()), 'showIf' => ['category', AssetCategoryEnum::Tractor->value]],
+                'mounted_on_id' => [...$field(__('Mounted on chassis'), 'select', ['nullable', 'exists:vehicles,id'], ['' => '—'] + Vehicle::where('category', AssetCategoryEnum::Chassis)->where(fn ($query) => $query->whereDoesntHave('mountedUnit')->orWhere('id', $record->mounted_on_id))->orderBy('plate')->pluck('plate', 'id')->all(), __('Leave empty to separate it. Orders can also associate or separate them.')), 'showIf' => ['category', AssetCategoryEnum::Generator->value]],
+                'mounted_unit_id' => [...$field(__('Carries generator'), 'select', ['nullable', 'exists:vehicles,id'], ['' => '—'] + Vehicle::where('category', AssetCategoryEnum::Generator)->where(fn ($query) => $query->whereNull('mounted_on_id')->orWhere('mounted_on_id', $record->getKey()))->orderBy('plate')->pluck('plate', 'id')->all(), __('Leave empty to separate it. Orders can also associate or separate them.')), 'showIf' => ['category', AssetCategoryEnum::Chassis->value]],
                 'unit_code' => $field(__('Door code'), 'text', ['nullable', 'string', 'max:20'], null, __('Code painted on the side doors. It can be used to search for the vehicle.')),
                 'chassis_number' => $field(__('Chassis number'), 'text', ['nullable', 'string', 'max:20']),
                 'color' => $field(__('Illustration color'), 'color', ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/']),

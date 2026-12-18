@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership', 'unit_code'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'chassis_number', 'color', 'ownership', 'unit_code', 'mounted_on_id'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -63,9 +65,18 @@ class Vehicle extends Model
             if ($vehicle->category !== AssetCategoryEnum::Tractor) {
                 $vehicle->engine_type_id = null;
             }
+
+            // Solo un generador va montado sobre un chasis.
+            if ($vehicle->category !== AssetCategoryEnum::Generator) {
+                $vehicle->mounted_on_id = null;
+            }
         });
 
         static::saved(function (self $vehicle): void {
+            if ($vehicle->wasChanged('category') && $vehicle->category !== AssetCategoryEnum::Chassis) {
+                $vehicle->mountedUnit()->update(['mounted_on_id' => null]);
+            }
+
             if ($vehicle->wasRecentlyCreated || $vehicle->wasChanged('category')) {
                 app(MaintenanceSchedule::class)->syncVehicle($vehicle);
             }
@@ -75,6 +86,23 @@ class Vehicle extends Model
     public function engineType(): BelongsTo
     {
         return $this->belongsTo(EngineType::class, 'engine_type_id');
+    }
+
+    /** Chasis sobre el que va montado este generador. */
+    public function mountedOn(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'mounted_on_id');
+    }
+
+    /** Generador que lleva este chasis. */
+    public function mountedUnit(): HasOne
+    {
+        return $this->hasOne(self::class, 'mounted_on_id');
+    }
+
+    protected function mountedUnitId(): Attribute
+    {
+        return Attribute::get(fn (): ?int => $this->mountedUnit?->id);
     }
 
     public function maintenancePlans(): HasMany

@@ -53,6 +53,7 @@
         'finishConfirm' => __('Finish this repair?'),
         'estimated' => __('Estimated: :minutes min'),
         'selectJob' => __('Select at least one job.'),
+        'linkNone' => __('There is no equipment available for this action.'),
         'types' => collect(\App\Enums\OfflineOperationTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
         'orderStatuses' => collect(\App\Enums\ServiceOrderStatusEnum::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->put('FINISHED', __('Finished')),
         'pending' => __('Pending'),
@@ -157,6 +158,10 @@
                             <option value="{{ $type->value }}">{{ $type->label() }}</option>
                         @endforeach
                     </select>
+                    <div class="d-none mb-3" data-link-box>
+                        <label class="form-label" for="service-linked">@lang('Equipment')</label>
+                        <select class="form-select" id="service-linked" name="linked_vehicle_id" disabled></select>
+                    </div>
                     <div data-meter>
                     <label class="form-label" for="service-km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>

@@ -46,6 +46,8 @@
                                             @if ($record->ownership === \App\Enums\OwnershipEnum::External)
                                                 <span class="badge rounded-pill bg-info-subtle text-info-emphasis"><i class="fa-solid fa-handshake me-1"></i>{{ $record->ownership->label() }}</span>
                                             @endif
+                                            @if ($record->mountedOn) · <i class="fa-solid fa-link me-1"></i>{{ $record->mountedOn->plate }} @endif
+                                            @if ($record->mountedUnit) · <i class="fa-solid fa-link me-1"></i>{{ $record->mountedUnit->plate }} @endif
                                             @if ($record->chassis_number) · {{ __('Chassis number') }} {{ $record->chassis_number }} @endif
                                             <span class="badge rounded-pill {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">
                                                 <i class="fa-solid {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->operational_status->label() }}
