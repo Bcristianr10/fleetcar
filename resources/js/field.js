@@ -531,6 +531,17 @@ const linkCandidates = (vehicle, type) => {
     return snapshot.vehicles.filter((item) => item.category === other && (type === 'ATTACH' ? !mounted(item) && !mounted(vehicle) : paired(item)));
 };
 
+// Un chasis solo asocia o separa un generador, y un generador un chasis; el resto de equipos, ninguno.
+const serviceTypes = $('#service-type option').toArray().map((option) => ({ value: option.value, text: option.textContent }));
+
+const fillTypes = (vehicle) => {
+    const other = { GENERATOR: 'CHASSIS', CHASSIS: 'GENERATOR' }[vehicle.category];
+
+    $('#service-type').empty().append(serviceTypes
+        .filter((type) => !linkTypes.includes(type.value) || other)
+        .map((type) => $('<option>').val(type.value).text(linkTypes.includes(type.value) ? texts[`${type.value}_${other}`] : type.text)));
+};
+
 const toggleLink = () => {
     const form = $('[data-service-form]');
     const type = form.find('[name="type"]').val();
@@ -560,6 +571,7 @@ app.on('click', '[data-service]', function () {
         $('<span>').text(job.name),
     )));
     form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
+    fillTypes(vehicle);
     toggleBranch();
     toggleLink();
 });
