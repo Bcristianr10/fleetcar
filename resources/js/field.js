@@ -107,6 +107,7 @@ const openOrders = () => {
         } else if (type === 'start_task') {
             order.tasks.filter((task) => task.mine).forEach((task) => { task.mine = false; task.status = 'PAUSED'; });
             Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'IN_PROGRESS', mine: !payload.mechanic_id || payload.mechanic_id === snapshot?.me?.id, others: [] });
+            order.mechanic_ids = [...new Set([...(order.mechanic_ids ?? []), payload.mechanic_id].filter(Boolean))];
         } else if (type === 'pause_task') {
             Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'PAUSED', mine: false });
         } else if (type === 'complete_task') {
@@ -115,8 +116,6 @@ const openOrders = () => {
             const job = snapshot?.job_types.find((item) => item.id === payload.job_type_id);
 
             order.tasks.push({ id: `pending-${uuid}`, name: job?.name ?? '', category: job?.job_category?.name, note: payload.note, status: 'PENDING', mine: false, others: [], pending: true });
-        } else if (type === 'assign_mechanics') {
-            order.mechanic_ids = [...new Set([...payload.mechanic_ids, order.primary_mechanic_id])];
         } else if (type === 'request_void') {
             order.void_requested = true;
         } else if (type === 'issue_material') {
@@ -239,9 +238,9 @@ const renderOrders = () => {
 
     app.find('[data-orders]').empty().append(orders.map((order) => {
         const actions = {
-            OPEN: [['start_service', 'fa-play', 'primary'], ['assign_mechanics', 'fa-user-group', 'outline-primary']],
-            IN_PROGRESS: [['pause_service', 'fa-pause', 'warning'], ['finish_service', 'fa-flag-checkered', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary'], ['assign_mechanics', 'fa-user-group', 'outline-primary']],
-            PAUSED: [['resume_service', 'fa-play', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary'], ['assign_mechanics', 'fa-user-group', 'outline-primary']],
+            OPEN: [['start_service', 'fa-play', 'primary']],
+            IN_PROGRESS: [['pause_service', 'fa-pause', 'warning'], ['finish_service', 'fa-flag-checkered', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary']],
+            PAUSED: [['resume_service', 'fa-play', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary']],
             FINISHED: [['close_service', 'fa-lock', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
         }[order.status] ?? [];
 
@@ -789,20 +788,6 @@ $(document).on('click', '[data-order-action]', async function () {
         return;
     }
 
-    if (type === 'assign_mechanics') {
-        const form = $('[data-mechanics-form]');
-        const current = order.mechanic_ids ?? [];
-
-        form.find('[name="order_uuid"]').val(order.uuid);
-        form.find('[data-mechanics-list]').empty().append((snapshot.mechanics ?? []).filter((mechanic) => mechanic.workshop_ids.includes(order.workshop_id)).map((mechanic) => $('<div class="form-check mb-2">').append(
-            $('<input class="form-check-input" type="checkbox" name="mechanic_ids">').attr({ id: `mechanic-${mechanic.id}`, value: mechanic.id }).prop({ checked: current.includes(mechanic.id), disabled: mechanic.id === order.primary_mechanic_id }),
-            $('<label class="form-check-label">').attr('for', `mechanic-${mechanic.id}`).text(mechanic.name),
-        )));
-        showModal('#mechanics-modal');
-
-        return;
-    }
-
     if (type === 'add_task') {
         const form = $('[data-task-form]');
         const groups = Map.groupBy(snapshot.job_types, (job) => job.job_category?.name ?? '');
@@ -1041,6 +1026,33 @@ $('[data-pause-form]').on('submit', async function (event) {
     await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason }, order);
 });
 
+// Mecánicos del taller para elegir quién hizo el trabajo: con búsqueda y de pocos en pocos.
+const doerPageSize = 5;
+let doerState = { workshop: null, page: 0 };
+
+function renderDoers() {
+    const form = $('[data-doer-form]');
+    const term = form.find('[data-doer-search]').val().trim().toLowerCase();
+    const selected = Number(form.find('[name="mechanic_id"]').val());
+    const all = (snapshot?.mechanics ?? []).filter((mechanic) => mechanic.workshop_ids.includes(doerState.workshop) && mechanic.name.toLowerCase().includes(term));
+    const pages = Math.max(1, Math.ceil(all.length / doerPageSize));
+
+    doerState.page = Math.min(doerState.page, pages - 1);
+    form.find('[data-doer-list]').empty().append(all.slice(doerState.page * doerPageSize, (doerState.page + 1) * doerPageSize).map((mechanic) => $('<button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2 py-3">')
+        .attr('data-doer', mechanic.id).toggleClass('active', mechanic.id === selected)
+        .append('<i class="fa-solid fa-user"></i>', $('<span>').text(mechanic.name))));
+    form.find('[data-doer-empty]').toggleClass('d-none', all.length > 0);
+    form.find('[data-doer-pager]').toggleClass('d-none', pages < 2);
+    form.find('[data-doer-page]').text(`${doerState.page + 1} / ${pages}`);
+    form.find('[data-doer-prev]').prop('disabled', doerState.page === 0);
+    form.find('[data-doer-next]').prop('disabled', doerState.page >= pages - 1);
+}
+
+$(document).on('input', '[data-doer-search]', () => { doerState.page = 0; renderDoers(); });
+$(document).on('click', '[data-doer-prev]', () => { doerState.page -= 1; renderDoers(); });
+$(document).on('click', '[data-doer-next]', () => { doerState.page += 1; renderDoers(); });
+$(document).on('click', '[data-doer]', function () { $('[data-doer-form] [name="mechanic_id"]').val(this.dataset.doer); renderDoers(); });
+
 $(document).on('click', '[data-task-action]', async function () {
     const order = openOrders().find((item) => item.uuid === this.dataset.order);
     const laborId = Number(this.dataset.task);
@@ -1061,16 +1073,16 @@ $(document).on('click', '[data-task-action]', async function () {
     }
 
     // Con varios mecánicos en la orden se pregunta quién hizo el trabajo.
-    if ((action === 'who' || (order.mechanic_ids ?? []).length > 1) && snapshot?.me) {
+    if (action === 'who' && snapshot?.me) {
         const form = $('[data-doer-form]');
 
         form.find('[name="order_uuid"]').val(order.uuid);
         form.find('[name="labor_id"]').val(laborId);
         form.find('[name="action"]').val(action === 'who' ? 'start' : action);
-        form.find('[data-doer-list]').empty().append(snapshot.mechanics.filter((mechanic) => (order.mechanic_ids ?? [snapshot.me.id]).includes(mechanic.id) || mechanic.id === snapshot.me.id).map((mechanic) => $('<div class="form-check mb-2">').append(
-            $('<input class="form-check-input" type="radio" name="mechanic_id" required>').attr({ id: `doer-${mechanic.id}`, value: mechanic.id }).prop('checked', mechanic.id === snapshot.me.id),
-            $('<label class="form-check-label">').attr('for', `doer-${mechanic.id}`).text(mechanic.name),
-        )));
+        form.find('[name="mechanic_id"]').val(snapshot.me.id);
+        form.find('[data-doer-search]').val('');
+        doerState = { workshop: order.workshop_id, page: 0 };
+        renderDoers();
         showModal('#doer-modal');
 
         return;
@@ -1087,16 +1099,6 @@ $('[data-doer-form]').on('submit', async function (event) {
 
     hideModal('#doer-modal');
     await queue(values.get('action') === 'start' ? 'start_task' : 'complete_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, labor_id: Number(values.get('labor_id')), mechanic_id: Number(values.get('mechanic_id')) }, order.plate);
-});
-
-$('[data-mechanics-form]').on('submit', async function (event) {
-    event.preventDefault();
-
-    const order = openOrders().find((item) => item.uuid === $(this).find('[name="order_uuid"]').val());
-    const ids = $(this).find('[name="mechanic_ids"]:checked').map((index, input) => Number(input.value)).get();
-
-    hideModal('#mechanics-modal');
-    await queue('assign_mechanics', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, mechanic_ids: ids }, order.plate);
 });
 
 $('[data-task-form]').on('submit', async function (event) {

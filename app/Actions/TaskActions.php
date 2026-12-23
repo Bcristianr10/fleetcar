@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\RolesEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\TaskSessionEndEnum;
 use App\Enums\TaskStatusEnum;
@@ -110,9 +111,13 @@ class TaskActions
             return $user;
         }
 
-        $allowed = $order->assignedMechanics()->pluck('users.id')->push($order->serviceRequest->mechanic_id);
+        $doer = User::role(RolesEnum::Mechanic->value)->where('active', true)->whereHas('workshops', fn ($query) => $query->whereKey($order->workshop_id))->find($id)
+            ?? throw ValidationException::withMessages(['operation' => __('That mechanic does not belong to this workshop.')]);
 
-        return $allowed->contains((int) $id) ? User::findOrFail($id) : throw ValidationException::withMessages(['operation' => __('That mechanic is not assigned to this order.')]);
+        // Elegirlo en un trabajo también lo suma a la orden.
+        $order->assignedMechanics()->syncWithoutDetaching([$doer->id => ['assigned_by_id' => $user->id, 'assigned_at' => now()]]);
+
+        return $doer;
     }
 
     private function labor(ServiceOrder $order, array $payload): ServiceOrderLabor

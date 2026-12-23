@@ -369,25 +369,15 @@
                     <input type="hidden" name="order_uuid">
                     <input type="hidden" name="labor_id">
                     <input type="hidden" name="action">
-                    <div data-doer-list></div>
-                </div>
-                <div class="modal-footer d-grid">
-                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="modal fade" id="mechanics-modal" tabindex="-1" aria-labelledby="mechanics-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <form class="modal-content bg-surface" data-mechanics-form>
-                <div class="modal-header">
-                    <h2 class="modal-title h6 fw-semibold" id="mechanics-title">@lang('Assigned mechanics')</h2>
-                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="order_uuid">
-                    <div data-mechanics-list></div>
+                    <input type="hidden" name="mechanic_id">
+                    <input type="search" class="form-control mb-3" data-doer-search placeholder="@lang('Search')" aria-label="@lang('Search')" autocomplete="off">
+                    <div class="list-group mb-3" data-doer-list></div>
+                    <p class="text-body-secondary small mb-3 d-none" data-doer-empty>@lang('No results.')</p>
+                    <div class="d-flex align-items-center justify-content-between d-none" data-doer-pager>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-doer-prev aria-label="@lang('Previous')"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span class="small" data-doer-page></span>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-doer-next aria-label="@lang('Next')"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
