@@ -21,8 +21,6 @@ class BatchFactory extends Factory
             ]),
             'received_quantity' => fake()->randomFloat(3, 1, 100),
             'actual_unit_cost' => fake()->randomFloat(2, 10, 5000),
-            'manufactured_on' => null,
-            'expires_on' => fake()->dateTimeBetween('+1 month', '+2 years'),
         ];
     }
 }

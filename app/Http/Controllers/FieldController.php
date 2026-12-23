@@ -163,7 +163,6 @@ class FieldController extends Controller
                     'company_id' => $stock->company_id,
                     'item' => $stock->batch->purchaseOrderLine->item->name,
                     'unit' => $stock->batch->purchaseOrderLine->item->unit,
-                    'expires_on' => $stock->batch->expires_on?->toDateString(),
                     'quantity' => $stock->available_quantity,
                 ]),
         ])->header('Cache-Control', 'no-store');

@@ -6,7 +6,6 @@ namespace App\Enums;
 enum AlertTypeEnum: string
 {
     case PartReplacement = 'PART_REPLACEMENT';
-    case BatchExpiration = 'BATCH_EXPIRATION';
     case WarrantyExpiration = 'WARRANTY_EXPIRATION';
     case IndicatorThreshold = 'INDICATOR_THRESHOLD';
     case OutsideGeofence = 'OUTSIDE_GEOFENCE';
@@ -36,7 +35,6 @@ enum AlertTypeEnum: string
     {
         return match ($this) {
             self::PartReplacement => 'Part replacement due',
-            self::BatchExpiration => 'Batch about to expire',
             self::WarrantyExpiration => 'Vehicle warranty about to expire',
             self::IndicatorThreshold => 'Indicator above threshold',
             self::OutsideGeofence => 'Service outside the workshop area',
@@ -79,7 +77,7 @@ enum AlertTypeEnum: string
             self::PartReplacement => 15,
             self::LoanDueSoon => 3,
             self::MaintenanceDue => 7,
-            self::BatchExpiration, self::WarrantyExpiration => 30,
+            self::WarrantyExpiration => 30,
             default => 0,
         };
     }

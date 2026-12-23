@@ -31,7 +31,6 @@
         'taskDone' => __('Done'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
-        'expired' => __('Expired'),
         'discard' => __('Discard photo'),
         'deletePhoto' => __('Delete photo'),
         'evidenceTypes' => collect(\App\Enums\EvidenceTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
@@ -386,7 +385,6 @@
                             <select class="form-select" id="batch" name="batch_id" required></select>
                             <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
                         </div>
-                        <div class="alert alert-warning py-2 small d-none" data-expired-warning>@lang('This batch is expired.')</div>
                         <label class="form-label" for="quantity">@lang('Quantity')</label>
                         <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                         <label class="form-label" for="position">@lang('Position')</label>

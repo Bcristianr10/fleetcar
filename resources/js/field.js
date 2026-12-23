@@ -1001,9 +1001,7 @@ $('[data-task-form]').on('submit', async function (event) {
     await queue('add_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, job_type_id: Number(values.get('job_type_id')), note: values.get('note').trim() || null }, order.plate);
 });
 
-const isExpired = (stock) => Boolean(stock.expires_on) && stock.expires_on < new Date().toLocaleDateString('en-CA');
-
-// Existencias descargadas menos lo que aún no se ha enviado; primero lo que vence antes.
+// Existencias descargadas menos lo que aún no se ha enviado; primero lo más antiguo (FIFO).
 const availableStock = (order) => (snapshot?.stock ?? [])
     .filter((stock) => stock.workshop_id === order.workshop_id && stock.company_id === order.company_id)
     .map((stock) => ({
@@ -1012,8 +1010,7 @@ const availableStock = (order) => (snapshot?.stock ?? [])
             .filter((operation) => operation.status === 'PENDING' && operation.type === 'issue_material' && operation.payload.batch_id === stock.batch_id)
             .reduce((total, operation) => total - operation.payload.quantity, Number(stock.quantity)),
     }))
-    // Los vencidos se pueden usar, pero van al final y marcados.
-    .sort((a, b) => isExpired(a) - isExpired(b) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999') || a.batch_id - b.batch_id);
+    .sort((a, b) => a.batch_id - b.batch_id);
 
 let refreshMaterial = () => {};
 
@@ -1039,8 +1036,7 @@ refreshMaterial = (order) => {
     const lines = (order.lines ?? []).filter((line) => line.quantity > 0);
 
     batch.empty().append(stock.map((item) => $('<option>').val(item.batch_id)
-        .attr('data-expired', isExpired(item) ? 1 : null)
-        .text(`${isExpired(item) ? `⚠ ${texts.expired} · ` : ''}${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+        .text(`${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
 
     if (selected && batch.find(`[value="${selected}"]`).length) {
         batch.val(selected);
@@ -1099,9 +1095,7 @@ $('[data-material-mode]').on('click', function () {
     setMaterialMode(this.dataset.materialMode);
 });
 
-$('#batch').on('change', function () {
-    $('[data-expired-warning]').toggleClass('d-none', !$(this).find(':selected').data('expired'));
-});
+
 
 $('[data-order-form]').on('submit', async function (event) {
     event.preventDefault();

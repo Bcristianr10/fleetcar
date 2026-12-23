@@ -53,11 +53,6 @@ class IndicatorController extends Controller
             ] : null,
             'fleet' => $fleet,
             'operations' => $seesIndicators && $tab === 'overview' ? $operations->handle($user, $category, $fleet) : null,
-            'expiring' => $user->can(PermissionsEnum::ViewInventory->value)
-                ? Stock::with(['batch.purchaseOrderLine.item', 'workshop'])->where('available_quantity', '>', 0)
-                    ->whereHas('batch', fn ($query) => $query->whereNotNull('expires_on')->whereDate('expires_on', '<=', today()->addDays(30)))
-                    ->get()->sortBy('batch.expires_on')->take(5)
-                : null,
             'mine' => $seesIndicators ? null : $this->mechanicSummary($user, $month, $range, $category),
             'month' => $month,
             'tab' => $tab,

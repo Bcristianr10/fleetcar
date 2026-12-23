@@ -51,8 +51,6 @@ class RegisterGoodsReceipt
                     'purchase_order_line_id' => $line->id,
                     'received_quantity' => $input['quantity'],
                     'actual_unit_cost' => $input['actual_unit_cost'],
-                    'manufactured_on' => $input['manufactured_on'] ?? null,
-                    'expires_on' => $input['expires_on'] ?? null,
                 ]);
 
                 Stock::create([

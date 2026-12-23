@@ -186,13 +186,12 @@ class ShowcaseSeeder extends Seeder
         ], $this->office);
     }
 
-    private function receive(PurchaseOrder $order, float $fraction = 1, ?int $expiresInDays = null): void
+    private function receive(PurchaseOrder $order, float $fraction = 1): void
     {
         app(PurchaseOrderActions::class)->approve($order, $this->approver);
         app(RegisterGoodsReceipt::class)->handle($order->fresh(), $order->purchaseOrderLines()->get()->mapWithKeys(fn ($line): array => [$line->id => [
             'quantity' => number_format((float) $line->ordered_quantity * $fraction, 3, '.', ''),
             'actual_unit_cost' => $line->estimated_cost,
-            'expires_on' => $expiresInDays ? $this->today->copy()->addDays($expiresInDays)->toDateString() : null,
         ]])->all(), $this->office);
     }
 
@@ -208,7 +207,7 @@ class ShowcaseSeeder extends Seeder
 
         [$company, $workshop] = [$this->companies[0], $this->workshops[0]];
         $this->at(20);
-        $this->receive($this->order($this->suppliers[0], $company, $workshop, ['coolant' => [40, 21000]]), 1, 45);
+        $this->receive($this->order($this->suppliers[0], $company, $workshop, ['coolant' => [40, 21000]]), 1);
         $this->at(8);
         $this->receive($this->order($this->suppliers[2], $company, $workshop, ['tire' => [8, 1500000]]), 0.5);
 

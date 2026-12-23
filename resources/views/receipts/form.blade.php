@@ -51,14 +51,6 @@
                                 <label class="form-label">@lang('Actual unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                                 <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="lines[{{ $line->id }}][actual_unit_cost]" value="{{ old("lines.{$line->id}.actual_unit_cost", $line->estimated_cost) }}">
                             </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label">@lang('Manufacture date')</label>
-                                <input type="date" class="form-control" name="lines[{{ $line->id }}][manufactured_on]" value="{{ old("lines.{$line->id}.manufactured_on") }}">
-                            </div>
-                            <div class="col-12 col-md-3">
-                                <label class="form-label">@lang('Expiration date')</label>
-                                <input type="date" class="form-control" name="lines[{{ $line->id }}][expires_on]" value="{{ old("lines.{$line->id}.expires_on") }}">
-                            </div>
                             @if ($line->destination !== null)
                                 <div class="col-12 small text-body-secondary">@lang('Destination'): {{ $line->vehicle?->plate ?? $line->destination->label() }}</div>
                             @elseif ($order->payment_terms === \App\Enums\PaymentTermsEnum::Credit)

@@ -6,7 +6,6 @@ use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\AssetLoan;
-use App\Models\Batch;
 use App\Models\MaintenancePlan;
 use App\Models\Vehicle;
 use App\Models\SystemSetting;
@@ -48,14 +47,8 @@ class TriggerAlerts
 
     private function scheduleExpirations(): void
     {
-        $batches = $this->notifier->type(AlertTypeEnum::BatchExpiration);
         $warranties = $this->notifier->type(AlertTypeEnum::WarrantyExpiration);
 
-        Batch::with('purchaseOrderLine.item')->whereHas('stocks', fn ($query) => $query->where('available_quantity', '>', 0))
-            ->whereBetween('expires_on', [today()->toDateString(), today()->addDays((int) $batches->lead_days)->endOfDay()])->get()
-            ->each(fn (Batch $batch) => $this->schedule($batches, $batch, $batch->expires_on, __('Batch #:id of :item expires on :date.', [
-                'id' => $batch->id, 'item' => $batch->purchaseOrderLine->item->name, 'date' => $batch->expires_on->format('d/m/Y'),
-            ])));
 
         $this->scheduleMileageWarranties($warranties);
         $this->scheduleLoans();
