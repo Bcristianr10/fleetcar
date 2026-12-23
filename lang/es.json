@@ -1046,6 +1046,7 @@
     "Pause task": "Pausar tarea",
     "Complete task": "Completar tarea",
     "Add job": "Agregar trabajo",
+    "Select mechanic": "Seleccionar mecánico",
     "Who did it?": "¿Quién lo hizo?",
     "Done by :name": "Hecho por :name",
     "That mechanic is not assigned to this order.": "Ese mecánico no está asignado a esta orden.",

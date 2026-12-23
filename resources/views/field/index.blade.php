@@ -32,6 +32,7 @@
         'inUseBy' => __('In use by :names'),
         'taskDone' => __('Done'),
         'doneBy' => __('Done by :name'),
+        'selectMechanic' => __('Select mechanic'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
         'discard' => __('Discard photo'),

@@ -224,6 +224,7 @@ const taskList = (order) => {
         ),
         working && task.status !== 'DONE' && Number.isInteger(task.id) ? [
             task.mine ? button('pause', task, 'fa-pause', texts.types.pause_task, 'warning') : button('start', task, task.others?.length ? 'fa-hand' : 'fa-play', task.others?.length ? texts.takeOver : texts.types.start_task),
+            button('who', task, 'fa-user-gear', texts.selectMechanic),
             button('complete', task, 'fa-check', texts.taskDone, 'success'),
         ] : null,
     )));
@@ -1060,13 +1061,13 @@ $(document).on('click', '[data-task-action]', async function () {
     }
 
     // Con varios mecánicos en la orden se pregunta quién hizo el trabajo.
-    if ((order.mechanic_ids ?? []).length > 1 && snapshot?.me) {
+    if ((action === 'who' || (order.mechanic_ids ?? []).length > 1) && snapshot?.me) {
         const form = $('[data-doer-form]');
 
         form.find('[name="order_uuid"]').val(order.uuid);
         form.find('[name="labor_id"]').val(laborId);
-        form.find('[name="action"]').val(action);
-        form.find('[data-doer-list]').empty().append(snapshot.mechanics.filter((mechanic) => order.mechanic_ids.includes(mechanic.id)).map((mechanic) => $('<div class="form-check mb-2">').append(
+        form.find('[name="action"]').val(action === 'who' ? 'start' : action);
+        form.find('[data-doer-list]').empty().append(snapshot.mechanics.filter((mechanic) => (order.mechanic_ids ?? [snapshot.me.id]).includes(mechanic.id) || mechanic.id === snapshot.me.id).map((mechanic) => $('<div class="form-check mb-2">').append(
             $('<input class="form-check-input" type="radio" name="mechanic_id" required>').attr({ id: `doer-${mechanic.id}`, value: mechanic.id }).prop('checked', mechanic.id === snapshot.me.id),
             $('<label class="form-check-label">').attr('for', `doer-${mechanic.id}`).text(mechanic.name),
         )));
