@@ -19,6 +19,7 @@ use App\Models\PurchaseOrder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 use Illuminate\View\View;
 
 class GoodsReceiptController extends Controller
@@ -89,14 +90,23 @@ class GoodsReceiptController extends Controller
             'lines' => __('Enter the actual cost of every received line.'),
         ]));
 
-        $registerGoodsReceipt->handle($purchase, $lines, $request->user(), [
-            'reference' => $data['reference'] ?? null,
-            'invoice_date' => $data['invoice_date'] ?? null,
-        ], collect($request->file('invoice', []))->map(fn (UploadedFile $file): array => [
+        $files = collect($request->file('invoice', []))->map(fn (UploadedFile $file): array => [
             'file_url' => $file->store("receipts/{$purchase->id}", config('filesystems.uploads_disk')),
             'disk' => config('filesystems.uploads_disk'),
             'original_name' => str($file->getClientOriginalName())->limit(200, '')->value(),
-        ])->all());
+        ])->all();
+
+        try {
+            $registerGoodsReceipt->handle($purchase, $lines, $request->user(), [
+                'reference' => $data['reference'] ?? null,
+                'invoice_date' => $data['invoice_date'] ?? null,
+            ], $files);
+        } catch (Throwable $exception) {
+            // Si la recepción falla, las facturas ya subidas no quedan huérfanas en el disco.
+            collect($files)->each(fn (array $file) => Storage::disk($file['disk'])->delete($file['file_url']));
+
+            throw $exception;
+        }
         $token !== '' && Cache::put("receipt:{$purchase->id}:{$token}", 1, now()->addMinutes(10));
 
         return to_route('purchases.show', $purchase)->with('success', __('Receipt registered.'));

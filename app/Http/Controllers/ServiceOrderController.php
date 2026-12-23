@@ -99,6 +99,7 @@ class ServiceOrderController extends Controller
     /** Si el mecánico no puede seguir, la oficina pasa la orden a otro del mismo taller. */
     public function reassign(Request $request, ServiceOrder $order): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
         $data = $request->validate(['mechanic_id' => ['required', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_id' => __('Mechanics')]);
 
@@ -116,6 +117,7 @@ class ServiceOrderController extends Controller
     /** Varios mecánicos pueden atender la orden; el principal no se puede retirar. */
     public function assignMechanics(Request $request, ServiceOrder $order): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
         $data = $request->validate(['mechanic_ids' => ['nullable', 'array'], 'mechanic_ids.*' => ['integer', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_ids' => __('Mechanics')]);
 
@@ -135,6 +137,7 @@ class ServiceOrderController extends Controller
     /** El supervisor da el visto bueno y la orden queda cerrada. */
     public function approve(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
 
         DB::transaction(fn () => $actions->approve($order, $request->user(), now(), $data['notes'] ?? null));
@@ -144,6 +147,7 @@ class ServiceOrderController extends Controller
 
     public function returnForRework(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         $data = $request->validate(['notes' => ['required', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
 
         DB::transaction(fn () => $actions->returnForRework($order, $request->user(), now(), $data['notes']));
@@ -154,7 +158,8 @@ class ServiceOrderController extends Controller
     /** Solo supervisor o administrador cambian la tarifa o el detalle de un trabajo ya iniciado. */
     public function updateLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
     {
-        abort_if($labor->serviceOrder->status === ServiceOrderStatusEnum::Voided, 409);
+        $this->authorizeOrder($request, $labor->serviceOrder);
+        abort_if(in_array($labor->serviceOrder->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
         $data = $request->validate(['applied_rate' => ['required', 'numeric', 'min:0', 'max:999999999999'], 'note' => ['nullable', 'string', 'max:500']], attributes: ['applied_rate' => __('Flat rate'), 'note' => __('Notes')]);
 
         DB::transaction(function () use ($labor, $data): void {
@@ -171,10 +176,11 @@ class ServiceOrderController extends Controller
         return back()->with('success', __('Saved successfully.'));
     }
 
-    public function destroyLabor(ServiceOrderLabor $labor): RedirectResponse
+    public function destroyLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
     {
         $order = $labor->serviceOrder;
-        abort_if($order->status === ServiceOrderStatusEnum::Voided, 409);
+        $this->authorizeOrder($request, $order);
+        abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
 
         if ($labor->sessions()->exists()) {
             return back()->withErrors(['labor' => __('This job already has recorded work time and cannot be removed.')]);
@@ -208,6 +214,7 @@ class ServiceOrderController extends Controller
     /** Anulación iniciada desde la oficina; la autoriza quien tenga el permiso. */
     public function void(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         DB::transaction(fn () => $voids->request($order, $request->user(), now(), $request->only('reason')));
 
         return $request->user()->can(PermissionsEnum::ApproveVoids->value)
@@ -218,6 +225,7 @@ class ServiceOrderController extends Controller
     /** Devuelve al inventario el material que sobró antes de cerrar la orden. */
     public function returnMaterial(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         DB::transaction(fn () => $voids->returnMaterial($order, $request->user(), now(), $request->only(['line_id', 'quantity', 'condition', 'reason'])));
 
         return back()->with('success', __('Material returned.'));

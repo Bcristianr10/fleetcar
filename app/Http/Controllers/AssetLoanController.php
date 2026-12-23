@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /** Préstamos de activos a terceros y su seguimiento. */
 class AssetLoanController extends Controller
@@ -72,10 +73,25 @@ class AssetLoanController extends Controller
     {
         $data = $this->validated($request, true);
 
-        $loan = DB::transaction(function () use ($request, $data, $control): AssetLoan {
+        $loanId = null;
+
+        $loan = rescue(fn () => $this->createLoan($request, $data, $control, $loanId), function (Throwable $exception) use (&$loanId): never {
+            // Si algo falla, las fotos y la firma ya subidas no quedan huérfanas en el disco.
+            $loanId && Storage::disk(config('filesystems.uploads_disk'))->deleteDirectory("asset-loans/{$loanId}");
+
+            throw $exception;
+        }, false);
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    private function createLoan(Request $request, array $data, FieldControlActions $control, ?int &$loanId): AssetLoan
+    {
+        return DB::transaction(function () use ($request, $data, $control, &$loanId): AssetLoan {
             $this->lockAvailable($data['vehicle_id']);
 
             $loan = AssetLoan::create([...Arr::except($data, ['departure_photos', 'departure_signature', 'checklist']), 'registered_by_id' => $request->user()->id, 'photos_required' => true]);
+            $loanId = $loan->id;
             $loan->update(['departure_signature_url' => $control->storeImage("asset-loans/{$loan->id}", $data['departure_signature']), 'departure_signature_disk' => config('filesystems.uploads_disk')]);
             $this->storePhotos($loan, LoanPhotoStageEnum::Departure, $data['departure_photos']);
 
@@ -87,8 +103,6 @@ class AssetLoanController extends Controller
 
             return $loan;
         });
-
-        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
     }
 
     public function update(Request $request, AssetLoan $loan): RedirectResponse

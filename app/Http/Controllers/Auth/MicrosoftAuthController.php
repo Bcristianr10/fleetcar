@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Helpers\Audit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -49,19 +50,23 @@ class MicrosoftAuthController extends Controller
             return $this->deny('Error devuelto por Microsoft: '.Str::limit((string) $request->query('error_description', $request->query('error')), 500));
         }
 
-        $token = Http::asForm()->post($this->endpoint('token'), [
-            'client_id' => config('services.azure.client_id'),
-            'client_secret' => config('services.azure.client_secret'),
-            'grant_type' => 'authorization_code',
-            'code' => $request->query('code'),
-            'redirect_uri' => config('services.azure.redirect'),
-        ]);
+        try {
+            $token = Http::asForm()->timeout(10)->post($this->endpoint('token'), [
+                'client_id' => config('services.azure.client_id'),
+                'client_secret' => config('services.azure.client_secret'),
+                'grant_type' => 'authorization_code',
+                'code' => $request->query('code'),
+                'redirect_uri' => config('services.azure.redirect'),
+            ]);
 
-        if ($token->failed()) {
-            return $this->deny('Fallo al intercambiar el código OAuth con Microsoft.');
+            if ($token->failed()) {
+                return $this->deny('Fallo al intercambiar el código OAuth con Microsoft.');
+            }
+
+            $profile = Http::withToken($token->json('access_token'))->timeout(10)->get('https://graph.microsoft.com/v1.0/me');
+        } catch (ConnectionException) {
+            return $this->deny('Microsoft no respondió a tiempo.', __('Microsoft sign-in is not available right now. Please try again.'));
         }
-
-        $profile = Http::withToken($token->json('access_token'))->get('https://graph.microsoft.com/v1.0/me');
         $email = Str::lower((string) ($profile->json('mail') ?? $profile->json('userPrincipalName')));
         $azureId = $profile->json('id');
 

@@ -1189,5 +1189,6 @@
     "Loaned equipment due today": "Equipo prestado vence hoy",
     ":plate lent to :borrower is due back today.": ":plate prestado a :borrower debe volver hoy.",
     ":count days late": ":count días de retraso",
-    "This operation does not belong to this user.": "Esta operación no pertenece a este usuario."
+    "This operation does not belong to this user.": "Esta operación no pertenece a este usuario.",
+    "Microsoft sign-in is not available right now. Please try again.": "El acceso con Microsoft no está disponible en este momento. Inténtalo de nuevo."
 }

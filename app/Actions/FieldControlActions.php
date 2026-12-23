@@ -52,6 +52,7 @@ class FieldControlActions
 
     public function checklist(ServiceOrder $order, User $user, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             'template_id' => ['required', 'exists:checklist_templates,id'],
             'answers' => ['required', 'array'],
@@ -72,6 +73,7 @@ class FieldControlActions
 
     public function evidence(ServiceOrder $order, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             'type' => ['required', Rule::enum(EvidenceTypeEnum::class)],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
@@ -84,7 +86,7 @@ class FieldControlActions
     /** Elimina una foto de la orden; si ya no existe (otro envío la quitó) no hay nada que hacer. */
     public function deleteEvidence(ServiceOrder $order, array $payload): void
     {
-        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::PendingApproval, ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
+        $this->ensureOpen($order);
 
         $evidence = $order->evidences()->find($payload['evidence_id'] ?? null);
 
@@ -98,6 +100,7 @@ class FieldControlActions
 
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             // Solo se firma la entrega, al final del trabajo.
             'stage' => ['required', Rule::in([CheckStageEnum::CheckOut->value])],
@@ -221,6 +224,11 @@ class FieldControlActions
         Storage::disk(config('filesystems.uploads_disk'))->put($path, $binary);
 
         return $path;
+    }
+
+    private function ensureOpen(ServiceOrder $order): void
+    {
+        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::PendingApproval, ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
     }
 
     private function ensure(bool $condition, string $message): void
