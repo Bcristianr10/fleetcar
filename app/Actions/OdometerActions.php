@@ -111,6 +111,7 @@ class OdometerActions
 
         $this->updateAverages($vehicle);
         $this->reschedulePartAlerts($vehicle);
+        app(TriggerAlerts::class)->forVehicle($vehicle->refresh());
     }
 
     private function updateAverages(Vehicle $vehicle): void

@@ -22,6 +22,18 @@ class TriggerAlerts
     {
         $this->scheduleExpirations();
 
+        return $this->dispatchDue();
+    }
+
+    /** Evalúa los planes de un equipo tras una lectura nueva, sin esperar la tarea diaria. */
+    public function forVehicle(Vehicle $vehicle): void
+    {
+        $this->scheduleMaintenance($vehicle);
+        $this->dispatchDue();
+    }
+
+    private function dispatchDue(): int
+    {
         $due = Alert::with(['alertType', 'partAlert.vehicle', 'partAlert.materialIssueLine.batch.purchaseOrderLine.item'])
             ->where('status', AlertStatusEnum::Scheduled)->get()
             ->filter(fn (Alert $alert): bool => $alert->notify_on?->lte(today()) || $this->reachedMileage($alert));
@@ -60,20 +72,43 @@ class TriggerAlerts
             ])));
     }
 
-    /** Un aviso por ciclo de cada plan, aunque la fecha proyectada se mueva con el uso. */
-    private function scheduleMaintenance(): void
+    /**
+     * Un aviso temprano y otro de vencido por ciclo de cada plan, con la anticipación que tenga configurada.
+     * La medida que primero llega al margen (horas, kilómetros o días) decide el mensaje.
+     */
+    private function scheduleMaintenance(?Vehicle $vehicle = null): void
     {
-        $type = $this->notifier->type(AlertTypeEnum::MaintenanceDue);
-        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->whereNotNull('vehicle_id')->where('active', true)->get();
+        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->whereNotNull('vehicle_id')->where('active', true)
+            ->when($vehicle, fn ($query) => $query->where('vehicle_id', $vehicle->id))->get();
         // Las fechas por uso cambian con las lecturas nuevas.
         $plans->each(fn (MaintenancePlan $plan) => $this->maintenance->refresh($plan));
 
-        $plans->filter(fn (MaintenancePlan $plan): bool => $plan->next_due_on?->lte(today()->addDays((int) $type->lead_days)) ?? false)
-            ->reject(fn (MaintenancePlan $plan): bool => $type->alerts()->where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
-                ->where('status', '!=', AlertStatusEnum::Cancelled)->whereDate('created_on', '>', $plan->last_done_on ?? '1970-01-01')->exists())
-            ->each(fn (MaintenancePlan $plan) => $this->schedule($type, $plan, $plan->next_due_on, __(':plate needs ":job" on :date.', [
-                'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'date' => $plan->next_due_on->format('d/m/Y'),
-            ])));
+        foreach ($plans as $plan) {
+            $status = $this->maintenance->status($plan);
+
+            if ($status['state'] === 'OK') {
+                continue;
+            }
+
+            $type = $this->notifier->type($status['state'] === 'OVERDUE' ? AlertTypeEnum::MaintenanceOverdue : AlertTypeEnum::MaintenanceDue);
+            $sent = $type->alerts()->where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
+                ->where('status', '!=', AlertStatusEnum::Cancelled)->whereDate('created_on', '>', $plan->last_done_on ?? '1970-01-01')->exists();
+
+            if (! $sent) {
+                $this->schedule($type, $plan, $plan->next_due_on ?? today(), __($status['state'] === 'OVERDUE' ? ':plate is overdue for ":job": :detail.' : ':plate needs ":job" soon: :detail.', [
+                    'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'detail' => $this->remainingText($status),
+                ]));
+            }
+        }
+    }
+
+    /** @param  array{trigger: ?string, remaining: array{hours: ?float, km: ?int, days: ?int}}  $status */
+    private function remainingText(array $status): string
+    {
+        $left = $status['remaining'][$status['trigger']];
+        $unit = ['hours' => 'h', 'km' => 'km', 'days' => __('days')][$status['trigger']];
+
+        return $left > 0 ? __(':left :unit left', ['left' => (float) $left, 'unit' => $unit]) : __(':left :unit past the limit', ['left' => abs((float) $left), 'unit' => $unit]);
     }
 
     /** Préstamos próximos a vencer y equipos que ya debieron reingresar. */

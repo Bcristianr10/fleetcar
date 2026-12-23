@@ -23,6 +23,7 @@ enum AlertTypeEnum: string
     case LoanDueSoon = 'LOAN_DUE_SOON';
     case LoanOverdue = 'LOAN_OVERDUE';
     case MaintenanceDue = 'MAINTENANCE_DUE';
+    case MaintenanceOverdue = 'MAINTENANCE_OVERDUE';
     case WarrantyWorkPending = 'WARRANTY_WORK_PENDING';
     case WarrantyWorkResolved = 'WARRANTY_WORK_RESOLVED';
     case EmergencyPurchaseRegistered = 'EMERGENCY_PURCHASE_REGISTERED';
@@ -52,6 +53,7 @@ enum AlertTypeEnum: string
             self::LoanDueSoon => 'Loaned equipment due soon',
             self::LoanOverdue => 'Loaned equipment overdue',
             self::MaintenanceDue => 'Preventive maintenance due',
+            self::MaintenanceOverdue => 'Preventive maintenance overdue',
             self::WarrantyWorkPending => 'Work under warranty waiting for approval',
             self::WarrantyWorkResolved => 'Work under warranty resolved',
             self::EmergencyPurchaseRegistered => 'Petty cash purchase to review',
@@ -64,10 +66,23 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerWarning, self::VoidPending, self::WarrantyWorkPending, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerWarning, self::VoidPending, self::WarrantyWorkPending, self::MaintenanceDue, self::MaintenanceOverdue, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
             self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed => RolesEnum::Mechanic,
             self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,
+        };
+    }
+
+    /**
+     * Roles que, además del destinatario del tipo, reciben el aviso.
+     *
+     * @return list<RolesEnum>
+     */
+    public function alsoNotifies(): array
+    {
+        return match ($this) {
+            self::MaintenanceDue, self::MaintenanceOverdue => [RolesEnum::Office],
+            default => [],
         };
     }
 

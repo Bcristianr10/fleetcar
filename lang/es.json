@@ -1123,5 +1123,21 @@
     "Dashboard photo": "Foto del tablero",
     "optional": "opcional",
     ":value :unit is lower than the current reading (:current).": ":value :unit es menor que la lectura actual (:current).",
-    ":plate: unusual reading saved. :reasons": ":plate: se guardó una lectura inusual. :reasons"
+    ":plate: unusual reading saved. :reasons": ":plate: se guardó una lectura inusual. :reasons",
+    "Preventive maintenance overdue": "Mantenimiento preventivo vencido",
+    "Every (engine hours)": "Cada (horas de motor)",
+    "Last done at (engine hours)": "Último a las (horas de motor)",
+    "Warn days before": "Avisar días antes",
+    "Warn hours before": "Avisar horas antes",
+    "Warn km before": "Avisar km antes",
+    "Maintenance early warning (hours before)": "Aviso temprano de mantenimiento (horas antes)",
+    "Maintenance early warning (km before)": "Aviso temprano de mantenimiento (km antes)",
+    "Maintenance early warning (days before)": "Aviso temprano de mantenimiento (días antes)",
+    ":plate is overdue for \":job\": :detail.": ":plate tiene vencido \":job\": :detail.",
+    ":plate needs \":job\" soon: :detail.": ":plate necesita \":job\" pronto: :detail.",
+    ":left :unit left": "faltan :left :unit",
+    ":left :unit past the limit": "pasó :left :unit del límite",
+    "Hours before the service limit to raise the early warning": "Horas antes del límite de servicio para avisar",
+    "Kilometers before the service limit to raise the early warning": "Kilómetros antes del límite de servicio para avisar",
+    "Days before the service date to raise the early warning": "Días antes de la fecha de servicio para avisar"
 }
