@@ -898,7 +898,6 @@
     "In workshop": "En taller",
     "Operational status": "Estado operativo",
     "Engine type": "Tipo de motor",
-    "Chassis number": "Número de chasis",
     "Fleet status": "Estado de la flota",
     "Engine types": "Tipos de motor",
     "Manage engine types": "Gestionar tipos de motor",
@@ -1121,5 +1120,8 @@
     "Locations": "Ubicaciones",
     ":count location|:count locations": ":count ubicación|:count ubicaciones",
     "There is not enough stock to transfer.": "No hay stock suficiente para transferir.",
-    "Read the code of a vehicle or item.": "Lea el código de un vehículo o artículo."
+    "Read the code of a vehicle or item.": "Lea el código de un vehículo o artículo.",
+    "Model": "Modelo",
+    "VIN": "VIN",
+    "Engine number": "Número de motor"
 }

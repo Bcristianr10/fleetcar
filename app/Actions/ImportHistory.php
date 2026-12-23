@@ -271,7 +271,7 @@ class ImportHistory
             // Las cargas anteriores dejaban chasis y motor escritos en la descripción.
             $written = collect([$chassis ? "Chasis N° {$chassis}" : null, $data['engine'] ?? null])->filter()->implode(' · ');
             $vehicle->fill([
-                'chassis_number' => $vehicle->chassis_number ?? ($chassis ? mb_substr($chassis, 0, 20) : null),
+                'vin' => $vehicle->vin ?? ($chassis ? mb_substr($chassis, 0, 20) : null),
                 'engine_type_id' => $vehicle->engine_type_id ?? $engine?->id,
                 'description' => $vehicle->description === $written ? null : $vehicle->description,
             ])->save();
