@@ -287,7 +287,7 @@ class CatalogController extends Controller
                 'description' => $field(__('Description'), 'text', ['nullable', 'string', 'max:150']),
                 'company_id' => $field(__('Company'), 'select', ['required', 'exists:companies,id'], Company::orderBy('name')->pluck('name', 'id')),
                 // Después del alta solo cambia con lecturas de odómetro.
-                ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true)]),
+                ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true), 'current_hours' => $field(__('Engine hours'), 'decimal', ['nullable', 'numeric', 'min:0', 'max:99999999'])]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
                 'warranty_until_km' => $integer(__('Warranty until (km or hours)')),
             ],

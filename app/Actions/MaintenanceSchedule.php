@@ -65,6 +65,15 @@ class MaintenanceSchedule
         return ['state' => 'OK', 'trigger' => null, 'remaining' => $remaining];
     }
 
+    /** @param  array{trigger: ?string, remaining: array{hours: ?float, km: ?int, days: ?int}}  $status */
+    public function remainingText(array $status): string
+    {
+        $left = $status['remaining'][$status['trigger']];
+        $unit = ['hours' => 'h', 'km' => 'km', 'days' => __('days')][$status['trigger']];
+
+        return $left > 0 ? __(':left :unit left', ['left' => (float) $left, 'unit' => $unit]) : __(':left :unit past the limit', ['left' => abs((float) $left), 'unit' => $unit]);
+    }
+
     /** Recalcula todos los planes de equipos, p. ej. al cambiar el modo de cálculo. */
     public function refreshAll(): void
     {

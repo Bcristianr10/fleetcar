@@ -37,6 +37,7 @@ class MaintenanceController extends Controller
         return view('maintenance.index', [
             'month' => $month,
             'entries' => $this->schedule->month($plans, $month),
+            'statuses' => $plans->mapWithKeys(fn (MaintenancePlan $plan): array => [$plan->id => $this->schedule->status($plan)]),
             // Sin fecha: dependen del uso y el equipo aún no tiene promedio diario.
             'undated' => $plans->whereNull('next_due_on'),
             'completed' => $this->completed($request, $month),

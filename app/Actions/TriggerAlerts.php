@@ -96,20 +96,12 @@ class TriggerAlerts
 
             if (! $sent) {
                 $this->schedule($type, $plan, $plan->next_due_on ?? today(), __($status['state'] === 'OVERDUE' ? ':plate is overdue for ":job": :detail.' : ':plate needs ":job" soon: :detail.', [
-                    'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'detail' => $this->remainingText($status),
+                    'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'detail' => $this->maintenance->remainingText($status),
                 ]));
             }
         }
     }
 
-    /** @param  array{trigger: ?string, remaining: array{hours: ?float, km: ?int, days: ?int}}  $status */
-    private function remainingText(array $status): string
-    {
-        $left = $status['remaining'][$status['trigger']];
-        $unit = ['hours' => 'h', 'km' => 'km', 'days' => __('days')][$status['trigger']];
-
-        return $left > 0 ? __(':left :unit left', ['left' => (float) $left, 'unit' => $unit]) : __(':left :unit past the limit', ['left' => abs((float) $left), 'unit' => $unit]);
-    }
 
     /** Préstamos próximos a vencer y equipos que ya debieron reingresar. */
     private function scheduleLoans(): void

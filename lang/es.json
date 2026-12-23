@@ -1139,5 +1139,8 @@
     ":left :unit past the limit": "pasó :left :unit del límite",
     "Hours before the service limit to raise the early warning": "Horas antes del límite de servicio para avisar",
     "Kilometers before the service limit to raise the early warning": "Kilómetros antes del límite de servicio para avisar",
-    "Days before the service date to raise the early warning": "Días antes de la fecha de servicio para avisar"
+    "Days before the service date to raise the early warning": "Días antes de la fecha de servicio para avisar",
+    "Early warning": "Aviso temprano",
+    "Last service": "Último servicio",
+    "Next service": "Próximo servicio"
 }

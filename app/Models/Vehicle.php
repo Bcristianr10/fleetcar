@@ -105,6 +105,12 @@ class Vehicle extends Model
         return $this->hasOne(self::class, 'mounted_on_id');
     }
 
+    /** Sin horómetro cargado cuenta desde cero. */
+    protected function currentHours(): Attribute
+    {
+        return Attribute::set(fn (mixed $value): string|float|int => $value ?? 0);
+    }
+
     protected function mountedUnitId(): Attribute
     {
         return Attribute::get(fn (): ?int => $this->mountedUnit?->id);
