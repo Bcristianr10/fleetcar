@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** Plantilla de servicio (p. ej. "Mantenimiento preventivo mula"): trabajos que se precargan y repuestos que se sugieren. */
+/** Plantilla de servicio (p. ej. "Mantenimiento preventivo mula"): agrupa los tipos de trabajo que se precargan; los repuestos sugeridos vienen de cada tipo de trabajo. */
 #[Fillable(['name', 'active'])]
 class ServicePackage extends Model
 {
@@ -26,11 +26,6 @@ class ServicePackage extends Model
     public function jobTypes(): BelongsToMany
     {
         return $this->belongsToMany(JobType::class, 'job_type_service_package');
-    }
-
-    public function items(): BelongsToMany
-    {
-        return $this->belongsToMany(Item::class, 'item_service_package');
     }
 
     public function serviceOrders(): HasMany

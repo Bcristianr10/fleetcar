@@ -56,7 +56,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts', 'servicePackage.items'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts', 'labors.jobType.items'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -111,7 +111,7 @@ class FieldController extends Controller
                         'quantity' => $purchase->purchaseOrderLines->first()?->ordered_quantity,
                         'estimated_cost' => $purchase->purchaseOrderLines->first()?->estimated_cost,
                     ]),
-                    'suggested_parts' => $order->servicePackage?->items->pluck('name') ?? [],
+                    'suggested_parts' => $order->labors->flatMap(fn ($labor) => $labor->jobType?->items ?? [])->pluck('name')->unique()->values(),
                     'customer_parts' => $order->customerParts->map(fn ($part): array => ['id' => $part->id, 'description' => $part->description, 'quantity' => $part->quantity, 'unit' => $part->unit]),
                     'expenses' => $order->externalExpenses->map(fn ($expense): array => [
                         'id' => $expense->id,
@@ -134,12 +134,11 @@ class FieldController extends Controller
                     'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
-            'job_types' => JobType::with('jobCategory:id,name')->orderBy('name')->get(),
-            'packages' => ServicePackage::where('active', true)->with(['jobTypes:id', 'items:id,name'])->orderBy('name')->get()->map(fn (ServicePackage $package): array => [
+            'job_types' => JobType::with(['jobCategory:id,name', 'items:id,name'])->orderBy('name')->get(),
+            'packages' => ServicePackage::where('active', true)->with('jobTypes:id')->orderBy('name')->get()->map(fn (ServicePackage $package): array => [
                 'id' => $package->id,
                 'name' => $package->name,
                 'job_type_ids' => $package->jobTypes->pluck('id'),
-                'parts' => $package->items->pluck('name'),
             ]),
             // Solo para quien puede pedir compras de emergencia.
             'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name', 'payment_terms']) : [],

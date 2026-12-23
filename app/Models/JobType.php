@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['job_category_id', 'name', 'flat_rate', 'estimated_duration_minutes'])]
@@ -30,6 +31,12 @@ class JobType extends Model
     public function jobCategory(): BelongsTo
     {
         return $this->belongsTo(JobCategory::class, 'job_category_id');
+    }
+
+    /** Repuestos que se sugieren al hacer este trabajo. */
+    public function items(): BelongsToMany
+    {
+        return $this->belongsToMany(Item::class, 'item_job_type');
     }
 
     public function maintenancePlans(): HasMany

@@ -26,7 +26,7 @@ class ResetOperationalDataSeeder extends Seeder
         'service_order_reviews', 'service_order_signatures', 'service_order_task_sessions', 'service_order_voids', 'pauses',
         'service_orders', 'warranty_approvals', 'service_requests', 'odometer_readings', 'overtime_requests',
         'external_service_files', 'external_services', 'offline_operations', 'historical_part_usages',
-        'item_service_package', 'job_type_service_package', 'service_packages', 'item_supplier', 'items', 'item_categories', 'suppliers',
+        'item_job_type', 'job_type_service_package', 'service_packages', 'item_supplier', 'items', 'item_categories', 'suppliers',
         'indicator_values', 'activity_logs', 'audit_logs', 'scan_codes', 'jobs', 'job_batches', 'failed_jobs', 'cache', 'cache_locks',
     ];
 

@@ -60,6 +60,11 @@ class Item extends Model
         return $this->hasMany(PurchaseOrderLine::class, 'item_id');
     }
 
+    public function jobTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(JobType::class, 'item_job_type');
+    }
+
     public function suppliers(): BelongsToMany
     {
         return $this->belongsToMany(Supplier::class, 'item_supplier');

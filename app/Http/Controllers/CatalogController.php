@@ -130,7 +130,8 @@ class CatalogController extends Controller
                     PortalSectionEnum::Companies => $record->workshops()->detach(),
                     PortalSectionEnum::Workshops => [$record->companies()->detach(), $record->users()->detach()],
                     PortalSectionEnum::Checklists => $record->templateItems()->delete(),
-                    PortalSectionEnum::ServicePackages => [$record->jobTypes()->detach(), $record->items()->detach()],
+                    PortalSectionEnum::ServicePackages => $record->jobTypes()->detach(),
+                    PortalSectionEnum::JobTypes => $record->items()->detach(),
                     default => null,
                 };
 
@@ -314,13 +315,13 @@ class CatalogController extends Controller
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:150', Rule::unique('service_packages', 'name')->ignore($record->getKey())]),
                 'active' => $active,
                 'jobTypes' => $multiple(__('Jobs'), JobType::class),
-                'items' => $multiple(__('Suggested parts'), Item::class),
             ],
             PortalSectionEnum::JobTypes => [
                 'job_category_id' => $field(__('Category'), 'select', ['required', 'exists:job_categories,id'], JobCategory::where('active', true)->orWhere('id', $record->job_category_id)->orderBy('name')->pluck('name', 'id')->all()),
                 'name' => $name,
                 'flat_rate' => $field(__('Flat rate'), 'money', ['required', 'decimal:0,2', 'min:0', 'max:999999999999']),
                 'estimated_duration_minutes' => $integer(__('Estimated duration (minutes)')),
+                'items' => $multiple(__('Suggested parts'), Item::class),
             ],
             PortalSectionEnum::Checklists => [
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:120']),
