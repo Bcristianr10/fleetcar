@@ -227,6 +227,34 @@
                         </span>
                         <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ \App\Models\SystemSetting::money($line->unit_cost) }}</span></span>
                     </li>
+                    @if ($pending = $outstanding->get($line->id))
+                        <li class="list-group-item bg-surface">
+                            <button class="btn btn-outline-primary portal-icon-btn w-100 w-md-auto" type="button" data-bs-toggle="collapse" data-bs-target="#return-{{ $line->id }}"><i class="fa-solid fa-rotate-left me-1"></i>@lang('Return to stock')</button>
+                            <form class="collapse mt-3" id="return-{{ $line->id }}" method="post" action="{{ route('service-orders.return-material', $order) }}">
+                                @csrf
+                                <input type="hidden" name="line_id" value="{{ $line->id }}">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-qty-{{ $line->id }}">@lang('Quantity') (@lang('up to') {{ (float) $pending->outstanding }})</label>
+                                        <input type="number" inputmode="decimal" class="form-control" id="return-qty-{{ $line->id }}" name="quantity" min="0.001" max="{{ (float) $pending->outstanding }}" step="0.001" value="{{ (float) $pending->outstanding }}" required>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-cond-{{ $line->id }}">@lang('Condition')</label>
+                                        <select class="form-select" id="return-cond-{{ $line->id }}" name="condition" required>
+                                            @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)
+                                                <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-reason-{{ $line->id }}">@lang('Reason')</label>
+                                        <input type="text" class="form-control" id="return-reason-{{ $line->id }}" name="reason" maxlength="500" required>
+                                    </div>
+                                    <div class="col-12"><button type="submit" class="btn btn-primary portal-icon-btn w-100 w-md-auto">@lang('Return to stock')</button></div>
+                                </div>
+                            </form>
+                        </li>
+                    @endif
                 @endforeach
             </ul>
         @endif

@@ -178,6 +178,7 @@ Route::middleware('auth')->group(function (): void {
             Route::post('service-orders/{order}/reassign', 'reassign')->name('service-orders.reassign');
             Route::post('service-orders/{order}/mechanics', 'assignMechanics')->name('service-orders.mechanics');
             Route::post('service-orders/{order}/void', 'void')->name('service-orders.void');
+            Route::post('service-orders/{order}/return-material', 'returnMaterial')->name('service-orders.return-material');
             Route::put('service-orders/{order}/rescue-amount', 'rescueAmount')->name('service-orders.rescue-amount');
         });
     });

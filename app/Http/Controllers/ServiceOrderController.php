@@ -52,7 +52,7 @@ class ServiceOrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, ServiceOrder $order): View
+    public function show(Request $request, ServiceOrder $order, VoidActions $voids): View
     {
         $this->authorizeOrder($request, $order);
 
@@ -65,6 +65,7 @@ class ServiceOrderController extends Controller
         return view('service-orders.show', [
             'order' => $order,
             'mechanics' => $isOpen && $request->user()->can(PermissionsEnum::ManageServiceOrders->value) ? $this->mechanics($order) : null,
+            'outstanding' => $isOpen && $request->user()->can(PermissionsEnum::ManageServiceOrders->value) ? $voids->outstanding($order)->keyBy('id') : collect(),
         ]);
     }
 
@@ -211,6 +212,14 @@ class ServiceOrderController extends Controller
         return $request->user()->can(PermissionsEnum::ApproveVoids->value)
             ? to_route('voids.index')->with('success', __('Void requested. Authorize it here.'))
             : back()->with('success', __('Void requested.'));
+    }
+
+    /** Devuelve al inventario el material que sobró antes de cerrar la orden. */
+    public function returnMaterial(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
+    {
+        DB::transaction(fn () => $voids->returnMaterial($order, $request->user(), now(), $request->only(['line_id', 'quantity', 'condition', 'reason'])));
+
+        return back()->with('success', __('Material returned.'));
     }
 
     public function evidence(Request $request, ServiceOrderEvidence $evidence): StreamedResponse
