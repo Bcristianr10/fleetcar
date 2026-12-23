@@ -51,7 +51,8 @@ class PurchaseOrderActions
 
             $order->purchaseOrderLines()->delete();
             $order->purchaseOrderLines()->createMany(array_map(fn (array $line): array => [
-                ...collect($line)->only(['item_id', 'ordered_quantity', 'estimated_cost'])->all(),
+                ...collect($line)->only(['item_id', 'ordered_quantity', 'estimated_cost', 'purchase_unit'])->all(),
+                'conversion_factor' => $line['conversion_factor'] ?? 1,
                 ...$this->destination($line['destination_ref'] ?? null),
             ], $data['lines']));
 

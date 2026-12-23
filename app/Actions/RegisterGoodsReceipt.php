@@ -47,17 +47,19 @@ class RegisterGoodsReceipt
                     'lines' => __('Credit purchases need a plate or "Contingency / Stock" on every line.'),
                 ]));
 
+                // Se compra por empaque y se guarda por unidad: 1 caja de 100 a $12 entra como 100 unidades a $0.12.
+                $units = bcmul((string) $input['quantity'], $line->conversion_factor, 3);
                 $batch = $receipt->batches()->create([
                     'purchase_order_line_id' => $line->id,
-                    'received_quantity' => $input['quantity'],
-                    'actual_unit_cost' => $input['actual_unit_cost'],
+                    'received_quantity' => $units,
+                    'actual_unit_cost' => bcdiv((string) $input['actual_unit_cost'], $line->conversion_factor, 4),
                 ]);
 
                 Stock::create([
                     'batch_id' => $batch->id,
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
-                    'available_quantity' => $input['quantity'],
+                    'available_quantity' => $units,
                 ]);
             }
 

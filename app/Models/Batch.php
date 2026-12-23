@@ -23,7 +23,7 @@ class Batch extends Model
     {
         return [
             'received_quantity' => 'decimal:3',
-            'actual_unit_cost' => 'decimal:2',
+            'actual_unit_cost' => 'decimal:4',
         ];
     }
 

@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function (): void {
 
     $can = fn (PermissionsEnum $permission): string => "can:{$permission->value}";
 
+    Route::post('purchases/items', [PurchaseOrderController::class, 'storeItem'])->middleware($can(PermissionsEnum::ManageItems))->name('purchases.items.store');
     Route::middleware($can(PermissionsEnum::ManagePurchaseOrders))->controller(PurchaseOrderController::class)->group(function (): void {
         Route::get('purchases/create', 'create')->name('purchases.create');
         Route::post('purchases', 'store')->name('purchases.store');

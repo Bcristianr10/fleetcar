@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['purchase_order_id', 'item_id', 'ordered_quantity', 'estimated_cost', 'destination', 'vehicle_id'])]
+#[Fillable(['purchase_order_id', 'item_id', 'ordered_quantity', 'estimated_cost', 'destination', 'vehicle_id', 'purchase_unit', 'conversion_factor'])]
 class PurchaseOrderLine extends Model
 {
     /** @use HasFactory<PurchaseOrderLineFactory> */
@@ -24,7 +24,8 @@ class PurchaseOrderLine extends Model
     {
         return [
             'ordered_quantity' => 'decimal:3',
-            'estimated_cost' => 'decimal:2',
+            'estimated_cost' => 'decimal:4',
+            'conversion_factor' => 'decimal:3',
             'destination' => PartDestinationEnum::class,
         ];
     }
@@ -49,8 +50,15 @@ class PurchaseOrderLine extends Model
         return $this->hasMany(Batch::class, 'purchase_order_line_id');
     }
 
+    /** Lo recibido, en la unidad de compra (lo que se pidió). Las capas guardan unidades de inventario. */
     public function receivedQuantity(): string
     {
-        return $this->batches->reduce(fn (string $total, Batch $batch): string => bcadd($total, $batch->received_quantity, 3), '0.000');
+        return bcdiv($this->batches->reduce(fn (string $total, Batch $batch): string => bcadd($total, $batch->received_quantity, 3), '0.000'), $this->conversion_factor, 3);
+    }
+
+    /** Unidad en la que se compra: el empaque o, sin él, la del inventario. */
+    public function purchaseUnitLabel(): string
+    {
+        return $this->purchase_unit ?: $this->item->unit;
     }
 }

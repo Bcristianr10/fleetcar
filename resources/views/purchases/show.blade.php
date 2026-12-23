@@ -43,8 +43,8 @@
                                         <div class="small text-body-secondary">@lang('Destination'): {{ $line->vehicle?->plate ?? $line->destination->label() }}</div>
                                     @endif
                                 </td>
-                                <td class="text-end">{{ $line->ordered_quantity }}</td>
-                                <td class="text-end">{{ $line->receivedQuantity() }}</td>
+                                <td class="text-end">{{ (float) $line->ordered_quantity }} {{ $line->purchaseUnitLabel() }}@if ($line->conversion_factor != 1)<div class="small text-body-secondary">× {{ (float) $line->conversion_factor }} {{ $line->item->unit }}</div>@endif</td>
+                                <td class="text-end">{{ (float) $line->receivedQuantity() }}</td>
                                 <td class="text-end d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($line->estimated_cost) }}</td>
                             </tr>
                         @endforeach

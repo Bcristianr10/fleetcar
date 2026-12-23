@@ -38,19 +38,20 @@
 
             @foreach ($order->purchaseOrderLines as $line)
                 @php($pending = bccomp($line->ordered_quantity, $line->receivedQuantity(), 3) > 0 ? bcsub($line->ordered_quantity, $line->receivedQuantity(), 3) : '0.000')
-                <div class="card bg-surface border rounded-4 mb-3" data-receipt-line data-pending="{{ $pending }}" data-codes="{{ json_encode(array_values(array_filter([$line->item->code, \App\Helpers\Ean13::fromId($line->item_id), 'FC-I-'.$line->item_id]))) }}">
+                <div class="card bg-surface border rounded-4 mb-3" data-conv data-factor="{{ (float) $line->conversion_factor }}" data-unit="{{ $line->item->unit }}" data-receipt-line data-pending="{{ $pending }}" data-codes="{{ json_encode(array_values(array_filter([$line->item->code, \App\Helpers\Ean13::fromId($line->item_id), 'FC-I-'.$line->item_id]))) }}">
                     <div class="card-body">
                         <h2 class="h6 fw-semibold mb-1"><i class="fa-solid fa-circle-check text-success me-1 d-none" data-receipt-check></i>{{ $line->item->name }} <span class="badge rounded-pill bg-body-secondary text-body-secondary">{{ $line->item->type->label() }}</span></h2>
-                        <p class="small text-body-secondary">@lang('Ordered'): {{ $line->ordered_quantity }} · @lang('Pending'): {{ $pending }} {{ $line->item->unit }}</p>
+                        <p class="small text-body-secondary">@lang('Ordered'): {{ (float) $line->ordered_quantity }} · @lang('Pending'): {{ (float) $pending }} {{ $line->purchaseUnitLabel() }}@if ($line->conversion_factor != 1) · 1 {{ $line->purchaseUnitLabel() }} = {{ (float) $line->conversion_factor }} {{ $line->item->unit }}@endif</p>
                         <div class="row g-3">
                             <div class="col-6 col-md-3">
-                                <label class="form-label">@lang('Received quantity')</label>
-                                <input type="number" inputmode="decimal" step="0.001" min="0" class="form-control" data-receipt-quantity name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $pending) }}">
+                                <label class="form-label">@lang('Received quantity') ({{ $line->purchaseUnitLabel() }})</label>
+                                <input type="number" inputmode="decimal" step="0.001" min="0" class="form-control" data-conv-quantity data-receipt-quantity name="lines[{{ $line->id }}][quantity]" value="{{ old("lines.{$line->id}.quantity", $pending) }}">
                             </div>
                             <div class="col-6 col-md-3">
-                                <label class="form-label">@lang('Actual unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
-                                <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="lines[{{ $line->id }}][actual_unit_cost]" value="{{ old("lines.{$line->id}.actual_unit_cost", $line->estimated_cost) }}">
+                                <label class="form-label">@lang('Cost per purchase unit') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                                <input type="number" inputmode="decimal" step="0.0001" min="0" class="form-control" data-conv-cost name="lines[{{ $line->id }}][actual_unit_cost]" value="{{ old("lines.{$line->id}.actual_unit_cost", $line->estimated_cost) }}">
                             </div>
+                            <div class="col-12 small text-body-secondary" data-conv-summary></div>
                             @if ($line->destination !== null)
                                 <div class="col-12 small text-body-secondary">@lang('Destination'): {{ $line->vehicle?->plate ?? $line->destination->label() }}</div>
                             @elseif ($order->payment_terms === \App\Enums\PaymentTermsEnum::Credit)

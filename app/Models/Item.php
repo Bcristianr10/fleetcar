@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days', 'is_high_rotation', 'item_category_id', 'margin_percent'])]
+#[Fillable(['code', 'name', 'type', 'unit', 'lifespan_km', 'lifespan_days', 'warning_km', 'warning_days', 'is_high_rotation', 'item_category_id', 'margin_percent', 'purchase_unit', 'conversion_factor'])]
 class Item extends Model
 {
     /** @use HasFactory<ItemFactory> */
@@ -22,6 +22,8 @@ class Item extends Model
     protected $table = 'items';
 
     public $timestamps = false;
+
+    protected $attributes = ['conversion_factor' => 1];
 
     protected function casts(): array
     {
@@ -33,6 +35,7 @@ class Item extends Model
             'warning_days' => 'integer',
             'is_high_rotation' => 'boolean',
             'margin_percent' => 'decimal:2',
+            'conversion_factor' => 'decimal:3',
         ];
     }
 

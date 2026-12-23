@@ -56,7 +56,7 @@ class GoodsReceiptController extends Controller
             }],
             'lines' => ['required', 'array'],
             'lines.*.quantity' => ['nullable', 'decimal:0,3', 'min:0', 'max:999999999'],
-            'lines.*.actual_unit_cost' => ['nullable', 'required_unless:lines.*.quantity,null,0', 'decimal:0,2', 'min:0', 'max:999999999999'],
+            'lines.*.actual_unit_cost' => ['nullable', 'required_unless:lines.*.quantity,null,0', 'decimal:0,4', 'min:0', 'max:999999999999'],
         ], attributes: ['reference' => __('Invoice or container number'), 'invoice_date' => __('Invoice date'), 'invoice' => __('Invoice')]);
         $lines = $data['lines'];
 

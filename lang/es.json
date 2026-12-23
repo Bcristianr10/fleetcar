@@ -1094,5 +1094,13 @@
     "Service package": "Paquete de servicio",
     "Suggested parts": "Repuestos sugeridos",
     "Templates that preload jobs and suggest parts.": "Plantillas que precargan trabajos y sugieren repuestos.",
-    "Done in-house under warranty": "Atendida en casa con garantía vigente"
+    "Done in-house under warranty": "Atendida en casa con garantía vigente",
+    "Inventory unit": "Unidad de inventario",
+    "Purchase unit": "Unidad de compra",
+    "Units per purchase unit": "Unidades por unidad de compra",
+    "Cost per purchase unit": "Costo por unidad de compra",
+    "New item": "Nuevo producto",
+    "The unit in which it is stored and consumed, e.g. Unit.": "La unidad en que se guarda y se consume, p. ej. Unidad.",
+    "How it is bought, e.g. Box. Leave empty if it is bought by inventory unit.": "Cómo se compra, p. ej. Caja. Déjala vacía si se compra por unidad de inventario.",
+    "E.g. 100 if a box has 100 units.": "P. ej. 100 si la caja trae 100 unidades."
 }

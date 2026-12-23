@@ -9,6 +9,7 @@ use App\Actions\OdometerActions;
 use App\Actions\PurchaseOrderActions;
 use App\Actions\RegisterGoodsReceipt;
 use App\Actions\ServiceActions;
+use App\Actions\TaskActions;
 use App\Actions\TriggerAlerts;
 use App\Actions\VoidActions;
 use App\Enums\ChecklistResultEnum;
@@ -28,6 +29,7 @@ use App\Models\JobType;
 use App\Models\OfflineOperation;
 use App\Models\PurchaseOrder;
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderLabor;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -334,6 +336,12 @@ class ShowcaseSeeder extends Seeder
     {
         $service = app(ServiceActions::class);
         $control = app(FieldControlActions::class);
+        $tasks = app(TaskActions::class);
+        $this->at($daysAgo, 100);
+        $order->labors()->get()->each(function (ServiceOrderLabor $labor) use ($tasks, $order): void {
+            $tasks->start($order, $order->serviceRequest->mechanic, now(), ['labor_id' => $labor->id]);
+            $tasks->complete($order, $order->serviceRequest->mechanic, now(), ['labor_id' => $labor->id]);
+        });
         $this->at($daysAgo, 130);
         $service->finish($order, now());
         $this->locate($order, LocationActionEnum::Finish);
@@ -345,8 +353,9 @@ class ShowcaseSeeder extends Seeder
         $this->checklist($order, CheckStageEnum::CheckOut);
         $control->evidence($order, now(), ['type' => 'AFTER', 'image' => $this->image()]);
         $control->evidence($order, now(), ['type' => 'AFTER', 'image' => $this->image()]);
-        $control->signature($order, now(), ['stage' => CheckStageEnum::CheckOut->value, 'signer_name' => 'Carlos Conductor', 'signer_document' => '1020304050', 'image' => $this->image()]);
-        $service->close($order, now());
+        $control->signature($order, now(), ['stage' => CheckStageEnum::CheckOut->value, 'signer_name' => 'Carlos Conductor', 'image' => $this->image()]);
+        $service->close($order, now(), [], $order->serviceRequest->mechanic);
+        $service->approve($order, $this->approver, now());
     }
 
     /** Trabajo en curso y pendientes de aprobación. */
