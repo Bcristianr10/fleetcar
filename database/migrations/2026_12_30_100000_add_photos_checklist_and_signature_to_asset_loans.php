@@ -21,7 +21,6 @@ return new class extends Migration
             $table->string('receiving_company', 150)->nullable();
             $table->string('departure_signature_url', 500)->nullable();
             $table->string('departure_signature_disk', 40)->nullable();
-            $table->string('damage_notes', 500)->nullable();
             // Los préstamos anteriores no exigen fotos al devolverse.
             $table->boolean('photos_required')->default(false);
         });
@@ -57,7 +56,7 @@ return new class extends Migration
         Schema::dropIfExists('asset_loan_photos');
 
         Schema::table('asset_loans', function (Blueprint $table) {
-            $table->dropColumn(['out_at', 'receiving_company', 'departure_signature_url', 'departure_signature_disk', 'damage_notes', 'photos_required']);
+            $table->dropColumn(['out_at', 'receiving_company', 'departure_signature_url', 'departure_signature_disk', 'photos_required']);
         });
 
         Schema::dropIfExists('loan_checklist_items');

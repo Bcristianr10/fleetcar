@@ -12,7 +12,10 @@
                     @foreach ([
                         __('Loan type') => $loan->loanType?->name ?? '—',
                     ] + ($loan->rental_amount !== null ? [__('Rental amount') => \App\Models\SystemSetting::money($loan->rental_amount)] : []) + [
-                        __('Departure date') => $loan->out_on->format('d/m/Y'),
+                        __('Departure date and time') => $loan->out_at?->timezone('America/Bogota')->format('d/m/Y H:i') ?? $loan->out_on->format('d/m/Y'),
+                        __('Receiving company') => $loan->receiving_company ?? '—',
+                        __('Ownership') => $loan->vehicle->ownership->label(),
+                        __('Days out') => $loan->daysOut(),
                         __('Expected return') => $loan->expected_return_on->format('d/m/Y'),
                         __('Return date') => $loan->returned_on?->format('d/m/Y') ?? '—',
                         __('Current location') => $loan->location,
@@ -73,8 +76,10 @@
             </div>
         </div>
 
+        @include('asset-loans.comparison')
+
         @if ($canManage && ! $loan->returned_on)
-            <form class="card bg-surface border rounded-4 mb-3" method="post" action="{{ route('asset-loans.return', $loan) }}">
+            <form class="card bg-surface border rounded-4 mb-3" method="post" enctype="multipart/form-data" action="{{ route('asset-loans.return', $loan) }}">
                 @csrf
                 <div class="card-body">
                     <div class="row g-3">
@@ -99,6 +104,12 @@
                             <label class="form-label" for="return_damage_amount">@lang('Damage amount') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
                             <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" id="return_damage_amount" name="damage_amount" value="{{ old('damage_amount') }}">
                             <div class="form-text">@lang('Optional: you can add it later.')</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-label">@lang('Photos of the equipment on return')@if ($loan->photos_required) <span class="text-body-secondary">(@lang('at least 2'))</span>@endif</div>
+                            <x-photo-field name="return_photos[]" multiple :required="$loan->photos_required" />
+                            @error('return_photos')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                            @error('return_photos.*')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12 d-grid d-md-flex justify-content-md-end">
                             <button type="submit" class="btn btn-primary portal-icon-btn"><i class="fa-solid fa-right-to-bracket me-1"></i>@lang('Register return')</button>

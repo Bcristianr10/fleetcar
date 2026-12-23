@@ -49,7 +49,7 @@ class AssetLoanController extends Controller
     public function show(Request $request, AssetLoan $loan): View
     {
         return view('asset-loans.show', [
-            'loan' => $loan->load(['vehicle.company', 'loanType', 'registeredBy', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
+            'loan' => $loan->load(['vehicle.company', 'loanType', 'registeredBy', 'photos', 'checklistAnswers.loanChecklistItem', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
             'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
         ]);
     }
@@ -119,12 +119,16 @@ class AssetLoanController extends Controller
             'return_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
             'return_notes' => ['nullable', 'string', 'max:500'],
             'damage_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
-        ], attributes: ['returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes'), 'damage_amount' => __('Damage amount')]);
+            // Los préstamos anteriores a las fotos no las exigen.
+            'return_photos' => [$loan->photos_required ? 'required' : 'nullable', 'array', ...($loan->photos_required ? ['min:2'] : [])],
+            'return_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], ['return_photos.required' => __('Upload at least 2 photos of the equipment.'), 'return_photos.min' => __('Upload at least 2 photos of the equipment.')], attributes: ['return_photos' => __('Photos'), 'returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes'), 'damage_amount' => __('Damage amount')]);
         // Solo un equipo dañado lleva monto.
         $data['damage_amount'] = $data['return_condition'] === LoanConditionEnum::Damaged->value ? $data['damage_amount'] ?? null : null;
 
         DB::transaction(function () use ($loan, $data): void {
-            $loan->update($data);
+            $loan->update(Arr::except($data, 'return_photos'));
+            $this->storePhotos($loan, LoanPhotoStageEnum::Return, $data['return_photos'] ?? []);
             $this->closeAlerts($loan, AlertStatusEnum::Handled);
             ActivityLog::record($loan, ActivityActionEnum::Update, ['returned_on' => null], $data);
 

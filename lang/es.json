@@ -1154,5 +1154,11 @@
     "Condition of the parts": "Estado de las piezas",
     "Photos of the equipment at departure": "Fotos del equipo a la salida",
     "At least 2 photos: bumpers, lights, tires and fenders.": "Mínimo 2 fotos: defensas, luces, llantas y loderas.",
-    "Signature of the person receiving the equipment": "Firma de quien recibe el equipo"
+    "Signature of the person receiving the equipment": "Firma de quien recibe el equipo",
+    "Photos of the equipment on return": "Fotos del equipo al regresar",
+    "at least 2": "mínimo 2",
+    "Departure and return": "Salida y retorno",
+    "Still out.": "Todavía está fuera.",
+    "No photos.": "Sin fotos.",
+    "Days out": "Días fuera"
 }

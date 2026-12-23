@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'out_at', 'receiving_company', 'departure_signature_url', 'departure_signature_disk', 'damage_notes', 'photos_required', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes', 'rental_amount', 'damage_amount'])]
+#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'out_at', 'receiving_company', 'departure_signature_url', 'departure_signature_disk', 'photos_required', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes', 'rental_amount', 'damage_amount'])]
 class AssetLoan extends Model
 {
     /** @use HasFactory<AssetLoanFactory> */
