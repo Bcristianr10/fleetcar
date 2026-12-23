@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Inventory'), 'subtitle' => __('Available stock by batch, workshop and company.')])
+        @include('partials.page-header', ['title' => __('Inventory'), 'subtitle' => __('Available stock by entry (FIFO), workshop and company.')])
 
         <form class="row g-2 mb-3" method="get">
             <div class="col-12 col-md-4 col-lg-3">
@@ -35,7 +35,7 @@
                         <thead>
                             <tr>
                                 <th>@lang('Item')</th>
-                                <th class="d-none d-md-table-cell">@lang('Batches')</th>
+                                <th class="d-none d-md-table-cell">@lang('Entries')</th>
                                 <th class="text-end">@lang('Available')</th>
                                 <th class="text-end" aria-hidden="true"></th>
                             </tr>
@@ -48,7 +48,7 @@
                             <tbody data-inventory-item="{{ str($item->name)->lower() }}">
                                 <tr class="portal-clickable" role="button" tabindex="0" data-bs-toggle="collapse" data-bs-target="#inventory-item-{{ $itemId }}" aria-expanded="false" aria-controls="inventory-item-{{ $itemId }}">
                                     <td class="fw-semibold">{{ $item->name }}</td>
-                                    <td class="d-none d-md-table-cell">{{ trans_choice(':count batch|:count batches', $group->count()) }}</td>
+                                    <td class="d-none d-md-table-cell">{{ trans_choice(':count entry|:count entries', $group->count()) }}</td>
                                     <td @class(['text-end text-nowrap fw-semibold', 'text-danger' => $total < 0])>{{ (float) $total }} {{ $item->unit }}</td>
                                     <td class="text-end text-body-secondary"><i class="fa-solid fa-chevron-down"></i></td>
                                 </tr>
@@ -58,7 +58,7 @@
                                             <table class="table table-sm align-middle w-100 mb-0">
                                                 <thead>
                                                     <tr>
-                                                        <th>@lang('Batch')</th>
+                                                        <th>@lang('Entry')</th>
                                                         <th>@lang('Workshop')</th>
                                                         <th class="d-none d-md-table-cell">@lang('Company')</th>
                                                         <th class="d-none d-md-table-cell">@lang('Unit cost')</th>

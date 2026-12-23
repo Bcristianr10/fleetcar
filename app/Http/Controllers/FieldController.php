@@ -156,15 +156,17 @@ class FieldController extends Controller
                 ])->toBase()->concat($this->readingsToReview($request->user()->id)),
             'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get()
                 ->each(fn (ChecklistTemplate $template) => $template->templateItems->each(fn ($item) => $item->description = __($item->description))),
+            // El mecánico ve existencias por repuesto; de qué capa sale lo decide el servidor (FIFO).
             'stock' => Stock::whereIn('workshop_id', $workshops->pluck('id'))->with('batch.purchaseOrderLine.item')->get()
-                ->map(fn (Stock $stock): array => [
-                    'batch_id' => $stock->batch_id,
-                    'workshop_id' => $stock->workshop_id,
-                    'company_id' => $stock->company_id,
-                    'item' => $stock->batch->purchaseOrderLine->item->name,
-                    'unit' => $stock->batch->purchaseOrderLine->item->unit,
-                    'quantity' => $stock->available_quantity,
-                ]),
+                ->groupBy(fn (Stock $stock): string => "{$stock->batch->purchaseOrderLine->item_id}|{$stock->workshop_id}|{$stock->company_id}")
+                ->map(fn ($group): array => [
+                    'item_id' => $group->first()->batch->purchaseOrderLine->item_id,
+                    'workshop_id' => $group->first()->workshop_id,
+                    'company_id' => $group->first()->company_id,
+                    'item' => $group->first()->batch->purchaseOrderLine->item->name,
+                    'unit' => $group->first()->batch->purchaseOrderLine->item->unit,
+                    'quantity' => $group->reduce(fn (string $total, Stock $stock): string => bcadd($total, $stock->available_quantity, 3), '0.000'),
+                ])->filter(fn (array $row): bool => bccomp($row['quantity'], '0', 3) > 0)->sortBy('item')->values(),
         ])->header('Cache-Control', 'no-store');
     }
 

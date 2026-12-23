@@ -24,7 +24,9 @@ use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
 use App\Enums\ServiceSiteEnum;
 use App\Models\ActivityLog;
+use App\Models\Item;
 use App\Models\JobType;
+use App\Models\MaterialIssue;
 use App\Models\PartAlert;
 use App\Models\SystemSetting;
 use Illuminate\Support\Collection;
@@ -207,41 +209,71 @@ class ServiceActions
         return round($sessions->sum(fn (ServiceOrderTaskSession $session): float => $session->minutes() / 60 * (float) $session->user->hourly_cost), 2);
     }
 
-    /** Salida de material: se permite dejar el stock negativo (decisión del negocio). */
+    /**
+     * Salida de material por repuesto y cantidad: el sistema consume primero la capa de entrada más antigua (FIFO)
+     * y cada línea queda con el costo de la capa de la que salió. Se permite dejar el stock negativo (decisión del negocio).
+     */
     public function issueMaterial(ServiceOrder $order, Carbon $at, array $payload): void
     {
         $this->ensureWorkable($order);
         $data = Validator::make($payload, [
-            'batch_id' => ['required', 'exists:batches,id'],
+            'item_id' => ['required', 'exists:items,id'],
             'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'position' => ['nullable', 'string', 'max:60'],
         ])->validate();
         $quantity = number_format((float) $data['quantity'], 3, '.', '');
-        $key = ['batch_id' => $data['batch_id'], 'workshop_id' => $order->workshop_id, 'company_id' => $order->company_id];
-        $stock = Stock::query()->where($key)->lockForUpdate()->first();
+        $item = Item::findOrFail($data['item_id']);
 
-        $this->ensure($stock !== null, __('That batch does not belong to the workshop and company of the order.'));
-        $previous = $stock->available_quantity;
-        $stock->update(['available_quantity' => bcsub($previous, $quantity, 3)]);
+        $stocks = Stock::query()->with('batch')->where(['workshop_id' => $order->workshop_id, 'company_id' => $order->company_id])
+            ->whereHas('batch.purchaseOrderLine', fn ($query) => $query->where('item_id', $item->id))
+            ->orderBy('batch_id')->lockForUpdate()->get();
 
-        $batch = Batch::with('purchaseOrderLine.item')->findOrFail($data['batch_id']);
-        $unitCost = $batch->actual_unit_cost;
+        $this->ensure($stocks->isNotEmpty(), __('That item has no stock in the workshop and company of the order.'));
+        $before = $stocks->reduce(fn (string $total, Stock $stock): string => bcadd($total, $stock->available_quantity, 3), '0.000');
 
-        // Avisa una vez, cuando el lote se agota o queda en negativo en ese taller.
-        if (bccomp($previous, '0', 3) === 1 && bccomp($stock->available_quantity, '0', 3) <= 0) {
-            $this->notifier->raise(AlertTypeEnum::StockDepleted, $batch, __(':item (batch #:batch) is out of stock in :workshop: :quantity.', [
-                'item' => $batch->purchaseOrderLine->item->name, 'batch' => $batch->id, 'workshop' => $order->workshop->name, 'quantity' => (float) $stock->available_quantity,
+        $issue = $order->materialIssues()->create(['date' => $at]);
+        $pending = $quantity;
+        $cost = '0';
+
+        foreach ($stocks->where('available_quantity', '>', 0) as $stock) {
+            if (bccomp($pending, '0', 3) <= 0) {
+                break;
+            }
+
+            $taken = bccomp($stock->available_quantity, $pending, 3) >= 0 ? $pending : $stock->available_quantity;
+            $cost = bcadd($cost, $this->takeFromLayer($issue, $stock, $taken, $item, $data['position'] ?? null), 5);
+            $pending = bcsub($pending, $taken, 3);
+        }
+
+        // Lo que ninguna capa cubre se carga a la más reciente, que queda en negativo.
+        if (bccomp($pending, '0', 3) > 0) {
+            $cost = bcadd($cost, $this->takeFromLayer($issue, $stocks->last(), $pending, $item, $data['position'] ?? null), 5);
+        }
+
+        // Avisa una vez, cuando el repuesto se agota o queda en negativo en ese taller.
+        if (bccomp($before, '0', 3) === 1 && bccomp(bcsub($before, $quantity, 3), '0', 3) <= 0) {
+            $this->notifier->raise(AlertTypeEnum::StockDepleted, $item, __(':item is out of stock in :workshop: :quantity.', [
+                'item' => $item->name, 'workshop' => $order->workshop->name, 'quantity' => (float) bcsub($before, $quantity, 3),
             ]));
         }
 
-        $order->materialIssues()->create(['date' => $at])->materialIssueLines()->create([
-            'batch_id' => $data['batch_id'],
+        $order->update(['total_cost' => bcadd($order->total_cost, $cost, 2)]);
+    }
+
+    /** Descuenta de una capa y deja la línea de salida con el costo de esa capa. Devuelve el costo de la línea. */
+    private function takeFromLayer(MaterialIssue $issue, Stock $stock, string $quantity, Item $item, ?string $position): string
+    {
+        $stock->update(['available_quantity' => bcsub($stock->available_quantity, $quantity, 3)]);
+
+        $issue->materialIssueLines()->create([
+            'batch_id' => $stock->batch_id,
             'quantity' => $quantity,
-            'unit_cost' => $unitCost,
-            'margin_percent' => $batch->purchaseOrderLine->item->salesMargin(),
-            'position' => $data['position'] ?? null,
+            'unit_cost' => $stock->batch->actual_unit_cost,
+            'margin_percent' => $item->salesMargin(),
+            'position' => $position,
         ]);
-        $order->update(['total_cost' => bcadd($order->total_cost, bcmul($quantity, $unitCost, 5), 2)]);
+
+        return bcmul($quantity, $stock->batch->actual_unit_cost, 5);
     }
 
     /** Insumo que trae el cliente: no descuenta stock ni suma al costo; solo queda en el historial del equipo. */

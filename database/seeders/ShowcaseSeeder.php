@@ -320,7 +320,7 @@ class ShowcaseSeeder extends Seeder
 
         foreach ($materials as $item => $quantity) {
             $service->issueMaterial($order, now(), [
-                'batch_id' => $this->batch($item, $order->workshop, $order->company),
+                'item_id' => $this->items[$item]->id,
                 'quantity' => $quantity,
                 'position' => match ($item) {
                     'pads' => PartPositionEnum::FrontAxle->value,

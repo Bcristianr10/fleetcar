@@ -108,9 +108,9 @@ const openOrders = () => {
         } else if (type === 'request_void') {
             order.void_requested = true;
         } else if (type === 'issue_material') {
-            const stock = snapshot?.stock?.find((item) => item.batch_id === payload.batch_id);
+            const stock = snapshot?.stock?.find((item) => item.item_id === payload.item_id);
 
-            order.lines.push({ id: `pending-${uuid}`, pending: true, item: stock?.item ?? `#${payload.batch_id}`, batch_id: payload.batch_id, unit: stock?.unit ?? '', quantity: payload.quantity });
+            order.lines.push({ id: `pending-${uuid}`, pending: true, item: stock?.item ?? `#${payload.item_id}`, unit: stock?.unit ?? '', quantity: payload.quantity });
         } else if (type === 'customer_part') {
             order.customer_parts.push({ id: `pending-${uuid}`, pending: true, description: payload.part_description, quantity: payload.part_quantity, unit: payload.part_unit });
         } else if (type === 'external_expense') {
@@ -452,31 +452,16 @@ const readPlate = async (image) => {
 
 // Escanea la placa (buscador) o el lote (salida de material). Funciona sin conexión.
 $(document).on('click', '[data-field-scan]', function () {
-    const target = this.dataset.fieldScan;
     const area = $(this).closest('.input-group').prev('[data-scan-area]')[0];
 
     startScanner(area, texts.cameraFailed, (code) => {
         const parsed = parseCode(code);
 
-        if (target === 'vehicle') {
-            const vehicle = parsed?.type === 'V' ? findVehicle(parsed.id) : null;
-            scanned = null;
-            app.find('[data-search]').val(vehicle?.plate ?? code);
-            render();
-
-            return;
-        }
-
-        const select = $('#batch');
-        const option = select.find('option').filter((index, item) => parsed?.type === 'B' && Number(item.value) === parsed.id);
-
-        if (option.length) {
-            select.val(option.val());
-        } else {
-            notice(texts.codeNotAvailable);
-            hideModal('#material-modal');
-        }
-    }, target === 'vehicle' ? { label: texts.readPlate, onImage: readPlate } : null);
+        const vehicle = parsed?.type === 'V' ? findVehicle(parsed.id) : null;
+        scanned = null;
+        app.find('[data-search]').val(vehicle?.plate ?? code);
+        render();
+    }, { label: texts.readPlate, onImage: readPlate });
 });
 $(document).on('hidden.bs.modal', stopScanner);
 const findVehicle = (id) => snapshot.vehicles.find((vehicle) => vehicle.id === Number(id));
@@ -913,7 +898,7 @@ const openReturnPanel = (order, lineId) => {
     returning = { uuid: order.uuid, lineId };
     panel.find('input, textarea').val('');
     panel.find('select').prop('selectedIndex', 0);
-    panel.find('[data-return-label]').text(`${line.item} · #${line.batch_id}`);
+    panel.find('[data-return-label]').text(line.item);
     panel.find('#return-quantity').attr('max', line.quantity).attr('placeholder', `${Number(line.quantity.toFixed(3))} ${line.unit}`);
     panel.prop('disabled', false).removeClass('d-none');
     panel[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1001,16 +986,16 @@ $('[data-task-form]').on('submit', async function (event) {
     await queue('add_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, job_type_id: Number(values.get('job_type_id')), note: values.get('note').trim() || null }, order.plate);
 });
 
-// Existencias descargadas menos lo que aún no se ha enviado; primero lo más antiguo (FIFO).
+// Existencias por repuesto: lo descargado menos lo que aún no se ha enviado.
 const availableStock = (order) => (snapshot?.stock ?? [])
     .filter((stock) => stock.workshop_id === order.workshop_id && stock.company_id === order.company_id)
     .map((stock) => ({
         ...stock,
         quantity: operations
-            .filter((operation) => operation.status === 'PENDING' && operation.type === 'issue_material' && operation.payload.batch_id === stock.batch_id)
+            .filter((operation) => operation.status === 'PENDING' && operation.type === 'issue_material' && operation.payload.item_id === stock.item_id)
             .reduce((total, operation) => total - operation.payload.quantity, Number(stock.quantity)),
     }))
-    .sort((a, b) => a.batch_id - b.batch_id);
+    .filter((stock) => stock.quantity > 0);
 
 let refreshMaterial = () => {};
 
@@ -1030,13 +1015,13 @@ const openMaterialForm = (order) => {
 // Lotes disponibles y materiales ya tomados; se vuelve a pintar con cada cambio local.
 refreshMaterial = (order) => {
     const form = $('[data-material-form]');
-    const batch = form.find('[name="batch_id"]');
+    const batch = form.find('[name="item_id"]');
     const selected = batch.val();
     const stock = availableStock(order);
     const lines = (order.lines ?? []).filter((line) => line.quantity > 0);
 
-    batch.empty().append(stock.map((item) => $('<option>').val(item.batch_id)
-        .text(`${item.item} · #${item.batch_id} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
+    batch.empty().append(stock.map((item) => $('<option>').val(item.item_id)
+        .text(`${item.item} · ${Number(item.quantity.toFixed(3))} ${item.unit}`)));
 
     if (selected && batch.find(`[value="${selected}"]`).length) {
         batch.val(selected);
@@ -1070,7 +1055,7 @@ refreshMaterial = (order) => {
             ? $('<span class="text-body-secondary px-2" role="img">').attr({ title: texts.pending, 'aria-label': texts.pending }).append('<i class="fa-solid fa-clock"></i>')
             : (expenseStatus[expense.status] ? $('<span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">').text(expenseStatus[expense.status]) : null),
     )), lines.map((line) => $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">').append(
-        $('<div class="me-auto small">').text(`${line.item} · #${line.batch_id} · ${Number(line.quantity.toFixed(3))} ${line.unit}`),
+        $('<div class="me-auto small">').text(`${line.item} · ${Number(line.quantity.toFixed(3))} ${line.unit}`),
         line.pending
             ? $('<span class="text-body-secondary px-2" role="img">').attr({ title: texts.pending, 'aria-label': texts.pending }).append('<i class="fa-solid fa-clock"></i>')
             : $('<button type="button" class="btn portal-action portal-action-primary">')
@@ -1119,7 +1104,7 @@ $('[data-order-form]').on('submit', async function (event) {
     if (isCustomer) {
         payload.part_quantity = Number(values.part_quantity);
     } else if (isMaterial) {
-        Object.assign(payload, { batch_id: Number(values.batch_id), quantity: Number(values.quantity) });
+        Object.assign(payload, { item_id: Number(values.item_id), quantity: Number(values.quantity) });
     } else {
         payload.amount = Number(values.amount);
     }

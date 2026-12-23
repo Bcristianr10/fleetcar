@@ -379,12 +379,8 @@
                     </div>
                     <div class="alert alert-info py-2 small d-none" data-suggested-parts></div>
                     <fieldset data-stock-fields class="border-0 p-0 m-0">
-                        <label class="form-label" for="batch">@lang('Batch')</label>
-                        <div data-scan-area></div>
-                        <div class="input-group mb-3">
-                            <select class="form-select" id="batch" name="batch_id" required></select>
-                            <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
-                        </div>
+                        <label class="form-label" for="material-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="material-item" name="item_id" required></select>
                         <label class="form-label" for="quantity">@lang('Quantity')</label>
                         <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                         <label class="form-label" for="position">@lang('Position')</label>
