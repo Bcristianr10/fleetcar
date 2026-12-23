@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\AlertStatusEnum;
 use App\Enums\ApprovalStatusEnum;
-use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\VoidStatusEnum;
 use App\Enums\ExpenseStatusEnum;
@@ -47,7 +46,7 @@ class Alert extends Model
             'service_orders' => [PermissionsEnum::ViewServiceOrders],
             'service_order_external_expenses' => [PermissionsEnum::ApproveExpenses, PermissionsEnum::ViewServiceOrders],
             'service_order_voids' => [PermissionsEnum::ApproveVoids, PermissionsEnum::ViewServiceOrders],
-            'odometer_readings' => [PermissionsEnum::ApproveOdometerReadings, PermissionsEnum::ViewVehicles],
+            'odometer_readings' => [PermissionsEnum::ViewVehicles],
             'offline_operations' => [PermissionsEnum::ReviewSyncConflicts],
             'batches' => [PermissionsEnum::ViewInventory],
             'vehicles' => [PermissionsEnum::ViewVehicles],
@@ -81,7 +80,6 @@ class Alert extends Model
                 ? route('voids.index') : $order($void?->serviceOrder),
             'odometer_readings' => match (true) {
                 ! ($reading = OdometerReading::find($this->entity_id)) => null,
-                $reading->status === OdometerReadingStatusEnum::Suspicious && $can(PermissionsEnum::ApproveOdometerReadings) => route('odometer-readings.index'),
                 $can(PermissionsEnum::ViewVehicles) => route('vehicles.history', $reading->vehicle_id),
                 default => null,
             },

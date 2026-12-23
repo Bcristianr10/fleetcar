@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'vin', 'engine_number', 'model', 'color', 'ownership', 'unit_code', 'mounted_on_id'])]
+#[Fillable(['company_id', 'plate', 'current_km', 'average_daily_km', 'current_hours', 'average_daily_hours', 'warranty_until_date', 'warranty_until_km', 'category', 'meter_type', 'description', 'operational_status', 'engine_type_id', 'vin', 'engine_number', 'model', 'color', 'ownership', 'unit_code', 'mounted_on_id'])]
 class Vehicle extends Model
 {
     /** @use HasFactory<VehicleFactory> */
@@ -35,6 +35,8 @@ class Vehicle extends Model
         return [
             'current_km' => 'integer',
             'average_daily_km' => 'decimal:2',
+            'current_hours' => 'decimal:1',
+            'average_daily_hours' => 'decimal:2',
             'warranty_until_date' => 'date',
             'warranty_until_km' => 'integer',
             'category' => AssetCategoryEnum::class,

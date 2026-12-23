@@ -126,8 +126,8 @@ class FieldController extends Controller
                     ]),
                 ]),
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
-                ->select(['id', 'company_id', 'plate', 'unit_code', 'mounted_on_id', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
-                ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
+                ->select(['id', 'company_id', 'plate', 'unit_code', 'mounted_on_id', 'category', 'meter_type', 'current_km', 'current_hours', 'warranty_until_date', 'warranty_until_km'])
+                ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query], 'date')
                 ->with(['warrantyApprovals' => fn ($query) => $query->whereNull('service_request_id')->where('status', '!=', ApprovalStatusEnum::Rejected)])
                 ->get()->map(fn (Vehicle $vehicle): array => [
                     ...$vehicle->withoutRelations()->toArray(),
@@ -153,7 +153,7 @@ class FieldController extends Controller
                     'vehicle_id' => $operation->payload['vehicle_id'] ?? null,
                     'details' => $operation->details,
                     'device_date' => $operation->device_date->toIso8601String(),
-                ])->toBase()->concat($this->readingsToReview($request->user()->id)),
+                ])->toBase(),
             'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get()
                 ->each(fn (ChecklistTemplate $template) => $template->templateItems->each(fn ($item) => $item->description = __($item->description))),
             // El mecánico ve existencias por repuesto; de qué capa sale lo decide el servidor (FIFO).
@@ -168,20 +168,6 @@ class FieldController extends Controller
                     'quantity' => $group->reduce(fn (string $total, Stock $stock): string => bcadd($total, $stock->available_quantity, 3), '0.000'),
                 ])->filter(fn (array $row): bool => bccomp($row['quantity'], '0', 3) > 0)->sortBy('item')->values(),
         ])->header('Cache-Control', 'no-store');
-    }
-
-    /** Lecturas pendientes de aprobación y las rechazadas de la última semana. */
-    private function readingsToReview(int $userId): Collection
-    {
-        return OdometerReading::where('user_id', $userId)
-            ->where(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Suspicious)
-                ->orWhere(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Rejected)->where('date', '>=', now()->subWeek())))
-            ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
-                'type' => OfflineOperationTypeEnum::OdometerReading->value,
-                'vehicle_id' => $reading->vehicle_id,
-                'details' => trim("{$reading->vehicle->formatMeter($reading->km)} · {$reading->status->label()} {$reading->rejection_reason}"),
-                'device_date' => $reading->date->toIso8601String(),
-            ]);
     }
 
     public function sync(Request $request, SyncOfflineOperation $syncOfflineOperation): JsonResponse

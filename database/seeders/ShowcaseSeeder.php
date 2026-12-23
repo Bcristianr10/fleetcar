@@ -221,7 +221,7 @@ class ShowcaseSeeder extends Seeder
 
         $this->at(3);
         app(CreateStockTransfer::class)->handle($workshop->id, $this->workshops[1]->id, [
-            ['batch_id' => $this->batch('oil', $workshop, $company), 'company_id' => $company->id, 'quantity' => '20.000'],
+            ['item_id' => $this->items['oil']->id, 'company_id' => $company->id, 'quantity' => '20.000'],
         ], $this->office);
     }
 

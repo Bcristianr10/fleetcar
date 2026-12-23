@@ -96,7 +96,6 @@ class IndicatorController extends Controller
         $closed = $closedByMonth->get($month->format('Y-m'), collect());
         $minutes = (int) $closed->sum('net_minutes');
         $expenses = fn (ExpenseStatusEnum $status): int => ServiceOrderExternalExpense::where(['registered_by_id' => $user->id, 'status' => $status])->count();
-        $readings = fn (OdometerReadingStatusEnum $status): int => OdometerReading::where(['user_id' => $user->id, 'status' => $status])->count();
         $labels = $periods->map(fn (CarbonImmutable $period): string => $period->format('m/y'))->all();
 
         return [
@@ -107,8 +106,6 @@ class IndicatorController extends Controller
             'followUp' => [
                 __('Expenses pending approval') => $expenses(ExpenseStatusEnum::Pending),
                 __('Expenses rejected') => $expenses(ExpenseStatusEnum::Rejected),
-                __('Mileage readings under review') => $readings(OdometerReadingStatusEnum::Suspicious),
-                __('Mileage readings rejected') => $readings(OdometerReadingStatusEnum::Rejected),
             ],
             'trends' => [
                 ['title' => __('Closed orders'), 'unit' => '', 'labels' => $labels, 'data' => $periods->map(fn (CarbonImmutable $period): int => $closedByMonth->get($period->format('Y-m'), collect())->count())->all()],

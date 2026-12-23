@@ -13,8 +13,7 @@ enum AlertTypeEnum: string
     case PurchaseResolved = 'PURCHASE_RESOLVED';
     case ExpensePending = 'EXPENSE_PENDING';
     case ExpenseResolved = 'EXPENSE_RESOLVED';
-    case OdometerPending = 'ODOMETER_PENDING';
-    case OdometerResolved = 'ODOMETER_RESOLVED';
+    case OdometerWarning = 'ODOMETER_WARNING';
     case VoidPending = 'VOID_PENDING';
     case VoidResolved = 'VOID_RESOLVED';
     case SyncConflict = 'SYNC_CONFLICT';
@@ -43,8 +42,7 @@ enum AlertTypeEnum: string
             self::PurchaseResolved => 'Purchase order resolved',
             self::ExpensePending => 'Expense waiting for approval',
             self::ExpenseResolved => 'Expense resolved',
-            self::OdometerPending => 'Mileage waiting for approval',
-            self::OdometerResolved => 'Mileage reading resolved',
+            self::OdometerWarning => 'Unusual meter reading',
             self::VoidPending => 'Void request waiting for approval',
             self::VoidResolved => 'Void request resolved',
             self::SyncConflict => 'Sync conflict',
@@ -66,8 +64,8 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending, self::WarrantyWorkPending, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
-            self::OdometerResolved, self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed => RolesEnum::Mechanic,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerWarning, self::VoidPending, self::WarrantyWorkPending, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
+            self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed => RolesEnum::Mechanic,
             self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,
         };

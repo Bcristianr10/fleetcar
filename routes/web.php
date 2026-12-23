@@ -29,7 +29,6 @@ use App\Http\Controllers\InitialLoadController;
 use App\Http\Controllers\InventoryAnalyticsController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\OdometerReadingController;
 use App\Http\Controllers\PastServiceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseOrderController;
@@ -195,12 +194,6 @@ Route::middleware('auth')->group(function (): void {
         Route::post('warranty-approvals/{approval}/reject', 'reject')->name('warranty-approvals.reject');
     });
 
-    Route::middleware($can(PermissionsEnum::ApproveOdometerReadings))->controller(OdometerReadingController::class)->group(function (): void {
-        Route::get('odometer-readings', 'index')->name('odometer-readings.index');
-        Route::get('odometer-readings/{reading}/photo', 'photo')->name('odometer-readings.photo');
-        Route::post('odometer-readings/{reading}/approve', 'approve')->name('odometer-readings.approve');
-        Route::post('odometer-readings/{reading}/reject', 'reject')->name('odometer-readings.reject');
-    });
 
     Route::middleware($can(PermissionsEnum::ViewAlerts))->controller(NotificationController::class)->group(function (): void {
         Route::get('notifications', 'index')->name('notifications.index');

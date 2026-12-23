@@ -138,7 +138,7 @@ class SyncOfflineOperation
         $operation->payload = Arr::except($payload, ['image', 'images']);
 
         // Las operaciones con kilometraje dejan además su lectura.
-        if (! isset($payload['km']) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {
+        if ((! isset($payload['km']) && ! isset($payload['hours'])) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {
             return [OfflineOperationStatusEnum::Applied, null];
         }
 
@@ -148,7 +148,7 @@ class SyncOfflineOperation
             default => null,
         });
 
-        return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Suspicious ? __('The mileage is waiting for approval.') : null];
+        return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Warning ? __('The reading was saved and flagged as unusual.') : null];
     }
 
     /** En un rescate en ruta también se guarda dónde se abrió y dónde se cerró la orden. */

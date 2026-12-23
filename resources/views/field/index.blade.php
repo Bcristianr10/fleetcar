@@ -17,8 +17,10 @@
             'location' => __('Getting your location…'),
             'photo' => __('Processing the photo…'),
         ],
-        'lower' => __('Unusual mileage. An approver will review it.'),
-        'record' => __('Record mileage'),
+        'lower' => __('Unusual reading. It is saved and an approver is notified.'),
+        'record' => __('Record reading'),
+        'currentHoursEngine' => __('Engine hours'),
+        'needReading' => __('Enter the kilometers or the hours.'),
         'currentKm' => __('Current km'),
         'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
@@ -103,6 +105,7 @@
 
         <section data-vehicle-section class="mb-4 d-none">
             <h2 class="h6 fw-semibold">@lang('Vehicles')</h2>
+            <button type="button" class="btn btn-primary portal-icon-btn w-100 mb-3" data-quick-reading><i class="fa-solid fa-gauge-high me-1"></i>@lang('Record reading')</button>
             <div data-scan-area></div>
             <div class="input-group mb-2">
                 <input type="search" class="form-control" placeholder="@lang('Search by plate')" aria-label="@lang('Search by plate')"
@@ -123,18 +126,25 @@
         <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-mileage-form>
                 <div class="modal-header">
-                    <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record mileage') <span data-plate></span></h2>
+                    <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record reading')</h2>
                     <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="vehicle_id">
-                    <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
-                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control" id="km" name="km" required>
-                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
-                    <label class="form-label mt-3" for="justification">@lang('Justification')</label>
+                    <label class="form-label" for="reading-vehicle">@lang('Plate')</label>
+                    <select class="form-select mb-3" id="reading-vehicle" name="vehicle_id" required></select>
+                    <div data-km-box>
+                        <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
+                        <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="km" name="km">
+                    </div>
+                    <div data-hours-box>
+                        <label class="form-label" for="reading-hours">@lang('Engine hours')</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.1" class="form-control mb-3" id="reading-hours" name="hours">
+                    </div>
+                    <div class="alert alert-warning d-none mb-3" data-anomaly>@lang('Unusual reading. It is saved and an approver is notified.')</div>
+                    <label class="form-label" for="justification">@lang('Justification') (@lang('optional'))</label>
                     <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <div class="form-label mt-3">@lang('Odometer photo')</div>
-                    <x-photo-field name="photo" required class="mb-3" />
+                    <div class="form-label mt-3">@lang('Dashboard photo') (@lang('optional'))</div>
+                    <x-photo-field name="photo" class="mb-3" />
                     <div class="alert alert-danger d-none mb-0" data-form-error></div>
                 </div>
                 <div class="modal-footer d-grid">
@@ -179,8 +189,8 @@
                     <div data-meter>
                     <label class="form-label" for="service-km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
-                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
-                    <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
+                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual reading. It is saved and an approver is notified.')</div>
+                    <label class="form-label mt-3" for="service-justification">@lang('Justification') (@lang('optional'))</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
                     <div class="form-label mt-3">@lang('Odometer photo')</div>
                     <x-photo-field name="photo" required class="mb-3" />

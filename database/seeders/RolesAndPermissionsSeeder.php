@@ -60,7 +60,6 @@ class RolesAndPermissionsSeeder extends Seeder
             PermissionsEnum::ViewFinanceReport->value,
             PermissionsEnum::ViewInventoryAnalytics->value,
             PermissionsEnum::ApproveExpenses->value,
-            PermissionsEnum::ApproveOdometerReadings->value,
             PermissionsEnum::ApproveVoids->value,
             PermissionsEnum::ViewPurchaseOrders->value,
             PermissionsEnum::ApprovePurchaseOrders->value,

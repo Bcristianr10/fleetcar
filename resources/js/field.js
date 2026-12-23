@@ -44,6 +44,16 @@ const currentKm = (vehicle) => operations
     .filter((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.km !== undefined)
     .reduce((km, operation) => Math.max(km, operation.payload.km), vehicle.current_km);
 
+// Horas conocidas: las descargadas o las últimas registradas aquí.
+const currentHours = (vehicle) => operations
+    .filter((operation) => operation.status === 'PENDING' && operation.payload.vehicle_id === vehicle.id && operation.payload.hours !== undefined && operation.payload.hours !== null)
+    .reduce((hours, operation) => Math.max(hours, operation.payload.hours), Number(vehicle.current_hours || 0));
+
+// Los camiones (cabezales) llevan además un horómetro del motor.
+const hasHours = (vehicle) => vehicle.meter_type === 'KM' && vehicle.category === 'TRACTOR';
+
+const isUnusualHours = (vehicle, hours) => hours < currentHours(vehicle) || hours - currentHours(vehicle) > 24 * Math.max(1, Math.ceil((Date.now() - Date.parse(vehicle.last_reading_at ?? new Date().toISOString())) / 86400000));
+
 // Kilometraje menor al conocido o un salto mayor al máximo diario.
 const isUnusualKm = (vehicle, km) => {
     const known = currentKm(vehicle);
@@ -492,13 +502,14 @@ const queue = async (type, payload, label, message = texts.saved, at = new Date(
 
 const toggleAnomaly = (form) => {
     const km = form.find('[name="km"]').val();
-    const unusual = km !== '' && isUnusualKm(findVehicle(form.find('[name="vehicle_id"]').val()), Number(km));
+    const hours = form.find('[name="hours"]').val();
+    const vehicle = findVehicle(form.find('[name="vehicle_id"]').val());
+    const unusual = Boolean(vehicle) && ((km !== '' && isUnusualKm(vehicle, Number(km))) || (Boolean(hours) && isUnusualHours(vehicle, Number(hours))));
 
     form.find('[data-anomaly]').toggleClass('d-none', !unusual);
-    form.find('[name="justification"]').prop('required', unusual);
 };
 
-$('[data-mileage-form], [data-service-form]').on('input', '[name="km"]', function () {
+$('[data-mileage-form], [data-service-form]').on('input', '[name="km"], [name="hours"]', function () {
     toggleAnomaly($(this.form));
 });
 
@@ -521,8 +532,40 @@ const openVehicleForm = (selector, vehicle) => {
     return form;
 };
 
+// Lectura rápida: se elige la placa y se anota el medidor, sin abrir una orden.
+const prepareReading = (vehicle) => {
+    const form = $('#mileage-modal form');
+
+    form.find('[name="vehicle_id"]').val(vehicle.id);
+    form.find('[name="km"]').attr('placeholder', currentKm(vehicle)).prop('required', vehicle.meter_type !== 'HOURS' && !hasHours(vehicle)).val('');
+    form.find('[name="hours"]').attr('placeholder', currentHours(vehicle)).val('');
+    form.find('[data-meter-label]').text(vehicle.meter_type === 'HOURS' ? texts.currentHours : texts.currentKm);
+    form.find('[data-hours-box]').toggleClass('d-none', !hasHours(vehicle));
+    toggleAnomaly(form);
+};
+
+const openReadingForm = (vehicle) => {
+    const form = $('#mileage-modal form');
+    const options = (snapshot?.vehicles ?? []).filter(hasMeter);
+
+    form[0].reset();
+    form.find('[name="vehicle_id"]').empty().append(options.map((item) => $('<option>').val(item.id).text([item.plate, item.unit_code].filter(Boolean).join(' · '))));
+    form.find('[data-form-error]').addClass('d-none');
+    prepareReading(vehicle ?? options[0]);
+    form.find('[name="vehicle_id"]').val((vehicle ?? options[0]).id);
+    showModal('#mileage-modal');
+};
+
+$('#mileage-modal [name="vehicle_id"]').on('change', function () {
+    prepareReading(findVehicle(this.value));
+});
+
 app.on('click', '[data-mileage]', function () {
-    openVehicleForm('#mileage-modal', findVehicle(this.dataset.mileage));
+    openReadingForm(findVehicle(this.dataset.mileage));
+});
+
+app.on('click', '[data-quick-reading]', function () {
+    openReadingForm(null);
 });
 
 // Aprobación para trabajar en garantía: la descargada o la solicitud aún sin enviar.
@@ -1163,13 +1206,20 @@ $('[data-mileage-form]').on('submit', async function (event) {
 
     const values = new FormData(this);
     const vehicle = findVehicle(values.get('vehicle_id'));
-    const km = Number(values.get('km'));
+    const km = values.get('km') === '' ? null : Number(values.get('km'));
+    const hours = values.get('hours') ? Number(values.get('hours')) : null;
 
-    const message = isUnusualKm(vehicle, km) ? texts.lower : texts.saved;
-    let image;
+    if (km === null && hours === null) {
+        $(this).find('[data-form-error]').text(texts.needReading).removeClass('d-none');
+
+        return;
+    }
+
+    const message = (km !== null && isUnusualKm(vehicle, km)) || (hours !== null && isUnusualHours(vehicle, hours)) ? texts.lower : texts.saved;
+    let image = null;
 
     try {
-        image = await compress(values.get('photo'));
+        image = values.get('photo')?.size ? await compress(values.get('photo')) : null;
     } catch {
         $(this).find('[data-form-error]').text(texts.photoFailed).removeClass('d-none');
 
@@ -1177,7 +1227,7 @@ $('[data-mileage-form]').on('submit', async function (event) {
     }
 
     hideModal('#mileage-modal');
-    await queue('odometer_reading', { vehicle_id: vehicle.id, km, justification: values.get('justification') || null, image }, vehicle.plate, message);
+    await queue('odometer_reading', { vehicle_id: vehicle.id, ...(km !== null ? { km } : {}), ...(hours !== null ? { hours } : {}), justification: values.get('justification') || null, ...(image ? { image } : {}) }, vehicle.plate, message);
 });
 
 // Ubicación y geocerca: advierte, nunca bloquea.
