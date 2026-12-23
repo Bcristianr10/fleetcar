@@ -106,11 +106,11 @@ const openOrders = () => {
             order.photos = Math.max(0, order.photos - (before - order.evidences.length));
         } else if (type === 'start_task') {
             order.tasks.filter((task) => task.mine).forEach((task) => { task.mine = false; task.status = 'PAUSED'; });
-            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'IN_PROGRESS', mine: true, others: [] });
+            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'IN_PROGRESS', mine: !payload.mechanic_id || payload.mechanic_id === snapshot?.me?.id, others: [] });
         } else if (type === 'pause_task') {
             Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'PAUSED', mine: false });
         } else if (type === 'complete_task') {
-            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'DONE', mine: false, others: [] });
+            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'DONE', mine: false, others: [], done_by: snapshot?.mechanics?.find((mechanic) => mechanic.id === (payload.mechanic_id ?? snapshot.me?.id))?.name });
         } else if (type === 'add_task') {
             const job = snapshot?.job_types.find((item) => item.id === payload.job_type_id);
 
@@ -219,6 +219,7 @@ const taskList = (order) => {
         $('<div class="me-auto small">').append(
             $('<div>').toggleClass('text-decoration-line-through text-body-secondary', task.status === 'DONE').text(`${task.category ? `${task.category} · ` : ''}${task.name}`),
             task.note ? $('<div class="text-body-secondary">').text(task.note) : null,
+            task.status === 'DONE' && task.done_by ? $('<div class="text-body-secondary">').text(texts.doneBy.replace(':name', task.done_by)) : null,
             task.others?.length ? $('<div class="text-warning-emphasis">').text(texts.inUseBy.replace(':names', task.others.join(', '))) : null,
         ),
         working && task.status !== 'DONE' && Number.isInteger(task.id) ? [
@@ -1058,7 +1059,33 @@ $(document).on('click', '[data-task-action]', async function () {
         return;
     }
 
+    // Con varios mecánicos en la orden se pregunta quién hizo el trabajo.
+    if ((order.mechanic_ids ?? []).length > 1 && snapshot?.me) {
+        const form = $('[data-doer-form]');
+
+        form.find('[name="order_uuid"]').val(order.uuid);
+        form.find('[name="labor_id"]').val(laborId);
+        form.find('[name="action"]').val(action);
+        form.find('[data-doer-list]').empty().append(snapshot.mechanics.filter((mechanic) => order.mechanic_ids.includes(mechanic.id)).map((mechanic) => $('<div class="form-check mb-2">').append(
+            $('<input class="form-check-input" type="radio" name="mechanic_id" required>').attr({ id: `doer-${mechanic.id}`, value: mechanic.id }).prop('checked', mechanic.id === snapshot.me.id),
+            $('<label class="form-check-label">').attr('for', `doer-${mechanic.id}`).text(mechanic.name),
+        )));
+        showModal('#doer-modal');
+
+        return;
+    }
+
     await queue(action === 'start' ? 'start_task' : 'complete_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, labor_id: laborId }, order.plate);
+});
+
+$('[data-doer-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = new FormData(this);
+    const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+
+    hideModal('#doer-modal');
+    await queue(values.get('action') === 'start' ? 'start_task' : 'complete_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, labor_id: Number(values.get('labor_id')), mechanic_id: Number(values.get('mechanic_id')) }, order.plate);
 });
 
 $('[data-mechanics-form]').on('submit', async function (event) {

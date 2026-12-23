@@ -26,6 +26,7 @@ class TaskActions
         $this->ensureWorking($order);
         $labor = $this->labor($order, $payload);
         $this->ensure($labor->status !== TaskStatusEnum::Done, __('That task is already done.'));
+        $user = $this->doer($order, $user, $payload);
 
         $this->closeSessions($labor->sessions()->whereNull('ended_at')->where('user_id', '!=', $user->id), $at, TaskSessionEndEnum::HandedOff);
         // Cada mecánico trabaja en una tarea a la vez.
@@ -49,6 +50,7 @@ class TaskActions
     {
         $this->ensureWorking($order);
         $labor = $this->labor($order, $payload);
+        $user = $this->doer($order, $user, $payload);
 
         $this->closeSessions($labor->sessions()->whereNull('ended_at'), $at, TaskSessionEndEnum::Done);
         $labor->update(['status' => TaskStatusEnum::Done, 'completed_at' => $at, 'completed_by_id' => $user->id]);
@@ -97,6 +99,20 @@ class TaskActions
             $labor->sessions->isNotEmpty() => TaskStatusEnum::Paused,
             default => TaskStatusEnum::Pending,
         }]));
+    }
+
+    /** Quien registra puede indicar cuál de los mecánicos de la orden hizo el trabajo; por defecto, él mismo. */
+    private function doer(ServiceOrder $order, User $user, array $payload): User
+    {
+        $id = $payload['mechanic_id'] ?? null;
+
+        if (! $id || (int) $id === $user->id) {
+            return $user;
+        }
+
+        $allowed = $order->assignedMechanics()->pluck('users.id')->push($order->serviceRequest->mechanic_id);
+
+        return $allowed->contains((int) $id) ? User::findOrFail($id) : throw ValidationException::withMessages(['operation' => __('That mechanic is not assigned to this order.')]);
     }
 
     private function labor(ServiceOrder $order, array $payload): ServiceOrderLabor

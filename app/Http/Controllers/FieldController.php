@@ -53,12 +53,13 @@ class FieldController extends Controller
         return response()->json([
             'token' => csrf_token(),
             'downloaded_at' => now()->toIso8601String(),
+            'me' => ['id' => $request->user()->id, 'name' => $request->user()->name],
             'workshops' => $workshops->map(fn ($workshop): array => [
                 ...$workshop->only(['id', 'name', 'latitude', 'longitude', 'radius_meters', 'tolerance_meters', 'requires_location']),
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts', 'labors.jobType.items', 'assignedMechanics:id'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'customerParts', 'labors.jobType.items', 'assignedMechanics:id'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -85,6 +86,7 @@ class FieldController extends Controller
                         'category' => $labor->jobType->jobCategory?->name,
                         'note' => $labor->note,
                         'status' => $labor->status->value,
+                        'done_by' => $labor->completedBy?->name,
                         'mine' => $labor->sessions->contains(fn ($session): bool => $session->ended_at === null && $session->user_id === $request->user()->id),
                         'others' => $labor->sessions->filter(fn ($session): bool => $session->ended_at === null && $session->user_id !== $request->user()->id)->map(fn ($session): string => $session->user->name)->values(),
                     ]),

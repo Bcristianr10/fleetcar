@@ -31,6 +31,7 @@
         'takeOver' => __('Take over'),
         'inUseBy' => __('In use by :names'),
         'taskDone' => __('Done'),
+        'doneBy' => __('Done by :name'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
         'discard' => __('Discard photo'),
@@ -351,6 +352,26 @@
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-warning portal-icon-btn">@lang('Pause')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="doer-modal" tabindex="-1" aria-labelledby="doer-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-doer-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="doer-title">@lang('Who did it?')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <input type="hidden" name="labor_id">
+                    <input type="hidden" name="action">
+                    <div data-doer-list></div>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                 </div>
             </form>
         </div>
