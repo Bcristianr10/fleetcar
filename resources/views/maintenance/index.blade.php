@@ -54,7 +54,7 @@
                     <div class="card bg-surface border rounded-4 overflow-hidden">
                         <ul class="list-group list-group-flush">
                             @foreach ($entries->sortBy(fn (array $entry) => [! $entry['overdue'], $entry['date']->timestamp])->groupBy(fn (array $entry) => $entry['overdue'] ? 'overdue' : $entry['date']->toDateString()) as $day => $rows)
-                                @php($late = $day === 'overdue')
+                                @php $late = $day === 'overdue'; @endphp
                                 <li class="list-group-item bg-transparent d-flex gap-3 p-3">
                                     <span @class(['portal-date rounded-3 flex-column lh-1', 'bg-danger-subtle text-danger-emphasis' => $late, 'bg-primary-subtle text-primary-emphasis' => ! $late])>
                                         @if ($late)
@@ -130,7 +130,7 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($completed as $order)
-                                        @php($vehicle = $order->serviceRequest->vehicle)
+                                        @php $vehicle = $order->serviceRequest->vehicle; @endphp
                                         <tr>
                                             <td data-order="{{ $order->finished_at->timestamp }}" class="text-nowrap">{{ $order->finished_at->format('d/m/Y') }}</td>
                                             <td>
