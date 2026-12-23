@@ -115,7 +115,7 @@ class MicrosoftAuthController extends Controller
 
     private function isMocked(): bool
     {
-        return config('services.azure.mock');
+        return config('services.azure.mock') && app()->environment(['local', 'testing']);
     }
 
     private function isConfigured(): bool

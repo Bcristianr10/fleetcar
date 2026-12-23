@@ -154,8 +154,10 @@ class PurchaseOrderController extends Controller
             'order' => $order,
             'supplierItems' => Supplier::with('items:id')->where('active', true)->get()->mapWithKeys(fn (Supplier $supplier): array => [$supplier->id => $supplier->items->modelKeys()]),
             // Costo real de la última recepción de cada artículo.
-            'lastCosts' => Batch::with('purchaseOrderLine:id,item_id')->latest('id')->get()->unique('purchaseOrderLine.item_id')
-                ->mapWithKeys(fn (Batch $batch): array => [$batch->purchaseOrderLine->item_id => $batch->actual_unit_cost]),
+            'lastCosts' => Batch::query()
+                ->join('purchase_order_lines as lines', 'lines.id', '=', 'batches.purchase_order_line_id')
+                ->whereIn('batches.id', Batch::query()->join('purchase_order_lines as latest', 'latest.id', '=', 'batches.purchase_order_line_id')->groupBy('latest.item_id')->selectRaw('max(batches.id)'))
+                ->pluck('batches.actual_unit_cost', 'lines.item_id'),
             'suppliers' => Supplier::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'companies' => Company::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'workshops' => Workshop::where('active', true)->orderBy('name')->pluck('name', 'id'),

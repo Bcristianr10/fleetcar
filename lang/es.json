@@ -1188,5 +1188,6 @@
     "Due today": "Vencen hoy",
     "Loaned equipment due today": "Equipo prestado vence hoy",
     ":plate lent to :borrower is due back today.": ":plate prestado a :borrower debe volver hoy.",
-    ":count days late": ":count días de retraso"
+    ":count days late": ":count días de retraso",
+    "This operation does not belong to this user.": "Esta operación no pertenece a este usuario."
 }

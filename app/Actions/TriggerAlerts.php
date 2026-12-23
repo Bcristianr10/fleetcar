@@ -29,7 +29,7 @@ class TriggerAlerts
     public function forVehicle(Vehicle $vehicle): void
     {
         $this->scheduleMaintenance($vehicle);
-        $this->dispatchDue();
+        DB::afterCommit(fn (): int => $this->dispatchDue());
     }
 
     private function dispatchDue(): int
@@ -40,8 +40,11 @@ class TriggerAlerts
 
         foreach ($due as $alert) {
             DB::transaction(function () use ($alert): void {
-                $alert->update(['status' => AlertStatusEnum::Triggered, 'triggered_at' => now()]);
-                $this->notifier->deliver($alert);
+                // Solo quien la reclama primero la entrega: evita avisos dobles entre el comando y una sincronización.
+                $claimed = Alert::whereKey($alert->id)->where('status', AlertStatusEnum::Scheduled)
+                    ->update(['status' => AlertStatusEnum::Triggered, 'triggered_at' => now()]);
+
+                $claimed && $this->notifier->deliver($alert->refresh());
             });
         }
 

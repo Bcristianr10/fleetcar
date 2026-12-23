@@ -11,6 +11,8 @@ use App\Models\GoodsReceiptAttachment;
 use Illuminate\Http\UploadedFile;
 use App\Models\Vehicle;
 use Closure;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\PurchaseOrder;
@@ -43,11 +45,15 @@ class GoodsReceiptController extends Controller
         return Storage::disk($attachment->disk)->response($attachment->file_url);
     }
 
-    public function destroyInvoice(GoodsReceiptAttachment $attachment): RedirectResponse
+    public function destroyInvoice(Request $request, GoodsReceiptAttachment $attachment): RedirectResponse
     {
+        abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($attachment->goodsReceipt->purchase_order_id)->exists(), 403);
+
+        DB::transaction(function () use ($attachment): void {
+            ActivityLog::record($attachment->goodsReceipt, ActivityActionEnum::Update, ['invoice' => $attachment->original_name], ['invoice' => null]);
+            $attachment->delete();
+        });
         Storage::disk($attachment->disk)->delete($attachment->file_url);
-        ActivityLog::record($attachment->goodsReceipt, ActivityActionEnum::Update, ['invoice' => $attachment->original_name], ['invoice' => null]);
-        $attachment->delete();
 
         return back()->with('success', __('Deleted successfully.'));
     }
@@ -55,6 +61,10 @@ class GoodsReceiptController extends Controller
     public function store(Request $request, PurchaseOrder $purchase, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse
     {
         abort_unless(PurchaseOrder::receivableBy($request->user())->whereKey($purchase->id)->exists(), 403);
+
+        // Un doble envío (mala señal, doble clic) no registra la recepción dos veces.
+        $token = (string) $request->input('token');
+        abort_if($token !== '' && Cache::has("receipt:{$purchase->id}:{$token}"), 409);
 
         $data = $request->validate([
             'reference' => ['nullable', 'string', 'max:100'],
@@ -87,6 +97,7 @@ class GoodsReceiptController extends Controller
             'disk' => config('filesystems.uploads_disk'),
             'original_name' => str($file->getClientOriginalName())->limit(200, '')->value(),
         ])->all());
+        $token !== '' && Cache::put("receipt:{$purchase->id}:{$token}", 1, now()->addMinutes(10));
 
         return to_route('purchases.show', $purchase)->with('success', __('Receipt registered.'));
     }

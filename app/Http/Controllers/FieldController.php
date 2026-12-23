@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Módulo del mecánico: el único que funciona sin conexión. */
 class FieldController extends Controller
@@ -190,10 +191,13 @@ class FieldController extends Controller
             'operations.*.device_date' => ['required', 'date', 'before:+10 minutes'],
         ])['operations'];
 
-        // En el orden en que se capturaron.
-        return response()->json(['results' => array_map(
-            fn (array $data): array => $syncOfflineOperation->handle($data, $request->user())->only(['uuid', 'status', 'details']),
-            $operations,
-        )]);
+        // En el orden en que se capturaron; una operación ajena no detiene las demás.
+        return response()->json(['results' => array_map(function (array $data) use ($syncOfflineOperation, $request): array {
+            try {
+                return $syncOfflineOperation->handle($data, $request->user())->only(['uuid', 'status', 'details']);
+            } catch (HttpException) {
+                return ['uuid' => $data['uuid'], 'status' => OfflineOperationStatusEnum::Rejected->value, 'details' => __('This operation does not belong to this user.')];
+            }
+        }, $operations)]);
     }
 }

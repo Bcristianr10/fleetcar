@@ -6,6 +6,7 @@
 
         <form method="post" enctype="multipart/form-data" action="{{ route('receipts.store', $order) }}" data-receipt-form data-unknown="@lang('That article is not in this order.')" data-camera-error="@lang('The camera could not be opened.')">
             @csrf
+            <input type="hidden" name="token" value="{{ \Illuminate\Support\Str::uuid() }}">
 
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body">

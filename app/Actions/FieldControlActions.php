@@ -213,7 +213,10 @@ class FieldControlActions
         $this->ensure(is_string($dataUrl) && preg_match('#^data:image/(jpeg|png);base64,#', $dataUrl, $match) === 1, __('The image is not valid.'));
         $binary = base64_decode(Str::after($dataUrl, ','), true);
 
-        $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024 && getimagesizefromstring($binary) !== false, __('The image is not valid.'));
+        $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024, __('The image is not valid.'));
+
+        [$width, $height, $type] = getimagesizefromstring($binary) ?: [0, 0, 0];
+        $this->ensure($width * $height > 0 && $width * $height <= 25_000_000 && in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true), __('The image is not valid.'));
         $path = "{$directory}/".Str::uuid().($match[1] === 'png' ? '.png' : '.jpg');
         Storage::disk(config('filesystems.uploads_disk'))->put($path, $binary);
 

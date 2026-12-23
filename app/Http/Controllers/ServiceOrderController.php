@@ -154,11 +154,11 @@ class ServiceOrderController extends Controller
     /** Solo supervisor o administrador cambian la tarifa o el detalle de un trabajo ya iniciado. */
     public function updateLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
     {
-        $order = $labor->serviceOrder;
-        abort_if($order->status === ServiceOrderStatusEnum::Voided, 409);
+        abort_if($labor->serviceOrder->status === ServiceOrderStatusEnum::Voided, 409);
         $data = $request->validate(['applied_rate' => ['required', 'numeric', 'min:0', 'max:999999999999'], 'note' => ['nullable', 'string', 'max:500']], attributes: ['applied_rate' => __('Flat rate'), 'note' => __('Notes')]);
 
-        DB::transaction(function () use ($labor, $order, $data): void {
+        DB::transaction(function () use ($labor, $data): void {
+            $order = ServiceOrder::query()->lockForUpdate()->findOrFail($labor->service_order_id);
             $old = $labor->only(['applied_rate', 'note']);
             $rate = number_format((float) $data['applied_rate'], 2, '.', '');
 
@@ -180,7 +180,8 @@ class ServiceOrderController extends Controller
             return back()->withErrors(['labor' => __('This job already has recorded work time and cannot be removed.')]);
         }
 
-        DB::transaction(function () use ($labor, $order): void {
+        DB::transaction(function () use ($labor): void {
+            $order = ServiceOrder::query()->lockForUpdate()->findOrFail($labor->service_order_id);
             $order->update(['total_cost' => bcsub($order->total_cost, $labor->applied_rate, 2)]);
             ActivityLog::record($order, ActivityActionEnum::Update, $labor->only(['job_type_id', 'applied_rate']), ['removed_labor_id' => $labor->id]);
             $labor->delete();

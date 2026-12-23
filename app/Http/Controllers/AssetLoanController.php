@@ -231,7 +231,7 @@ class AssetLoanController extends Controller
         $items = LoanChecklistItem::where('active', true)->pluck('id');
 
         // La hora se captura en hora local y se guarda en UTC; la fecha de salida sigue a la hora local.
-        if ($request->filled('out_at') && strtotime((string) $request->input('out_at')) !== false) {
+        if ($request->filled('out_at') && is_string($request->input('out_at')) && strtotime((string) $request->input('out_at')) !== false) {
             $local = Carbon::parse($request->input('out_at'), 'America/Bogota');
             $request->merge(['out_at' => $local->copy()->utc()->toDateTimeString(), 'out_on' => $local->toDateString()]);
         }

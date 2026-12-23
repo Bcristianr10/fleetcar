@@ -16,6 +16,7 @@ use App\Models\ServiceOrder;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Models\Vehicle;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,11 @@ class SyncOfflineOperation
             try {
                 [$status, $details] = DB::transaction(fn (): array => $this->apply($operation));
             } catch (Throwable $exception) {
+                // Un bloqueo transitorio no es un conflicto: la operación sigue pendiente y el teléfono la reenvía.
+                if ($exception instanceof QueryException && str_contains($exception->getMessage(), 'database is locked')) {
+                    throw $exception;
+                }
+
                 // Un error inesperado tampoco detiene la cola: la oficina decide si se reintenta.
                 if (! $exception instanceof ValidationException) {
                     report($exception);
