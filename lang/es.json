@@ -1053,5 +1053,19 @@
     "Lubrication": "Lubricación",
     "Brakes": "Frenos",
     "General": "General",
-    "Assigned mechanics": "Mecánicos asignados"
+    "Assigned mechanics": "Mecánicos asignados",
+    "Start task": "Iniciar tarea",
+    "Pause task": "Pausar tarea",
+    "Complete task": "Completar tarea",
+    "Add job": "Agregar trabajo",
+    "Tasks": "Tareas",
+    "Take over": "Tomar",
+    "In use by :names": "En curso por :names",
+    "Done": "Hecha",
+    "Taken over by another mechanic": "Relevada por otro mecánico",
+    "That task is already done.": "Esa tarea ya está hecha.",
+    "The task was not found.": "No se encontró la tarea.",
+    "Mark every task as done before finishing.": "Marca todas las tareas como hechas antes de terminar.",
+    "Added during the work": "Agregada durante el trabajo",
+    "Time by mechanic": "Tiempo por mecánico"
 }

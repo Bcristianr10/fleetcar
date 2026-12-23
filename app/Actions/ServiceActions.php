@@ -16,6 +16,9 @@ use App\Enums\MeterTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
+use App\Enums\TaskSessionEndEnum;
+use App\Enums\TaskStatusEnum;
+use App\Models\ServiceOrderTaskSession;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
 use App\Enums\ServiceSiteEnum;
@@ -39,7 +42,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance, private AssetLinkActions $links) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance, private AssetLinkActions $links, private TaskActions $tasks) {}
 
     /** Orden interna: sin garantía vigente, o con la aprobación de un supervisor. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
@@ -154,6 +157,7 @@ class ServiceActions
         $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
         $reason = Validator::make($payload, ['reason' => ['required', 'string', 'max:500']])->validate()['reason'];
 
+        $this->tasks->closeAll($order, $at, TaskSessionEndEnum::Paused, $reason);
         $order->pauses()->create(['reason' => $reason, 'started_at' => $at]);
         $order->update(['status' => ServiceOrderStatusEnum::Paused]);
     }
@@ -171,6 +175,9 @@ class ServiceActions
         $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
         $this->ensure($order->finished_at === null && $at->greaterThanOrEqualTo($order->started_at), __('The order status does not allow this action.'));
 
+        $this->ensure(! $order->labors()->where('status', '!=', TaskStatusEnum::Done)->exists(), __('Mark every task as done before finishing.'));
+        $this->tasks->closeAll($order, $at, TaskSessionEndEnum::Done);
+
         $paused = $order->pauses()->get()->sum(fn ($pause): float => $pause->started_at->diffInSeconds($pause->finished_at ?? $at));
 
         $minutes = max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60));
@@ -181,8 +188,20 @@ class ServiceActions
             'finished_at' => $at,
             'net_minutes' => $minutes,
             'hourly_cost_applied' => $hourly,
-            'internal_labor_cost' => $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2),
+            'internal_labor_cost' => $this->laborCost($order, $minutes, $hourly),
         ]);
+    }
+
+    /** Con tramos por mecánico, cada uno cuesta a su propia tarifa; sin ellos, el tiempo neto a la del mecánico principal. */
+    private function laborCost(ServiceOrder $order, int $minutes, ?string $hourly): ?float
+    {
+        $sessions = ServiceOrderTaskSession::with('user')->whereIn('service_order_labor_id', $order->labors()->select('id'))->get();
+
+        if ($sessions->isEmpty() || $sessions->every(fn (ServiceOrderTaskSession $session): bool => $session->user->hourly_cost === null)) {
+            return $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2);
+        }
+
+        return round($sessions->sum(fn (ServiceOrderTaskSession $session): float => $session->minutes() / 60 * (float) $session->user->hourly_cost), 2);
     }
 
     /** Salida de material: se permite dejar el stock negativo (decisión del negocio). */

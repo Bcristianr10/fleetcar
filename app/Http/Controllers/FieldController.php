@@ -55,7 +55,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -74,6 +74,15 @@ class FieldController extends Controller
                     'estimated_minutes' => $order->estimated_minutes,
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
+                    'tasks' => $order->labors->map(fn ($labor): array => [
+                        'id' => $labor->id,
+                        'name' => $labor->jobType->name,
+                        'category' => $labor->jobType->jobCategory?->name,
+                        'note' => $labor->note,
+                        'status' => $labor->status->value,
+                        'mine' => $labor->sessions->contains(fn ($session): bool => $session->ended_at === null && $session->user_id === $request->user()->id),
+                        'others' => $labor->sessions->filter(fn ($session): bool => $session->ended_at === null && $session->user_id !== $request->user()->id)->map(fn ($session): string => $session->user->name)->values(),
+                    ]),
                     'signature_required' => $order->serviceRequest->vehicle->ownership === OwnershipEnum::External,
                     // Solo cuentan las fotos del final del trabajo; en un rescate se ven todas.
                     'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->site === ServiceSiteEnum::Road || ($order->finished_at && $evidence->device_date >= $order->finished_at))->values()->map(fn ($evidence): array => [

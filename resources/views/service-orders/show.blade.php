@@ -121,7 +121,17 @@
             <ul class="list-group mb-3">
                 @foreach ($order->labors as $labor)
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                        <span>{{ $labor->jobType->name }} <span class="small text-body-secondary">{{ $labor->note }}</span></span>
+                        <span>
+                            {{ $labor->jobType->jobCategory?->name }} · {{ $labor->jobType->name }}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $labor->status->label() }}</span>
+                            @if ($labor->added_during_progress)
+                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis">@lang('Added during the work')</span>
+                            @endif
+                            <span class="small text-body-secondary">{{ $labor->note }}</span>
+                            @foreach ($labor->sessions->groupBy('user_id') as $sessions)
+                                <span class="d-block small text-body-secondary">{{ $sessions->first()->user->name }} · {{ $sessions->sum(fn ($session): int => $session->minutes()) }} min</span>
+                            @endforeach
+                        </span>
                         <span class="text-nowrap">{{ $labor->applied_rate }}</span>
                     </li>
                 @endforeach

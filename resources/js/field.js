@@ -68,11 +68,11 @@ const isUnderWarranty = (vehicle, km) => {
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], evidence_types: [...(order.evidence_types ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], tasks: (order.tasks ?? []).map((task) => ({ ...task, others: [...(task.others ?? [])] })), photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], evidence_types: [...(order.evidence_types ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], tasks: (payload.job_type_ids ?? []).map((id) => snapshot?.job_types.find((job) => job.id === id)).filter(Boolean).map((job) => ({ id: `new-${job.id}`, name: job.name, category: job.job_category?.name, status: 'PENDING', mine: false, others: [], pending: true })), photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => (payload.job_type_ids ?? []).includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -94,6 +94,17 @@ const openOrders = () => {
 
             order.evidences = order.evidences.filter((evidence) => evidence.id !== payload.evidence_id);
             order.photos = Math.max(0, order.photos - (before - order.evidences.length));
+        } else if (type === 'start_task') {
+            order.tasks.filter((task) => task.mine).forEach((task) => { task.mine = false; task.status = 'PAUSED'; });
+            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'IN_PROGRESS', mine: true, others: [] });
+        } else if (type === 'pause_task') {
+            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'PAUSED', mine: false });
+        } else if (type === 'complete_task') {
+            Object.assign(order.tasks.find((task) => task.id === payload.labor_id) ?? {}, { status: 'DONE', mine: false, others: [] });
+        } else if (type === 'add_task') {
+            const job = snapshot?.job_types.find((item) => item.id === payload.job_type_id);
+
+            order.tasks.push({ id: `pending-${uuid}`, name: job?.name ?? '', category: job?.job_category?.name, note: payload.note, status: 'PENDING', mine: false, others: [], pending: true });
         } else if (type === 'request_void') {
             order.void_requested = true;
         } else if (type === 'issue_material') {
@@ -114,6 +125,7 @@ const openOrders = () => {
             Object.assign(order, { status: 'IN_PROGRESS', started_at: at });
         } else if (type === 'pause_service') {
             order.status = 'PAUSED';
+            order.tasks.filter((task) => task.mine).forEach((task) => { task.mine = false; task.status = 'PAUSED'; });
             order.pauses.push({ started_at: at, finished_at: null });
         } else if (type === 'resume_service') {
             order.status = 'IN_PROGRESS';
@@ -177,6 +189,31 @@ const orderButton = (order, type, icon, color) => $(`<button type="button" class
     .attr({ 'data-order-action': type, 'data-order': order.uuid })
     .append(`<i class="fa-solid ${icon} me-1"></i>`, document.createTextNode(texts.types[type]));
 
+// Tareas de la orden: cada mecánico marca lo que va haciendo; otro puede tomar la que dejó a medias.
+const taskList = (order) => {
+    if (!order.tasks?.length || order.status === 'OPEN') {
+        return null;
+    }
+
+    const working = order.status === 'IN_PROGRESS';
+    const button = (action, task, icon, label, color = 'outline-primary') => $(`<button type="button" class="btn btn-${color} portal-icon-btn">`)
+        .attr({ 'data-task-action': action, 'data-order': order.uuid, 'data-task': task.id, 'aria-label': label, title: label })
+        .append(`<i class="fa-solid ${icon}"></i>`);
+
+    return $('<ul class="list-group mb-3">').append(order.tasks.map((task) => $('<li class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">').append(
+        $('<i class="fa-solid fa-fw" aria-hidden="true"></i>').addClass(task.status === 'DONE' ? 'fa-square-check text-success' : 'fa-square text-body-secondary'),
+        $('<div class="me-auto small">').append(
+            $('<div>').toggleClass('text-decoration-line-through text-body-secondary', task.status === 'DONE').text(`${task.category ? `${task.category} · ` : ''}${task.name}`),
+            task.note ? $('<div class="text-body-secondary">').text(task.note) : null,
+            task.others?.length ? $('<div class="text-warning-emphasis">').text(texts.inUseBy.replace(':names', task.others.join(', '))) : null,
+        ),
+        working && task.status !== 'DONE' && Number.isInteger(task.id) ? [
+            task.mine ? button('pause', task, 'fa-pause', texts.types.pause_task, 'warning') : button('start', task, task.others?.length ? 'fa-hand' : 'fa-play', task.others?.length ? texts.takeOver : texts.types.start_task),
+            button('complete', task, 'fa-check', texts.taskDone, 'success'),
+        ] : null,
+    )));
+};
+
 const renderOrders = () => {
     const orders = openOrders();
 
@@ -187,8 +224,8 @@ const renderOrders = () => {
     app.find('[data-orders]').empty().append(orders.map((order) => {
         const actions = {
             OPEN: [['start_service', 'fa-play', 'primary']],
-            IN_PROGRESS: [['pause_service', 'fa-pause', 'warning'], ['finish_service', 'fa-flag-checkered', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
-            PAUSED: [['resume_service', 'fa-play', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
+            IN_PROGRESS: [['pause_service', 'fa-pause', 'warning'], ['finish_service', 'fa-flag-checkered', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary']],
+            PAUSED: [['resume_service', 'fa-play', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary'], ['add_task', 'fa-plus', 'outline-primary']],
             FINISHED: [['close_service', 'fa-lock', 'primary'], ['issue_material', 'fa-box-open', 'outline-primary']],
         }[order.status] ?? [];
 
@@ -204,6 +241,7 @@ const renderOrders = () => {
             ),
             $('<div class="fs-3 fw-semibold" role="timer">').append('<i class="fa-solid fa-stopwatch fa-sm me-2 text-body-secondary"></i>', document.createTextNode(elapsed(order))),
             $('<div class="small text-body-secondary mb-3">').text(`${texts.estimated.replace(':minutes', order.estimated_minutes ?? 0)} · ${progress(order)}`),
+            taskList(order),
             $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order), ...voidButtons(order)].map((action) => orderButton(order, ...action))),
         )));
     }));
@@ -707,16 +745,35 @@ $(document).on('click', '[data-order-action]', async function () {
         return;
     }
 
+    if (type === 'add_task') {
+        const form = $('[data-task-form]');
+        const groups = Map.groupBy(snapshot.job_types, (job) => job.job_category?.name ?? '');
+
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+        form.find('[name="job_type_id"]').empty().append([...groups].sort(([a], [b]) => a.localeCompare(b)).map(([category, jobs]) => $('<optgroup>').attr('label', category).append(jobs.map((job) => $('<option>').val(job.id).text(job.name)))));
+        showModal('#task-modal');
+
+        return;
+    }
+
     if (type === 'pause_service') {
         const form = $('[data-pause-form]');
         form[0].reset();
         form.find('[name="order_uuid"]').val(order.uuid);
+        form.find('[name="labor_id"]').val('');
         showModal('#pause-modal');
 
         return;
     }
 
     if (type === 'finish_service') {
+        if (order.tasks?.some((task) => task.status !== 'DONE')) {
+            notice(texts.needTasks);
+
+            return;
+        }
+
         const missing = missingRoadPhoto(order, 'BEFORE');
 
         if (missing) {
@@ -890,7 +947,46 @@ $('[data-pause-form]').on('submit', async function (event) {
     }
 
     hideModal('#pause-modal');
+
+    if (values.get('labor_id')) {
+        await queue('pause_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, labor_id: Number(values.get('labor_id')), reason }, order.plate);
+
+        return;
+    }
+
     await queueWithLocation('pause_service', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, reason }, order);
+});
+
+$(document).on('click', '[data-task-action]', async function () {
+    const order = openOrders().find((item) => item.uuid === this.dataset.order);
+    const laborId = Number(this.dataset.task);
+    const action = this.dataset.taskAction;
+
+    if (!order || Number.isNaN(laborId)) {
+        return;
+    }
+
+    if (action === 'pause') {
+        const form = $('[data-pause-form]');
+        form[0].reset();
+        form.find('[name="order_uuid"]').val(order.uuid);
+        form.find('[name="labor_id"]').val(laborId);
+        showModal('#pause-modal');
+
+        return;
+    }
+
+    await queue(action === 'start' ? 'start_task' : 'complete_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, labor_id: laborId }, order.plate);
+});
+
+$('[data-task-form]').on('submit', async function (event) {
+    event.preventDefault();
+
+    const values = new FormData(this);
+    const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
+
+    hideModal('#task-modal');
+    await queue('add_task', { order_uuid: order.uuid, vehicle_id: order.vehicle_id, job_type_id: Number(values.get('job_type_id')), note: values.get('note').trim() || null }, order.plate);
 });
 
 const isExpired = (stock) => Boolean(stock.expires_on) && stock.expires_on < new Date().toLocaleDateString('en-CA');

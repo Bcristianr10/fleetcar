@@ -22,6 +22,11 @@
         'currentKm' => __('Current km'),
         'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
+        'needTasks' => __('Mark every task as done before finishing.'),
+        'tasks' => __('Tasks'),
+        'takeOver' => __('Take over'),
+        'inUseBy' => __('In use by :names'),
+        'taskDone' => __('Done'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
         'expired' => __('Expired'),
@@ -301,6 +306,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
+                    <input type="hidden" name="labor_id">
                     <div class="d-grid gap-2 mb-3">
                         @foreach (\App\Enums\PauseReasonEnum::cases() as $reason)
                             <button type="submit" class="btn btn-outline-warning portal-icon-btn text-body" value="{{ $reason->value }}">{{ $reason->label() }}</button>
@@ -311,6 +317,27 @@
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-warning portal-icon-btn">@lang('Pause')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="task-modal" tabindex="-1" aria-labelledby="task-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-task-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="task-title">@lang('Add job')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="task-job">@lang('Job')</label>
+                    <select class="form-select mb-3" id="task-job" name="job_type_id" required></select>
+                    <label class="form-label" for="task-note">@lang('Notes')</label>
+                    <textarea class="form-control" id="task-note" name="note" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                 </div>
             </form>
         </div>
