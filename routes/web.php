@@ -131,7 +131,7 @@ Route::middleware('auth')->group(function (): void {
             });
     }
 
-    foreach ([PortalSectionEnum::JobCategories, PortalSectionEnum::JobTypes, PortalSectionEnum::ServicePackages, PortalSectionEnum::EngineTypes, PortalSectionEnum::LoanTypes, PortalSectionEnum::Checklists, PortalSectionEnum::Suppliers, PortalSectionEnum::Items, PortalSectionEnum::ItemCategories, PortalSectionEnum::Companies, PortalSectionEnum::Workshops] as $catalog) {
+    foreach ([PortalSectionEnum::JobCategories, PortalSectionEnum::JobTypes, PortalSectionEnum::ServicePackages, PortalSectionEnum::EngineTypes, PortalSectionEnum::LoanTypes, PortalSectionEnum::LoanChecklistItems, PortalSectionEnum::Checklists, PortalSectionEnum::Suppliers, PortalSectionEnum::Items, PortalSectionEnum::ItemCategories, PortalSectionEnum::Companies, PortalSectionEnum::Workshops] as $catalog) {
         Route::resource($catalog->value, CatalogController::class)->except('show')
             ->parameters([$catalog->value => 'id'])->middleware($can($catalog->permission()));
     }

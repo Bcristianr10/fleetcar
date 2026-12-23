@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes', 'rental_amount', 'damage_amount'])]
+#[Fillable(['vehicle_id', 'loan_type_id', 'registered_by_id', 'borrower_name', 'borrower_document', 'borrower_phone', 'out_on', 'expected_return_on', 'returned_on', 'location', 'out_at', 'receiving_company', 'departure_signature_url', 'departure_signature_disk', 'damage_notes', 'photos_required', 'departure_condition', 'departure_notes', 'return_condition', 'return_notes', 'rental_amount', 'damage_amount'])]
 class AssetLoan extends Model
 {
     /** @use HasFactory<AssetLoanFactory> */
@@ -22,6 +22,8 @@ class AssetLoan extends Model
     {
         return [
             'out_on' => 'date',
+            'out_at' => 'datetime',
+            'photos_required' => 'boolean',
             'expected_return_on' => 'date',
             'returned_on' => 'date',
             'departure_condition' => LoanConditionEnum::class,
@@ -49,6 +51,22 @@ class AssetLoan extends Model
     public function registeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'registered_by_id');
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(AssetLoanPhoto::class, 'asset_loan_id');
+    }
+
+    public function checklistAnswers(): HasMany
+    {
+        return $this->hasMany(AssetLoanChecklistAnswer::class, 'asset_loan_id');
+    }
+
+    /** Días completos que lleva fuera (o que estuvo fuera). */
+    public function daysOut(): int
+    {
+        return (int) $this->out_on->diffInDays($this->returned_on ?? today());
     }
 
     public function notes(): HasMany

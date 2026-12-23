@@ -1142,5 +1142,8 @@
     "Days before the service date to raise the early warning": "Días antes de la fecha de servicio para avisar",
     "Early warning": "Aviso temprano",
     "Last service": "Último servicio",
-    "Next service": "Próximo servicio"
+    "Next service": "Próximo servicio",
+    "Loan checklist": "Lista de revisión de préstamos",
+    "Parts checked when lending equipment.": "Piezas que se revisan al prestar un equipo.",
+    "Departure": "Salida"
 }

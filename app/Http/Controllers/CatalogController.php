@@ -23,6 +23,7 @@ use App\Models\EngineType;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\SystemSetting;
+use App\Models\LoanChecklistItem;
 use App\Models\LoanType;
 use App\Models\JobCategory;
 use App\Models\JobType;
@@ -212,6 +213,7 @@ class CatalogController extends Controller
             PortalSectionEnum::JobTypes => JobType::class,
             PortalSectionEnum::EngineTypes => EngineType::class,
             PortalSectionEnum::LoanTypes => LoanType::class,
+            PortalSectionEnum::LoanChecklistItems => LoanChecklistItem::class,
             PortalSectionEnum::Checklists => ChecklistTemplate::class,
         }, $section];
     }
@@ -290,6 +292,10 @@ class CatalogController extends Controller
                 ...($record->exists ? [] : ['current_km' => $integer(__('Current meter reading'), true), 'current_hours' => $field(__('Engine hours'), 'decimal', ['nullable', 'numeric', 'min:0', 'max:99999999'])]),
                 'warranty_until_date' => $field(__('Warranty until (date)'), 'date', ['nullable', 'date']),
                 'warranty_until_km' => $integer(__('Warranty until (km or hours)')),
+            ],
+            PortalSectionEnum::LoanChecklistItems => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:80', Rule::unique('loan_checklist_items', 'name')->ignore($record->getKey())]),
+                'active' => $active,
             ],
             PortalSectionEnum::LoanTypes => [
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('loan_types', 'name')->ignore($record->getKey())]),
