@@ -356,6 +356,24 @@
         </div>
     </div>
 
+    <div class="modal fade" id="mechanics-modal" tabindex="-1" aria-labelledby="mechanics-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-mechanics-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="mechanics-title">@lang('Assigned mechanics')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <div data-mechanics-list></div>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="modal fade" id="task-modal" tabindex="-1" aria-labelledby="task-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-task-form>

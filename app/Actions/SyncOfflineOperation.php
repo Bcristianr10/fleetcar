@@ -123,6 +123,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::TaskPause => $this->tasks->pause($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::TaskComplete => $this->tasks->complete($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::TaskAdd => $this->tasks->add($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::AssignMechanics => $this->control->assignMechanics($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::CustomerPart => $this->services->registerCustomerPart($this->order($operation), $user, $at, $payload),

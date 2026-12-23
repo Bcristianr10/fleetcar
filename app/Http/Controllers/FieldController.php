@@ -12,6 +12,7 @@ use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
 use App\Enums\OwnershipEnum;
 use App\Enums\PermissionsEnum;
+use App\Enums\RolesEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
 use App\Models\ChecklistTemplate;
@@ -25,6 +26,7 @@ use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
 use App\Models\Stock;
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,7 +58,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts', 'labors.jobType.items'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts', 'labors.jobType.items', 'assignedMechanics:id'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -73,6 +75,8 @@ class FieldController extends Controller
                     'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,
+                    'primary_mechanic_id' => $order->serviceRequest->mechanic_id,
+                    'mechanic_ids' => $order->assignedMechanics->pluck('id')->push($order->serviceRequest->mechanic_id)->unique()->values(),
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
                     'tasks' => $order->labors->map(fn ($labor): array => [
@@ -134,6 +138,11 @@ class FieldController extends Controller
                     'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
+            'mechanics' => User::role(RolesEnum::Mechanic->value)->where('active', true)->with('workshops:id')->orderBy('name')->get()->map(fn (User $mechanic): array => [
+                'id' => $mechanic->id,
+                'name' => $mechanic->name,
+                'workshop_ids' => $mechanic->workshops->pluck('id')->intersect($workshops->pluck('id'))->values(),
+            ])->filter(fn (array $mechanic): bool => $mechanic['workshop_ids']->isNotEmpty())->values(),
             'job_types' => JobType::with(['jobCategory:id,name', 'items:id,name'])->orderBy('name')->get(),
             'packages' => ServicePackage::where('active', true)->with('jobTypes:id')->orderBy('name')->get()->map(fn (ServicePackage $package): array => [
                 'id' => $package->id,

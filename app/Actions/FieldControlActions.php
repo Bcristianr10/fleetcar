@@ -2,15 +2,18 @@
 
 namespace App\Actions;
 
+use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ChecklistResultEnum;
 use App\Enums\EvidenceTypeEnum;
 use App\Enums\OwnershipEnum;
+use App\Enums\RolesEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
+use App\Models\ActivityLog;
 use App\Models\Alert;
 
 use App\Models\ChecklistTemplate;
@@ -19,6 +22,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\Workshop;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -29,6 +33,22 @@ use Illuminate\Validation\ValidationException;
 class FieldControlActions
 {
     public function __construct(private Notifier $notifier) {}
+
+    /** Varios mecánicos del taller pueden atender la orden; el principal y quien asigna se mantienen. */
+    public function assignMechanics(ServiceOrder $order, User $user, Carbon $at, array $payload): void
+    {
+        $workshopMechanics = User::role(RolesEnum::Mechanic->value)->where('active', true)->whereHas('workshops', fn ($query) => $query->whereKey($order->workshop_id))->pluck('id');
+        $data = Validator::make($payload, ['mechanic_ids' => ['present', 'array'], 'mechanic_ids.*' => ['integer', Rule::in($workshopMechanics)]])->validate();
+
+        DB::transaction(function () use ($order, $user, $at, $data): void {
+            $old = ['mechanic_ids' => $order->assignedMechanics()->pluck('users.id')->all()];
+            $ids = collect($data['mechanic_ids'])->push($order->serviceRequest->mechanic_id, $user->id)->unique();
+
+            $order->assignedMechanics()->sync($ids->mapWithKeys(fn (int $id): array => [$id => in_array($id, $old['mechanic_ids'], true) ? [] : ['assigned_by_id' => $user->id, 'assigned_at' => $at]])->all());
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, ['mechanic_ids' => $ids->values()->all()]);
+        });
+    }
 
     public function checklist(ServiceOrder $order, User $user, Carbon $at, array $payload): void
     {
