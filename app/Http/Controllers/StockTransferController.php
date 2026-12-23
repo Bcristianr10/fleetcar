@@ -33,7 +33,14 @@ class StockTransferController extends Controller
             'sourceId' => $sourceId,
             'workshops' => Workshop::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'stocks' => Stock::query()->with(['batch.purchaseOrderLine.item', 'company'])
-                ->where('workshop_id', $sourceId)->where('available_quantity', '>', 0)->orderBy('batch_id')->get(),
+                ->where('workshop_id', $sourceId)->where('available_quantity', '>', 0)->get()
+                ->groupBy(fn (Stock $stock): string => $stock->batch->purchaseOrderLine->item_id.':'.$stock->company_id)
+                ->map(fn ($group): array => [
+                    'key' => $group->first()->batch->purchaseOrderLine->item_id.':'.$group->first()->company_id,
+                    'item' => $group->first()->batch->purchaseOrderLine->item,
+                    'company' => $group->first()->company,
+                    'quantity' => $group->sum('available_quantity'),
+                ])->sortBy(fn (array $row): string => $row['item']->name)->values(),
         ]);
     }
 
@@ -48,9 +55,9 @@ class StockTransferController extends Controller
         ]);
 
         $lines = collect($data['lines'])->map(function (array $line): array {
-            [$batchId, $companyId] = explode(':', $line['stock']);
+            [$itemId, $companyId] = explode(':', $line['stock']);
 
-            return ['batch_id' => (int) $batchId, 'company_id' => (int) $companyId, 'quantity' => $line['quantity']];
+            return ['item_id' => (int) $itemId, 'company_id' => (int) $companyId, 'quantity' => $line['quantity']];
         })->values();
 
         $served = CompanyWorkshop::where('workshop_id', $data['destination_workshop_id'])->pluck('company_id');

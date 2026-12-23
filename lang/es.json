@@ -138,7 +138,6 @@
     "You cannot approve your own purchase order.": "No puedes aprobar tu propia orden de compra.",
     "The purchase order status does not allow this action.": "El estado de la orden de compra no permite esta acción.",
     "Only approved or partial purchase orders can be received.": "Solo se pueden recibir órdenes aprobadas o parciales.",
-    "There is not enough stock for batch #:batch.": "No hay stock suficiente del lote #:batch.",
     "Purchase order sent for approval.": "Orden de compra enviada a aprobación.",
     "Purchase order approved.": "Orden de compra aprobada.",
     "Purchase order rejected.": "Orden de compra rechazada.",
@@ -1074,7 +1073,6 @@
     "Not billed": "No se cobra",
     "From the customer": "Del cliente",
     "Brought by the customer: it is not taken from the inventory and is not billed.": "Lo trae el cliente: no sale del inventario y no se cobra.",
-    "Send for approval": "Enviar a aprobación",
     "Returned for rework": "Devuelta para corregir",
     "Approve and close": "Aprobar y cerrar",
     "Return for rework": "Devolver para corregir",
@@ -1100,7 +1098,6 @@
     "Entries": "Entradas",
     "Entry": "Entrada",
     ":count entry|:count entries": ":count entrada|:count entradas",
-    "Available stock by entry (FIFO), workshop and company.": "Existencias por entrada (FIFO), taller y empresa.",
     "That item has no stock in the workshop and company of the order.": "Ese repuesto no tiene existencias en el taller y la empresa de la orden.",
     ":item is out of stock in :workshop: :quantity.": ":item se agotó en :workshop: :quantity.",
     "Purchase unit": "Unidad de compra",
@@ -1119,5 +1116,10 @@
     ":user bought :item for order #:order with petty cash (purchase order #:id).": ":user compró :item para la orden #:order con caja chica (orden de compra #:id).",
     "Return to stock": "Devolver al stock",
     "Material returned.": "Material devuelto.",
-    "up to": "hasta"
+    "up to": "hasta",
+    "Available stock by workshop and company.": "Stock disponible por taller y empresa.",
+    "Locations": "Ubicaciones",
+    ":count location|:count locations": ":count ubicación|:count ubicaciones",
+    "There is not enough stock to transfer.": "No hay stock suficiente para transferir.",
+    "Read the code of a vehicle or item.": "Lea el código de un vehículo o artículo."
 }

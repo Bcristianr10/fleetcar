@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Inventory'), 'subtitle' => __('Available stock by entry (FIFO), workshop and company.')])
+        @include('partials.page-header', ['title' => __('Inventory'), 'subtitle' => __('Available stock by workshop and company.')])
 
         <form class="row g-2 mb-3" method="get">
             <div class="col-12 col-md-4 col-lg-3">
@@ -35,7 +35,7 @@
                         <thead>
                             <tr>
                                 <th>@lang('Item')</th>
-                                <th class="d-none d-md-table-cell">@lang('Entries')</th>
+                                <th class="d-none d-md-table-cell">@lang('Locations')</th>
                                 <th class="text-end">@lang('Available')</th>
                                 <th class="text-end" aria-hidden="true"></th>
                             </tr>
@@ -44,11 +44,12 @@
                             @php
                                 $item = $group->first()->batch->purchaseOrderLine->item;
                                 $total = $group->sum('available_quantity');
+                                $places = $group->groupBy(fn ($stock) => $stock->workshop_id.':'.$stock->company_id);
                             @endphp
                             <tbody data-inventory-item="{{ str($item->name)->lower() }}">
                                 <tr class="portal-clickable" role="button" tabindex="0" data-bs-toggle="collapse" data-bs-target="#inventory-item-{{ $itemId }}" aria-expanded="false" aria-controls="inventory-item-{{ $itemId }}">
                                     <td class="fw-semibold">{{ $item->name }}</td>
-                                    <td class="d-none d-md-table-cell">{{ trans_choice(':count entry|:count entries', $group->count()) }}</td>
+                                    <td class="d-none d-md-table-cell">{{ trans_choice(':count location|:count locations', $places->count()) }}</td>
                                     <td @class(['text-end text-nowrap fw-semibold', 'text-danger' => $total < 0])>{{ (float) $total }} {{ $item->unit }}</td>
                                     <td class="text-end text-body-secondary"><i class="fa-solid fa-chevron-down"></i></td>
                                 </tr>
@@ -58,7 +59,6 @@
                                             <table class="table table-sm align-middle w-100 mb-0">
                                                 <thead>
                                                     <tr>
-                                                        <th>@lang('Entry')</th>
                                                         <th>@lang('Workshop')</th>
                                                         <th class="d-none d-md-table-cell">@lang('Company')</th>
                                                         <th class="d-none d-md-table-cell">@lang('Unit cost')</th>
@@ -67,20 +67,24 @@
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    {{-- Primero lo más antiguo (FIFO): es lo que se consume antes. --}}
-                                                    @foreach ($group->sortBy('batch_id') as $stock)
+                                                    @foreach ($places as $layers)
+                                                        @php
+                                                            $stock = $layers->first();
+                                                            $quantity = $layers->sum('available_quantity');
+                                                            $next = $layers->sortBy('batch_id')->first(fn ($layer) => $layer->available_quantity > 0) ?? $layers->sortBy('batch_id')->last();
+                                                        @endphp
                                                         <tr>
-                                                            <td>#{{ $stock->batch_id }}</td>
                                                             <td>{{ $stock->workshop->name }}</td>
                                                             <td class="d-none d-md-table-cell">{{ $stock->company->name }}</td>
-                                                            <td class="d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($stock->batch->actual_unit_cost) }}</td>
-                                                            <td @class(['text-end text-nowrap', 'text-danger fw-semibold' => $stock->available_quantity < 0])>{{ (float) $stock->available_quantity }} {{ $item->unit }}</td>
+                                                            {{-- Costo de lo que se consume primero (FIFO). --}}
+                                                            <td class="d-none d-md-table-cell">{{ \App\Models\SystemSetting::money($next->batch->actual_unit_cost) }}</td>
+                                                            <td @class(['text-end text-nowrap', 'text-danger fw-semibold' => $quantity < 0])>{{ (float) $quantity }} {{ $item->unit }}</td>
                                                             <td class="text-end text-nowrap">
                                                                 <a href="{{ route('scan.label', ['item', $item->id]) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('QR and barcode label')" title="@lang('QR and barcode label')">
                                                                     <i class="fa-solid fa-qrcode"></i>
                                                                 </a>
                                                                 @role(\App\Enums\RolesEnum::Admin->value)
-                                                                    <a href="{{ route('inventory.adjust', $stock->only(['batch_id', 'workshop_id', 'company_id'])) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Adjust stock')" title="@lang('Adjust stock')">
+                                                                    <a href="{{ route('inventory.adjust', ['item_id' => $item->id, 'workshop_id' => $stock->workshop_id, 'company_id' => $stock->company_id]) }}" data-modal class="btn btn-sm portal-action portal-action-primary" aria-label="@lang('Adjust stock')" title="@lang('Adjust stock')">
                                                                         <i class="fa-solid fa-scale-balanced"></i>
                                                                     </a>
                                                                 @endrole

@@ -223,7 +223,7 @@
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
                             {{ $line->batch->purchaseOrderLine->item->name }}
-                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position ? __($line->position) : '' }}</span>
+                            <span class="d-block small text-body-secondary">{{ $line->position ? __($line->position) : '' }}</span>
                         </span>
                         <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ \App\Models\SystemSetting::money($line->unit_cost) }}</span></span>
                     </li>
