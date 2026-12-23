@@ -102,7 +102,7 @@ class ServiceOrderController extends Controller
         abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
         $data = $request->validate(['mechanic_id' => ['required', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_id' => __('Mechanics')]);
 
-        DB::transaction(function () use ($order, $data): void {
+        DB::transaction(function () use ($request, $order, $data): void {
             $old = ['mechanic_id' => $order->serviceRequest->mechanic_id];
             $order->serviceRequest->update($data);
             $order->assignedMechanics()->syncWithoutDetaching([$data['mechanic_id'] => ['assigned_by_id' => $request->user()->id, 'assigned_at' => now()]]);
