@@ -165,7 +165,7 @@ class AdminController extends Controller
         $this->authorizeRecord($record);
 
         if ($record instanceof User) {
-            $request->merge(['email' => str($request->input('email'))->trim()->lower()->value()]);
+            $request->merge(['email' => str($request->input('email'))->trim()->lower()->value(), 'username' => str($request->input('username'))->trim()->lower()->value() ?: null]);
         }
 
         $fields = collect($this->fields($request, $record));
@@ -181,7 +181,14 @@ class AdminController extends Controller
                 // La contraseña vacía conserva la actual.
                 ->reject(fn (array $field, string $name): bool => $field['type'] === 'password' && blank($data[$name] ?? null))
                 ->map(fn (array $field, string $name) => $field['type'] === 'checkbox' ? $request->boolean($name) : ($data[$name] ?? null))
-                ->all())->save();
+                ->all());
+
+            // Una contraseña puesta por el administrador es temporal.
+            if ($record instanceof User && filled($data['password'] ?? null) && ! $record->is($request->user())) {
+                $record->must_change_password = true;
+            }
+
+            $record->save();
 
             // Los métodos de Spatie limpian la caché de permisos.
             if ($record instanceof Role && $fields->has('permissions')) {
@@ -241,8 +248,9 @@ class AdminController extends Controller
         return match (true) {
             $record instanceof User => array_filter([
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:255']),
+                'username' => $field(__('Username'), 'text', ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('users', 'username')->ignore($record->getKey())], null, __('Letters, numbers, dots, dashes and underscores. Left empty, it is taken from the email.')),
                 'email' => $field(__('Email'), 'email', ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($record->getKey())]),
-                'password' => $field(__('Password'), 'password', [Rule::requiredIf(! $record->exists && ! $request->boolean('is_internal')), 'nullable', 'string', 'min:8'], null, $record->exists ? __('Leave empty to keep the current password.') : null),
+                'password' => $field(__('Password'), 'password', [Rule::requiredIf(! $record->exists && ! $request->boolean('is_internal')), 'nullable', 'string', 'min:8'], null, $record->exists ? __('Leave empty to keep the current password.') : __('Temporary: the user must change it on first sign-in.')),
                 'is_internal' => $field(__('Internal user (Microsoft 365)'), 'checkbox', ['boolean'], null, __('Internal users must use their Microsoft 365 account email.')),
                 // Nadie se desactiva ni cambia sus propios roles; solo el administrador asigna roles.
                 'active' => $record->is($user) ? null : $active,

@@ -20,26 +20,19 @@ class LoginController extends Controller
 
     public function authenticate(LoginRequest $request): RedirectResponse
     {
-        ['email' => $email, 'password' => $password] = $request->validated();
-        $user = User::findByEmail($email);
-
-        if ($user?->is_internal) {
-            Audit::log('login_failed', 'auth', "Usuario interno intentó ingresar con credenciales locales: {$email}");
-
-            return back()->withInput($request->only('email'))
-                ->with('error', __('This corporate account must sign in with Microsoft 365.'));
-        }
+        ['login' => $login, 'password' => $password] = $request->validated();
+        $user = User::findByLogin($login);
 
         if (! $user || ! Auth::attempt(['email' => $user->email, 'password' => $password, 'active' => true])) {
-            Audit::log('login_failed', 'auth', "Intento de inicio de sesión fallido para: {$email}");
+            Audit::log('login_failed', 'auth', "Intento de inicio de sesión fallido para: {$login}");
 
-            return back()->withInput($request->only('email'))->with('error', __('Incorrect credentials.'));
+            return back()->withInput($request->only('login'))->with('error', __('Incorrect credentials.'));
         }
 
         $request->session()->regenerate();
         Audit::log('login', 'auth', "Inicio de sesión exitoso: {$user->email}");
 
-        return redirect($user->homePath());
+        return redirect($user->must_change_password ? route('password.change') : $user->homePath());
     }
 
     public function logout(Request $request): RedirectResponse
