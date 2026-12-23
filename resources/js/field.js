@@ -664,7 +664,7 @@ $(document).on('click', '[data-order-action]', async function () {
             missingChecklist(order, 'CHECK_OUT') ? texts.needChecklist : null,
             photoCount(order) < minimum ? texts.needPhotos.replace(':count', minimum) : null,
             missingRoadPhoto(order, 'AFTER'),
-            snapshot?.settings?.signature_required !== '1' || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
+            !(order.signature_required || snapshot?.settings?.signature_required === '1') || order.signatures.includes('CHECK_OUT') ? null : texts.signatureRequired,
         ].filter(Boolean);
 
         if (missing.length) {
@@ -1326,7 +1326,7 @@ $('[data-signature-form]').on('submit', function (event) {
             throw new Error(texts.needSignature);
         }
 
-        return { stage: stageOf(order), signer_name: this.elements.signer_name.value, signer_document: this.elements.signer_document.value, image: canvas.toDataURL('image/png') };
+        return { stage: stageOf(order), signer_name: this.elements.signer_name.value, image: canvas.toDataURL('image/png') };
     });
 });
 

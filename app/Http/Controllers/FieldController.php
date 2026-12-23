@@ -10,6 +10,7 @@ use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\OwnershipEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
@@ -72,6 +73,7 @@ class FieldController extends Controller
                     'estimated_minutes' => $order->estimated_minutes,
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
+                    'signature_required' => $order->serviceRequest->vehicle->ownership === OwnershipEnum::External,
                     // Solo cuentan las fotos del final del trabajo; en un rescate se ven todas.
                     'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->site === ServiceSiteEnum::Road || ($order->finished_at && $evidence->device_date >= $order->finished_at))->values()->map(fn ($evidence): array => [
                         'id' => $evidence->id,
@@ -133,7 +135,8 @@ class FieldController extends Controller
                     'details' => $operation->details,
                     'device_date' => $operation->device_date->toIso8601String(),
                 ])->toBase()->concat($this->readingsToReview($request->user()->id)),
-            'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get(),
+            'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get()
+                ->each(fn (ChecklistTemplate $template) => $template->templateItems->each(fn ($item) => $item->description = __($item->description))),
             'stock' => Stock::whereIn('workshop_id', $workshops->pluck('id'))->with('batch.purchaseOrderLine.item')->get()
                 ->map(fn (Stock $stock): array => [
                     'batch_id' => $stock->batch_id,

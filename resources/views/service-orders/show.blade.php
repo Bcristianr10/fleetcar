@@ -202,7 +202,7 @@
             <ul class="list-group mb-3">
                 @foreach ($checklist->answers as $answer)
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                        <span>{{ $answer->item->description }} <span class="small text-body-secondary">{{ $answer->note }}</span></span>
+                        <span>{{ __($answer->item->description) }} <span class="small text-body-secondary">{{ $answer->note }}</span></span>
                         <span @class(['badge align-self-start', 'bg-danger-subtle text-danger-emphasis' => $answer->result === \App\Enums\ChecklistResultEnum::Failure, 'bg-body-secondary text-body-secondary' => $answer->result !== \App\Enums\ChecklistResultEnum::Failure])>{{ $answer->result->label() }}</span>
                     </li>
                 @endforeach
@@ -236,7 +236,7 @@
                 @foreach ($order->signatures as $signature)
                     <figure class="col-12 col-md-6 mb-0">
                         <img class="img-fluid bg-white rounded-3 border" src="{{ route('service-orders.signature', $signature) }}" alt="@lang('Signature')">
-                        <figcaption class="small text-body-secondary">{{ $signature->stage->label() }} · {{ $signature->signer_name }} ({{ $signature->signer_document }})</figcaption>
+                        <figcaption class="small text-body-secondary">{{ $signature->stage->label() }} · {{ $signature->signer_name }}</figcaption>
                     </figure>
                 @endforeach
             </div>

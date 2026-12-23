@@ -363,7 +363,6 @@
     "Draw the signature.": "Dibuja la firma.",
     "You are :meters m from the workshop.": "Estás a :meters m del taller.",
     "Signer name": "Nombre de quien firma",
-    "Signer document": "Documento de quien firma",
     "Clear": "Borrar",
     "Outside the workshop area": "Fuera del área",
     "Comment (optional)": "Comentario (opcional)",
@@ -1041,5 +1040,12 @@
     "Separate chassis": "Separar chasis",
     "Search item": "Buscar repuesto",
     ":count batch|:count batches": ":count lote|:count lotes",
-    "Batches": "Lotes"
+    "Batches": "Lotes",
+    "Check-in inspection": "Inspección de entrada",
+    "Check-out inspection": "Inspección de salida",
+    "Body and paint condition": "Estado de carrocería y pintura",
+    "Tires": "Llantas",
+    "Lights": "Luces",
+    "Fluid levels": "Niveles de fluidos",
+    "Tools and accessories": "Herramientas y accesorios"
 }

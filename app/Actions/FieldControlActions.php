@@ -6,6 +6,7 @@ use App\Enums\AlertTypeEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ChecklistResultEnum;
 use App\Enums\EvidenceTypeEnum;
+use App\Enums\OwnershipEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\ServiceOrderStatusEnum;
@@ -81,7 +82,6 @@ class FieldControlActions
             // Solo se firma la entrega, al final del trabajo.
             'stage' => ['required', Rule::in([CheckStageEnum::CheckOut->value])],
             'signer_name' => ['required', 'string', 'max:150'],
-            'signer_document' => ['required', 'string', 'max:30'],
         ])->validate();
 
         $this->ensure($order->finished_at !== null, __('Finish the work before signing.'));
@@ -163,10 +163,10 @@ class FieldControlActions
         }
     }
 
-    /** La firma de entrega solo bloquea el cierre si la configuración la exige (puede retirar un tercero). */
+    /** La firma de entrega es obligatoria en equipos externos; en los propios, solo si la configuración la exige. */
     public function ensureSignature(ServiceOrder $order): void
     {
-        if (SystemSetting::find('signature_required')?->value !== '1') {
+        if ($order->serviceRequest->vehicle->ownership !== OwnershipEnum::External && SystemSetting::find('signature_required')?->value !== '1') {
             return;
         }
 

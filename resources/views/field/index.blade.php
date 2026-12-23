@@ -462,8 +462,6 @@
                     <input type="hidden" name="order_uuid">
                     <label class="form-label" for="signer-name">@lang('Signer name')</label>
                     <input type="text" class="form-control mb-3" id="signer-name" name="signer_name" maxlength="150" required>
-                    <label class="form-label" for="signer-document">@lang('Signer document')</label>
-                    <input type="text" inputmode="numeric" class="form-control mb-3" id="signer-document" name="signer_document" maxlength="30" required>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="form-label mb-0">@lang('Signature')</span>
                         <button type="button" class="btn btn-link portal-icon-btn" data-signature-clear>@lang('Clear')</button>
