@@ -102,6 +102,8 @@ Route::middleware('auth')->group(function (): void {
     });
     Route::middleware($can(PermissionsEnum::ViewAssetLoans))->controller(AssetLoanController::class)->group(function (): void {
         Route::get('asset-loans', 'index')->name('asset-loans.index');
+        Route::get('asset-loans/photo/{photo}', 'photo')->name('asset-loans.photo');
+        Route::get('asset-loans/{loan}/signature', 'signature')->name('asset-loans.signature');
         Route::get('asset-loans/{loan}', 'show')->name('asset-loans.show');
     });
     Route::middleware($can(PermissionsEnum::ViewMaintenanceCalendar))->controller(MaintenanceController::class)->group(function (): void {

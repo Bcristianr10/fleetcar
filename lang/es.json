@@ -1145,5 +1145,14 @@
     "Next service": "Próximo servicio",
     "Loan checklist": "Lista de revisión de préstamos",
     "Parts checked when lending equipment.": "Piezas que se revisan al prestar un equipo.",
-    "Departure": "Salida"
+    "Departure": "Salida",
+    "Receiving company": "Empresa que recibe",
+    "Departure date and time": "Fecha y hora de salida",
+    "Answer every item of the checklist.": "Responde cada punto de la lista.",
+    "Upload at least 2 photos of the equipment.": "Sube al menos 2 fotos del equipo.",
+    "The recipient must sign.": "Quien recibe debe firmar.",
+    "Condition of the parts": "Estado de las piezas",
+    "Photos of the equipment at departure": "Fotos del equipo a la salida",
+    "At least 2 photos: bumpers, lights, tires and fenders.": "Mínimo 2 fotos: defensas, luces, llantas y loderas.",
+    "Signature of the person receiving the equipment": "Firma de quien recibe el equipo"
 }

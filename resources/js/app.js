@@ -472,3 +472,59 @@ jQuery(document)
             panel.find('[data-quick-item-error]').removeClass('d-none').find('.alert').text(errors.join(' ') || response.responseJSON?.message || '');
         });
     });
+
+// Área de firma (<x-signature-pad>): se dibuja con el puntero y la imagen queda en el input oculto.
+(() => {
+    const pads = new WeakMap();
+    const state = (canvas) => {
+        if (!pads.has(canvas)) {
+            const pen = canvas.getContext('2d');
+
+            pen.fillStyle = '#fff';
+            pen.fillRect(0, 0, canvas.width, canvas.height);
+            Object.assign(pen, { strokeStyle: '#000', lineWidth: 3, lineCap: 'round' });
+            pads.set(canvas, { pen, drawing: false });
+        }
+
+        return pads.get(canvas);
+    };
+    const point = (canvas, event) => {
+        const box = canvas.getBoundingClientRect();
+
+        return [(event.clientX - box.left) * canvas.width / box.width, (event.clientY - box.top) * canvas.height / box.height];
+    };
+
+    jQuery(document)
+        .on('pointerdown', '[data-signature-pad] canvas', function (event) {
+            const pad = state(this);
+
+            pad.drawing = true;
+            this.setPointerCapture(event.originalEvent.pointerId);
+            pad.pen.beginPath();
+            pad.pen.moveTo(...point(this, event.originalEvent));
+        })
+        .on('pointermove', '[data-signature-pad] canvas', function (event) {
+            const pad = state(this);
+
+            if (pad.drawing) {
+                pad.pen.lineTo(...point(this, event.originalEvent));
+                pad.pen.stroke();
+            }
+        })
+        .on('pointerup pointercancel', '[data-signature-pad] canvas', function () {
+            const pad = state(this);
+
+            if (pad.drawing) {
+                pad.drawing = false;
+                jQuery(this).closest('[data-signature-pad]').find('[data-signature-value]').val(this.toDataURL('image/png'));
+            }
+        })
+        .on('click', '[data-signature-pad-clear]', function () {
+            const root = jQuery(this).closest('[data-signature-pad]');
+            const canvas = root.find('canvas')[0];
+
+            pads.delete(canvas);
+            state(canvas);
+            root.find('[data-signature-value]').val('');
+        });
+})();
