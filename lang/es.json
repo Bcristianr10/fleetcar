@@ -1089,5 +1089,9 @@
     "Service order waiting for approval": "Orden de servicio esperando aprobación",
     "Service order reviewed": "Orden de servicio revisada",
     "Approve finished service orders": "Aprobar órdenes de servicio terminadas",
-    "Edit or remove jobs and rates of service orders": "Editar o quitar trabajos y tarifas de las órdenes"
+    "Edit or remove jobs and rates of service orders": "Editar o quitar trabajos y tarifas de las órdenes",
+    "Service packages": "Paquetes de servicio",
+    "Service package": "Paquete de servicio",
+    "Suggested parts": "Repuestos sugeridos",
+    "Templates that preload jobs and suggest parts.": "Plantillas que precargan trabajos y sugieren repuestos."
 }

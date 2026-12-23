@@ -72,7 +72,7 @@ const openOrders = () => {
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], customer_parts: [], tasks: (payload.job_type_ids ?? []).map((id) => snapshot?.job_types.find((job) => job.id === id)).filter(Boolean).map((job) => ({ id: `new-${job.id}`, name: job.name, category: job.job_category?.name, status: 'PENDING', mine: false, others: [], pending: true })), photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], customer_parts: [], suggested_parts: snapshot?.packages?.find((item) => item.id === payload.service_package_id)?.parts ?? [], tasks: (payload.job_type_ids ?? []).map((id) => snapshot?.job_types.find((job) => job.id === id)).filter(Boolean).map((job) => ({ id: `new-${job.id}`, name: job.name, category: job.job_category?.name, status: 'PENDING', mine: false, others: [], pending: true })), photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => (payload.job_type_ids ?? []).includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -617,13 +617,21 @@ app.on('click', '[data-service]', function () {
             $('<span>').text(job.name),
         )),
     ]));
+    form.find('[data-package-area]').toggleClass('d-none', !snapshot.packages?.length);
+    form.find('[data-package]').empty().append($('<option>').val('').text('—'), (snapshot.packages ?? []).map((item) => $('<option>').val(item.id).text(item.name)));
     form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
     fillTypes(vehicle);
     toggleBranch();
     toggleLink();
 });
 
-$('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '[name="type"]', toggleLink).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
+$('[data-service-form]').on('change', '[data-package]', function () {
+    const selected = snapshot.packages?.find((item) => item.id === Number(this.value));
+
+    $(this).closest('form').find('[name="job_type_ids"]').each(function () {
+        this.checked = Boolean(selected?.job_type_ids.includes(Number(this.value)));
+    });
+}).on('input', '[name="km"]', toggleBranch).on('change', '[name="type"]', toggleLink).on('change', '[name="route"]', toggleBranch).on('submit', async function (event) {
     event.preventDefault();
 
     const values = new FormData(this);
@@ -642,7 +650,7 @@ $('[data-service-form]').on('input', '[name="km"]', toggleBranch).on('change', '
     if (agency) {
         Object.assign(payload, { agency: values.get('agency'), date: values.get('date'), cost: values.get('cost') || null, details: values.get('details') || null });
     } else {
-        Object.assign(payload, { workshop_id: Number(values.get('workshop_id')), job_type_ids: values.getAll('job_type_ids').map(Number) });
+        Object.assign(payload, { workshop_id: Number(values.get('workshop_id')), job_type_ids: values.getAll('job_type_ids').map(Number), service_package_id: Number(values.get('service_package_id')) || null });
 
         if (values.has('rescue')) {
             Object.assign(payload, { site: 'ROAD', location: await currentLocation() });
@@ -1051,6 +1059,8 @@ refreshMaterial = (order) => {
     const row = () => $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">');
 
     const customerParts = order.customer_parts ?? [];
+
+    form.find('[data-suggested-parts]').toggleClass('d-none', !order.suggested_parts?.length).text(`${texts.suggestedParts}: ${(order.suggested_parts ?? []).join(', ')}`);
 
     form.find('[data-material-lines]').toggleClass('d-none', !lines.length && !expenses.length && !customerParts.length);
     form.find('[data-material-lines-list]').empty().append(customerParts.map((part) => row().append(

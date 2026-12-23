@@ -23,6 +23,7 @@
         'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
         'awaitingSupervisor' => __('Waiting for the supervisor to approve this order.'),
+        'suggestedParts' => __('Suggested parts'),
         'needTasks' => __('Mark every task as done before finishing.'),
         'tasks' => __('Tasks'),
         'takeOver' => __('Take over'),
@@ -193,6 +194,10 @@
                             <input type="checkbox" class="form-check-input m-0" name="rescue" value="1">
                             <span><i class="fa-solid fa-road me-1"></i>@lang('Roadside rescue (outside the workshop)')</span>
                         </label>
+                        <div data-package-area class="d-none">
+                            <label class="form-label" for="service-package">@lang('Service package')</label>
+                            <select class="form-select mb-3" id="service-package" name="service_package_id" data-package></select>
+                        </div>
                         <div class="form-label">@lang('Jobs')</div>
                         <div class="list-group" data-jobs></div>
                     </fieldset>
@@ -373,6 +378,7 @@
                         <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="external"><i class="fa-solid fa-receipt me-1"></i>@lang('Outside inventory')</button>
                         <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="customer"><i class="fa-solid fa-hand-holding me-1"></i>@lang('From the customer')</button>
                     </div>
+                    <div class="alert alert-info py-2 small d-none" data-suggested-parts></div>
                     <fieldset data-stock-fields class="border-0 p-0 m-0">
                         <label class="form-label" for="batch">@lang('Batch')</label>
                         <div data-scan-area></div>

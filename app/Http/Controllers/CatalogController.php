@@ -26,6 +26,7 @@ use App\Models\SystemSetting;
 use App\Models\LoanType;
 use App\Models\JobCategory;
 use App\Models\JobType;
+use App\Models\ServicePackage;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Actions\AssetLinkActions;
@@ -128,6 +129,7 @@ class CatalogController extends Controller
                     PortalSectionEnum::Companies => $record->workshops()->detach(),
                     PortalSectionEnum::Workshops => [$record->companies()->detach(), $record->users()->detach()],
                     PortalSectionEnum::Checklists => $record->templateItems()->delete(),
+                    PortalSectionEnum::ServicePackages => [$record->jobTypes()->detach(), $record->items()->detach()],
                     default => null,
                 };
 
@@ -206,6 +208,7 @@ class CatalogController extends Controller
             PortalSectionEnum::Workshops => Workshop::class,
             PortalSectionEnum::Vehicles => Vehicle::class,
             PortalSectionEnum::JobCategories => JobCategory::class,
+            PortalSectionEnum::ServicePackages => ServicePackage::class,
             PortalSectionEnum::JobTypes => JobType::class,
             PortalSectionEnum::EngineTypes => EngineType::class,
             PortalSectionEnum::LoanTypes => LoanType::class,
@@ -296,6 +299,12 @@ class CatalogController extends Controller
             PortalSectionEnum::JobCategories => [
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('job_categories', 'name')->ignore($record->getKey())]),
                 'active' => $active,
+            ],
+            PortalSectionEnum::ServicePackages => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:150', Rule::unique('service_packages', 'name')->ignore($record->getKey())]),
+                'active' => $active,
+                'jobTypes' => $multiple(__('Jobs'), JobType::class),
+                'items' => $multiple(__('Suggested parts'), Item::class),
             ],
             PortalSectionEnum::JobTypes => [
                 'job_category_id' => $field(__('Category'), 'select', ['required', 'exists:job_categories,id'], JobCategory::where('active', true)->orWhere('id', $record->job_category_id)->orderBy('name')->pluck('name', 'id')->all()),

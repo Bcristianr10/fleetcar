@@ -55,6 +55,7 @@ class ServiceActions
             'job_type_ids' => $isLink ? ['nullable', 'array'] : ['required', 'array', 'min:1'],
             'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
             'site' => ['nullable', Rule::enum(ServiceSiteEnum::class)],
+            'service_package_id' => ['nullable', 'integer', 'exists:service_packages,id'],
         ]);
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
 
@@ -87,6 +88,7 @@ class ServiceActions
             'company_id' => $vehicle->company_id,
             'workshop_id' => $data['workshop_id'],
             'status' => ServiceOrderStatusEnum::Open,
+            'service_package_id' => $data['service_package_id'] ?? null,
             'site' => $data['site'] ?? ServiceSiteEnum::Workshop,
             'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
             'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
