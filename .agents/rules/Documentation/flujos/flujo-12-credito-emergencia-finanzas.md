@@ -24,3 +24,6 @@ Los artículos se marcan como **alta rotación** (`items.is_high_rotation`). Tre
 
 ## Código
 `PurchaseOrderActions`, `RegisterGoodsReceipt`, `FinanceReportController`, `InventoryAnalyticsController`. Pantallas `/finance` y `/rotation`.
+
+## Ampliación — compra de emergencia en efectivo
+Además del flujo A, `PurchaseOrderActions::registerEmergency` (operación offline `emergency_purchase`) permite registrar una **compra ya hecha en efectivo**: proveedor, artículo, cantidad, costo real y foto de la factura. Crea la OC, la recibe en el taller de la orden y deja el material listo para sacar. Levanta la alerta `EmergencyPurchaseRegistered` para que Compras la revise. Desde la orden en la web, el botón **Devolver a stock** (`service-orders.return-material`) regresa material no usado a su capa FIFO.
