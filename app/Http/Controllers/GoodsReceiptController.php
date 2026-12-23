@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Actions\RegisterGoodsReceipt;
+use App\Enums\ActivityActionEnum;
 use App\Enums\PartDestinationEnum;
+use App\Models\ActivityLog;
 use App\Models\GoodsReceipt;
 use App\Models\GoodsReceiptAttachment;
 use Illuminate\Http\UploadedFile;
@@ -39,6 +41,15 @@ class GoodsReceiptController extends Controller
     public function invoice(GoodsReceiptAttachment $attachment): StreamedResponse
     {
         return Storage::disk($attachment->disk)->response($attachment->file_url);
+    }
+
+    public function destroyInvoice(GoodsReceiptAttachment $attachment): RedirectResponse
+    {
+        Storage::disk($attachment->disk)->delete($attachment->file_url);
+        ActivityLog::record($attachment->goodsReceipt, ActivityActionEnum::Update, ['invoice' => $attachment->original_name], ['invoice' => null]);
+        $attachment->delete();
+
+        return back()->with('success', __('Deleted successfully.'));
     }
 
     public function store(Request $request, PurchaseOrder $purchase, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse

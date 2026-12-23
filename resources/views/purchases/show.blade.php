@@ -59,9 +59,33 @@
                 @foreach ($order->goodsReceipts as $receipt)
                     <li class="list-group-item bg-surface d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <span>#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }} @if ($receipt->reference) · {{ $receipt->reference }} @endif</span>
-                        @foreach ($receipt->attachments as $attachment)
-                            <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('purchases.invoice', $attachment) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-invoice"></i>@lang('Invoice') {{ $loop->iteration }}</a>
-                        @endforeach
+                        @if ($receipt->attachments->isNotEmpty())
+                            <div class="row g-2 w-100">
+                                @foreach ($receipt->attachments as $attachment)
+                                    <div class="col-6 col-md-4 col-lg-3">
+                                        <div class="border rounded-3 p-2 h-100 d-flex flex-column gap-2">
+                                            <a href="{{ route('purchases.invoice', $attachment) }}" target="_blank" rel="noopener" class="d-flex align-items-center justify-content-center ratio ratio-4x3 bg-body-secondary rounded-2 overflow-hidden text-decoration-none">
+                                                @if (preg_match('/\.(jpe?g|png)$/i', $attachment->file_url))
+                                                    <img src="{{ route('purchases.invoice', $attachment) }}" alt="@lang('Invoice') {{ $loop->iteration }}" class="img-fluid object-fit-cover" loading="lazy">
+                                                @else
+                                                    <span class="d-flex flex-column align-items-center justify-content-center"><i class="fa-solid fa-file-pdf fa-2x"></i><span class="small">PDF</span></span>
+                                                @endif
+                                            </a>
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <span class="small text-truncate">@lang('Invoice') {{ $loop->iteration }}</span>
+                                                @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
+                                                    <form method="post" action="{{ route('receipts.invoice.destroy', $attachment) }}" data-confirm="@lang('Delete this invoice file? This cannot be undone.')" data-confirm-button="@lang('Delete')">
+                                                        @csrf
+                                                        @method('delete')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger portal-icon-btn" aria-label="@lang('Delete')"><i class="fa-solid fa-trash"></i></button>
+                                                    </form>
+                                                @endcan
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                         @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
                             <a class="btn btn-sm btn-outline-primary portal-icon-btn d-inline-flex align-items-center gap-2" href="{{ route('receipts.labels', $receipt) }}"><i class="fa-solid fa-qrcode"></i>@lang('QR labels')</a>
                         @endcan

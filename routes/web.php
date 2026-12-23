@@ -76,6 +76,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('receipt-labels/{receipt}', [ScanController::class, 'receipt'])->name('receipts.labels');
         Route::get('receipts/{purchase}', 'create')->name('receipts.create');
         Route::post('receipts/{purchase}', 'store')->name('receipts.store');
+        Route::delete('receipt-invoices/{attachment}', 'destroyInvoice')->name('receipts.invoice.destroy');
     });
     Route::middleware($can(PermissionsEnum::ViewFinanceReport))->controller(FinanceReportController::class)->group(function (): void {
         Route::get('finance', 'index')->name('finance.index');
