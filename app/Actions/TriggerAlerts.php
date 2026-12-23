@@ -107,12 +107,16 @@ class TriggerAlerts
     private function scheduleLoans(): void
     {
         $dueSoon = $this->notifier->type(AlertTypeEnum::LoanDueSoon);
+        $dueToday = $this->notifier->type(AlertTypeEnum::LoanDueToday);
         $overdue = $this->notifier->type(AlertTypeEnum::LoanOverdue);
         $open = fn () => AssetLoan::with('vehicle')->whereNull('returned_on');
         $message = fn (string $text, AssetLoan $loan): string => __($text, ['plate' => $loan->vehicle->plate, 'borrower' => $loan->borrower_name, 'date' => $loan->expected_return_on->format('d/m/Y')]);
 
         $open()->whereDate('expected_return_on', '>=', today())->whereDate('expected_return_on', '<=', today()->addDays((int) $dueSoon->lead_days))->get()
             ->each(fn (AssetLoan $loan) => $this->schedule($dueSoon, $loan, $loan->expected_return_on, $message(':plate lent to :borrower is due back on :date.', $loan)));
+
+        $open()->whereDate('expected_return_on', today())->get()
+            ->each(fn (AssetLoan $loan) => $this->schedule($dueToday, $loan, $loan->expected_return_on, __(':plate lent to :borrower is due back today.', ['plate' => $loan->vehicle->plate, 'borrower' => $loan->borrower_name])));
 
         $open()->whereDate('expected_return_on', '<', today())->get()
             ->each(fn (AssetLoan $loan) => $this->schedule($overdue, $loan, $loan->expected_return_on, $message(':plate lent to :borrower should have returned on :date.', $loan)));

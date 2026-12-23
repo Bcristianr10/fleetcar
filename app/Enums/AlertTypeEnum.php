@@ -21,6 +21,7 @@ enum AlertTypeEnum: string
     case SyncResolved = 'SYNC_RESOLVED';
     case NotificationFailed = 'NOTIFICATION_FAILED';
     case LoanDueSoon = 'LOAN_DUE_SOON';
+    case LoanDueToday = 'LOAN_DUE_TODAY';
     case LoanOverdue = 'LOAN_OVERDUE';
     case MaintenanceDue = 'MAINTENANCE_DUE';
     case MaintenanceOverdue = 'MAINTENANCE_OVERDUE';
@@ -51,6 +52,7 @@ enum AlertTypeEnum: string
             self::SyncResolved => 'Sync conflict resolved',
             self::NotificationFailed => 'Notification could not be sent',
             self::LoanDueSoon => 'Loaned equipment due soon',
+            self::LoanDueToday => 'Loaned equipment due today',
             self::LoanOverdue => 'Loaned equipment overdue',
             self::MaintenanceDue => 'Preventive maintenance due',
             self::MaintenanceOverdue => 'Preventive maintenance overdue',
@@ -82,6 +84,7 @@ enum AlertTypeEnum: string
     {
         return match ($this) {
             self::MaintenanceDue, self::MaintenanceOverdue => [RolesEnum::Office],
+            self::LoanDueToday, self::LoanOverdue => [RolesEnum::Approver],
             default => [],
         };
     }

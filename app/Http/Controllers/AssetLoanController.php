@@ -39,9 +39,11 @@ class AssetLoanController extends Controller
             'status' => $status,
             'loans' => AssetLoan::with(['vehicle', 'loanType'])
                 ->when($status === 'open', fn ($query) => $query->whereNull('returned_on'))
+                ->when($status === 'overdue', fn ($query) => $query->whereNull('returned_on')->whereDate('expected_return_on', '<', today()))
                 ->when($status === 'returned', fn ($query) => $query->whereNotNull('returned_on'))
                 ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
                 ->orderBy('expected_return_on')->get(),
+            'out' => AssetLoan::whereNull('returned_on')->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))->get(['expected_return_on']),
             'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
         ]);
     }

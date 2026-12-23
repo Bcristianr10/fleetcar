@@ -1160,5 +1160,9 @@
     "Departure and return": "Salida y retorno",
     "Still out.": "Todavía está fuera.",
     "No photos.": "Sin fotos.",
-    "Days out": "Días fuera"
+    "Days out": "Días fuera",
+    "Due today": "Vencen hoy",
+    "Loaned equipment due today": "Equipo prestado vence hoy",
+    ":plate lent to :borrower is due back today.": ":plate prestado a :borrower debe volver hoy.",
+    ":count days late": ":count días de retraso"
 }
