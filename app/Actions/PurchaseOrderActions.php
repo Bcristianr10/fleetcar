@@ -77,6 +77,55 @@ class PurchaseOrderActions
         };
     }
 
+    /**
+     * Compra de emergencia al contado (caja chica): entra directo, sin aprobación previa, y el stock queda
+     * disponible de inmediato para la orden. El aprobador la revisa después con la alerta.
+     */
+    public function registerEmergency(ServiceOrder $serviceOrder, User $mechanic, array $payload, FieldControlActions $control): void
+    {
+        $this->ensureEmergency($serviceOrder, $mechanic);
+        $data = Validator::make($payload, [
+            'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('active', true)->where('payment_terms', PaymentTermsEnum::Cash->value)],
+            'item_id' => ['required', 'exists:items,id'],
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'unit_cost' => ['required', 'numeric', 'min:0', 'max:999999999999'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ], ['supplier_id.exists' => __('Only cash suppliers can be paid from petty cash.')])->validate();
+
+        $order = PurchaseOrder::create([
+            'supplier_id' => $data['supplier_id'],
+            'company_id' => $serviceOrder->company_id,
+            'workshop_id' => $serviceOrder->workshop_id,
+            'service_order_id' => $serviceOrder->id,
+            'created_by' => $mechanic->id,
+            'receipt_flow' => ReceiptFlowEnum::Local,
+            'payment_terms' => PaymentTermsEnum::Cash,
+            'is_emergency' => true,
+            'status' => PurchaseOrderStatusEnum::Approved,
+            'date' => now(),
+        ]);
+        $line = $order->purchaseOrderLines()->create([
+            'item_id' => $data['item_id'],
+            'ordered_quantity' => $data['quantity'],
+            'estimated_cost' => $data['unit_cost'],
+            'conversion_factor' => 1,
+            ...$this->destination($serviceOrder->serviceRequest->vehicle_id),
+        ]);
+
+        app(RegisterGoodsReceipt::class)->handle($order, [$line->id => ['quantity' => (string) $data['quantity'], 'actual_unit_cost' => $data['unit_cost']]], $mechanic, [
+            'reference' => $data['reference'] ?? null,
+            'invoice_date' => today(),
+        ], collect([...($payload['images'] ?? []), ...(isset($payload['image']) ? [$payload['image']] : [])])->map(fn (string $image): array => [
+            'file_url' => $control->storeImage("receipts/{$order->id}", $image),
+            'disk' => config('filesystems.uploads_disk'),
+        ])->all());
+
+        ActivityLog::record($order, ActivityActionEnum::Create);
+        $this->notifier->raise(AlertTypeEnum::EmergencyPurchaseRegistered, $order, __(':user bought :item for order #:order with petty cash (purchase order #:id).', [
+            'user' => $mechanic->name, 'item' => $line->item->name, 'order' => $serviceOrder->id, 'id' => $order->id,
+        ]));
+    }
+
     /** Compra de emergencia en calle: la pide el mecánico desde su orden y queda por aprobar. */
     public function requestFromService(ServiceOrder $serviceOrder, User $mechanic, array $payload): void
     {

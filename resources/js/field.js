@@ -820,9 +820,14 @@ const openPurchaseForm = (order) => {
 
     form[0].reset();
     form.find('[name="order_uuid"]').val(order.uuid);
-    form.find('[name="supplier_id"]').empty().append(snapshot.suppliers.map((supplier) => $('<option>').val(supplier.id).text(supplier.name)));
+    const cash = snapshot.suppliers.filter((supplier) => supplier.payment_terms === 'CASH');
+    const options = (suppliers) => suppliers.map((supplier) => $('<option>').val(supplier.id).text(supplier.name));
+
+    form.find('[data-purchase-request] [name="supplier_id"]').empty().append(options(snapshot.suppliers));
+    form.find('[data-purchase-now] [name="supplier_id"]').empty().append(options(cash));
     form.find('[name="item_id"]').empty().append(snapshot.items.map((item) => $('<option>').val(item.id).text(`${item.name} (${item.unit})`)));
-    togglePurchaseReceipt(null);
+    form.find('[data-purchase-modes]').toggleClass('d-none', !cash.length);
+    togglePurchaseReceipt(null, cash.length ? 'now' : 'request');
     $('[data-purchase-list]').empty().append((order.purchases ?? []).map((purchase) => $('<div class="list-group-item bg-surface d-flex justify-content-between align-items-center gap-2">').append(
         $('<div>').append(
             $('<div>').text(`${purchase.item} × ${Number(purchase.quantity)}`),
@@ -835,13 +840,26 @@ const openPurchaseForm = (order) => {
     showModal('#purchase-modal');
 };
 
-const togglePurchaseReceipt = (purchase) => {
-    $('[data-purchase-request]').toggleClass('d-none', Boolean(purchase)).prop('disabled', Boolean(purchase));
+const togglePurchaseReceipt = (purchase, mode = 'request') => {
+    const now = !purchase && mode === 'now';
+
+    $('[data-purchase-now]').toggleClass('d-none', !now).prop('disabled', !now);
+    $('[data-purchase-modes]').toggleClass('d-none', Boolean(purchase) || !$('[data-purchase-now] [name="supplier_id"] option').length);
+    $('[data-purchase-mode]').each(function () {
+        const active = $(this).data('purchase-mode') === (now ? 'now' : 'request');
+
+        $(this).toggleClass('btn-primary', active).toggleClass('btn-outline-primary', !active);
+    });
+    $('[data-purchase-request]').toggleClass('d-none', Boolean(purchase) || now).prop('disabled', Boolean(purchase) || now);
     $('[data-purchase-receipt]').toggleClass('d-none', !purchase).prop('disabled', !purchase);
     $('[data-purchase-form] [name="purchase_id"]').val(purchase?.id ?? '');
     $('[data-purchase-form] [name="received_quantity"]').val(purchase ? Number(purchase.quantity) : '');
     $('[data-purchase-form] [name="actual_unit_cost"]').val(purchase?.estimated_cost ?? '');
 };
+
+$('[data-purchase-mode]').on('click', function () {
+    togglePurchaseReceipt(null, $(this).data('purchase-mode'));
+});
 
 $('[data-purchase-list]').on('click', '[data-confirm-purchase]', function () {
     togglePurchaseReceipt($(this).data('purchase'));
@@ -853,6 +871,15 @@ $('[data-purchase-form]').on('submit', async function (event) {
     const values = new FormData(this);
     const order = openOrders().find((item) => item.uuid === values.get('order_uuid'));
     const base = { order_uuid: order.uuid, vehicle_id: order.vehicle_id };
+
+    if (values.has('unit_cost')) {
+        const photos = (await Promise.all(values.getAll('photo').filter((file) => file?.size).map((file) => compress(file).catch(() => null)))).filter(Boolean);
+
+        hideModal('#purchase-modal');
+        await queue('emergency_purchase', { ...base, supplier_id: Number(values.get('supplier_id')), item_id: Number(values.get('item_id')), quantity: Number(values.get('quantity')), unit_cost: Number(values.get('unit_cost')), reference: values.get('reference') || null, ...(photos.length ? { images: photos } : {}) }, order.plate);
+
+        return;
+    }
 
     if (!values.has('received_quantity')) {
         hideModal('#purchase-modal');

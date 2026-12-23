@@ -130,6 +130,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::RequestPurchase => $this->purchases->requestFromService($this->order($operation), $user, $payload),
+            OfflineOperationTypeEnum::EmergencyPurchase => $this->purchases->registerEmergency($this->order($operation), $user, $payload, $this->control),
             OfflineOperationTypeEnum::ReceivePurchase => $this->purchases->receiveFromService($this->order($operation), $user, $payload, $this->control),
         };
 

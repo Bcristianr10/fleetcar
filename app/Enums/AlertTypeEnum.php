@@ -26,6 +26,7 @@ enum AlertTypeEnum: string
     case MaintenanceDue = 'MAINTENANCE_DUE';
     case WarrantyWorkPending = 'WARRANTY_WORK_PENDING';
     case WarrantyWorkResolved = 'WARRANTY_WORK_RESOLVED';
+    case EmergencyPurchaseRegistered = 'EMERGENCY_PURCHASE_REGISTERED';
     case OrderPendingApproval = 'ORDER_PENDING_APPROVAL';
     case OrderReviewed = 'ORDER_REVIEWED';
     case Test = 'TEST';
@@ -55,6 +56,7 @@ enum AlertTypeEnum: string
             self::MaintenanceDue => 'Preventive maintenance due',
             self::WarrantyWorkPending => 'Work under warranty waiting for approval',
             self::WarrantyWorkResolved => 'Work under warranty resolved',
+            self::EmergencyPurchaseRegistered => 'Petty cash purchase to review',
             self::OrderPendingApproval => 'Service order waiting for approval',
             self::OrderReviewed => 'Service order reviewed',
             self::Test => 'Test notification',
@@ -64,7 +66,7 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending, self::WarrantyWorkPending, self::OrderPendingApproval => RolesEnum::Approver,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerPending, self::VoidPending, self::WarrantyWorkPending, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
             self::OdometerResolved, self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed => RolesEnum::Mechanic,
             self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,

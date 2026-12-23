@@ -1109,5 +1109,12 @@
     "New item": "Nuevo producto",
     "The unit in which it is stored and consumed, e.g. Unit.": "La unidad en que se guarda y se consume, p. ej. Unidad.",
     "How it is bought, e.g. Box. Leave empty if it is bought by inventory unit.": "Cómo se compra, p. ej. Caja. Déjala vacía si se compra por unidad de inventario.",
-    "E.g. 100 if a box has 100 units.": "P. ej. 100 si la caja trae 100 unidades."
+    "E.g. 100 if a box has 100 units.": "P. ej. 100 si la caja trae 100 unidades.",
+    "Petty cash purchase": "Compra con caja chica",
+    "Petty cash purchase to review": "Compra con caja chica por revisar",
+    "Buy now (petty cash)": "Comprar ahora (caja chica)",
+    "Request approval": "Pedir aprobación",
+    "Cash purchase: the stock enters right away and a supervisor reviews it afterwards.": "Compra al contado: el stock entra de inmediato y un supervisor la revisa después.",
+    "Only cash suppliers can be paid from petty cash.": "Solo se puede pagar con caja chica a proveedores de contado.",
+    ":user bought :item for order #:order with petty cash (purchase order #:id).": ":user compró :item para la orden #:order con caja chica (orden de compra #:id)."
 }

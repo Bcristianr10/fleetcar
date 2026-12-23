@@ -253,7 +253,26 @@
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
                     <div class="list-group mb-3" data-purchase-list></div>
-                    <fieldset class="border-0 p-0 m-0" data-purchase-request>
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="@lang('Emergency purchase')" data-purchase-modes>
+                        <button type="button" class="btn btn-primary portal-icon-btn" data-purchase-mode="now"><i class="fa-solid fa-cash-register me-1"></i>@lang('Buy now (petty cash)')</button>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-purchase-mode="request"><i class="fa-solid fa-clipboard-check me-1"></i>@lang('Request approval')</button>
+                    </div>
+                    <fieldset class="border-0 p-0 m-0" data-purchase-now>
+                        <p class="small text-body-secondary">@lang('Cash purchase: the stock enters right away and a supervisor reviews it afterwards.')</p>
+                        <label class="form-label" for="now-supplier">@lang('Supplier')</label>
+                        <select class="form-select mb-3" id="now-supplier" name="supplier_id" required></select>
+                        <label class="form-label" for="now-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="now-item" name="item_id" required></select>
+                        <label class="form-label" for="now-quantity">@lang('Quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="now-quantity" name="quantity" required>
+                        <label class="form-label" for="now-cost">@lang('Unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.0001" class="form-control mb-3" id="now-cost" name="unit_cost" required>
+                        <label class="form-label" for="now-reference">@lang('Invoice number')</label>
+                        <input type="text" class="form-control mb-3" id="now-reference" name="reference" maxlength="100">
+                        <div class="form-label">@lang('Invoice photos')</div>
+                        <x-photo-field name="photo" multiple />
+                    </fieldset>
+                    <fieldset class="border-0 p-0 m-0 d-none" data-purchase-request disabled>
                         <p class="small text-body-secondary">@lang('Request the approval before buying.')</p>
                         <label class="form-label" for="purchase-supplier">@lang('Supplier')</label>
                         <select class="form-select mb-3" id="purchase-supplier" name="supplier_id" required></select>

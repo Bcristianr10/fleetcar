@@ -142,7 +142,7 @@ class FieldController extends Controller
                 'parts' => $package->items->pluck('name'),
             ]),
             // Solo para quien puede pedir compras de emergencia.
-            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
+            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name', 'payment_terms']) : [],
             'items' => $canBuy ? Item::orderBy('name')->get(['id', 'name', 'unit']) : [],
             'settings' => SystemSetting::pluck('value', 'key'),
             // Solo los que la oficina aún no ha resuelto.
