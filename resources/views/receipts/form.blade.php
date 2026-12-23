@@ -29,9 +29,9 @@
                         <label class="form-label" for="invoice_date">@lang('Invoice date')</label>
                         <input type="date" class="form-control" id="invoice_date" name="invoice_date" max="{{ today()->toDateString() }}" value="{{ old('invoice_date') }}">
                     </div>
-                    <div class="col-12 col-md-4">
-                        <label class="form-label" for="invoice">@lang('Invoice')</label>
-                        <input type="file" class="form-control" id="invoice" name="invoice[]" accept="image/jpeg,image/png,application/pdf" multiple>
+                    <div class="col-12">
+                        <span class="form-label d-block">@lang('Invoice')</span>
+                        <x-photo-field name="invoice[]" multiple />
                     </div>
                 </div>
             </div>
