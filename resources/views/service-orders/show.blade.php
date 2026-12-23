@@ -28,6 +28,15 @@
             </dl>
         </div>
 
+        @if ($order->serviceRequest->warrantyApproval)
+            @php($approval = $order->serviceRequest->warrantyApproval)
+            <div class="alert alert-info">
+                <strong><i class="fa-solid fa-shield-halved me-1"></i>@lang('Done in-house under warranty')</strong>
+                <div>{{ $approval->reason }}</div>
+                <div class="small">@lang('Approved by') {{ $approval->resolvedBy?->name }} · {{ $approval->resolved_at ? $local($approval->resolved_at) : '' }}</div>
+            </div>
+        @endif
+
         @if (auth()->user()->seesAllServiceOrders() && $order->real_cost !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <dl class="card-body row g-3 mb-0">

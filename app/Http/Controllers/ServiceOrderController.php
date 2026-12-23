@@ -56,7 +56,7 @@ class ServiceOrderController extends Controller
     {
         $this->authorizeOrder($request, $order);
 
-        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
+        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'serviceRequest.warrantyApproval.resolvedBy', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
             'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'labors.addedBy', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
             'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'customerParts.registeredBy', 'reviews.user', 'approvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 

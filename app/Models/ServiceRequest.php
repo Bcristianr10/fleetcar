@@ -76,6 +76,12 @@ class ServiceRequest extends Model
         return $this->hasOne(ExternalService::class, 'service_request_id');
     }
 
+    /** Aprobación del supervisor que permitió atender en casa un equipo con garantía vigente. */
+    public function warrantyApproval(): HasOne
+    {
+        return $this->hasOne(WarrantyApproval::class, 'service_request_id');
+    }
+
     public function serviceOrder(): HasOne
     {
         return $this->hasOne(ServiceOrder::class, 'service_request_id');
