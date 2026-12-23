@@ -1072,5 +1072,22 @@
     "Customer-supplied parts": "Repuestos del cliente",
     "Not billed": "No se cobra",
     "From the customer": "Del cliente",
-    "Brought by the customer: it is not taken from the inventory and is not billed.": "Lo trae el cliente: no sale del inventario y no se cobra."
+    "Brought by the customer: it is not taken from the inventory and is not billed.": "Lo trae el cliente: no sale del inventario y no se cobra.",
+    "Send for approval": "Enviar a aprobación",
+    "Returned for rework": "Devuelta para corregir",
+    "Approve and close": "Aprobar y cerrar",
+    "Return for rework": "Devolver para corregir",
+    "A note is required to return the order.": "Para devolver la orden se necesita una nota.",
+    "Waiting for the supervisor to approve this order.": "Esperando que el supervisor apruebe esta orden.",
+    "Order approved.": "Orden aprobada.",
+    "The order was returned to the mechanic.": "La orden volvió al mecánico.",
+    "This job already has recorded work time and cannot be removed.": "Este trabajo ya tiene tiempo registrado y no se puede quitar.",
+    "Returned by the supervisor": "Devuelta por el supervisor",
+    "Order :number (:plate) is waiting for approval.": "La orden :number (:plate) espera aprobación.",
+    "Order :number was approved.": "La orden :number fue aprobada.",
+    "Order :number was returned: :notes": "La orden :number fue devuelta: :notes",
+    "Service order waiting for approval": "Orden de servicio esperando aprobación",
+    "Service order reviewed": "Orden de servicio revisada",
+    "Approve finished service orders": "Aprobar órdenes de servicio terminadas",
+    "Edit or remove jobs and rates of service orders": "Editar o quitar trabajos y tarifas de las órdenes"
 }

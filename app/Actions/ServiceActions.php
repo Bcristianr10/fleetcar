@@ -16,6 +16,7 @@ use App\Enums\MeterTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
+use App\Enums\ReviewDecisionEnum;
 use App\Enums\TaskSessionEndEnum;
 use App\Enums\TaskStatusEnum;
 use App\Models\ServiceOrderTaskSession;
@@ -292,7 +293,7 @@ class ServiceActions
     }
 
     /** Cierre formal: programa las alertas de las piezas instaladas. */
-    public function close(ServiceOrder $order, Carbon $at, array $payload = []): void
+    public function close(ServiceOrder $order, Carbon $at, array $payload = [], ?User $user = null): void
     {
         $data = Validator::make($payload, ['delivered_to' => ['nullable', 'string', 'max:150']])->validate();
 
@@ -301,14 +302,40 @@ class ServiceActions
         $this->control->ensureEvidence($order);
         $this->control->ensureSignature($order);
         $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
+        $order->update(['status' => ServiceOrderStatusEnum::PendingApproval, 'delivered_to' => $data['delivered_to'] ?? null, 'submitted_at' => $at, 'submitted_by_id' => $user?->id]);
+
+        ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
+        $this->notifier->raise(AlertTypeEnum::OrderPendingApproval, $order, __('Order :number (:plate) is waiting for approval.', ['number' => $order->number, 'plate' => $order->serviceRequest->vehicle->plate]));
+    }
+
+    /** Visto bueno del supervisor: aquí se cierra la orden y se programan las alertas de lo instalado. */
+    public function approve(ServiceOrder $order, User $supervisor, Carbon $at, ?string $notes = null): void
+    {
+        $this->ensure($order->status === ServiceOrderStatusEnum::PendingApproval, __('The order status does not allow this action.'));
+
         $this->links->apply($order->serviceRequest);
-        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'delivered_to' => $data['delivered_to'] ?? null]);
+        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'approved_at' => $at, 'approved_by_id' => $supervisor->id]);
+        $order->reviews()->create(['user_id' => $supervisor->id, 'decision' => ReviewDecisionEnum::Approved, 'notes' => $notes, 'created_at' => $at]);
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
         $this->schedulePartAlerts($order, $lines, $at);
         $this->maintenance->complete($order, $at);
 
-        ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
+        ActivityLog::record($order, ActivityActionEnum::Approve, null, ['status' => $order->status->value]);
+        $this->notifier->raise(AlertTypeEnum::OrderReviewed, $order, __('Order :number was approved.', ['number' => $order->number]), $order->serviceRequest->mechanic);
+    }
+
+    /** La orden vuelve al mecánico, en pausa, para que corrija; esa espera no cuenta como tiempo de trabajo. */
+    public function returnForRework(ServiceOrder $order, User $supervisor, Carbon $at, string $notes): void
+    {
+        $this->ensure($order->status === ServiceOrderStatusEnum::PendingApproval, __('The order status does not allow this action.'));
+
+        $order->update(['status' => ServiceOrderStatusEnum::Paused, 'finished_at' => null, 'submitted_at' => null, 'submitted_by_id' => null]);
+        $order->pauses()->create(['reason' => __('Returned by the supervisor').': '.$notes, 'started_at' => $at]);
+        $order->reviews()->create(['user_id' => $supervisor->id, 'decision' => ReviewDecisionEnum::Returned, 'notes' => $notes, 'created_at' => $at]);
+
+        ActivityLog::record($order, ActivityActionEnum::Reject, null, ['status' => $order->status->value, 'notes' => $notes]);
+        $this->notifier->raise(AlertTypeEnum::OrderReviewed, $order, __('Order :number was returned: :notes', ['number' => $order->number, 'notes' => $notes]), $order->serviceRequest->mechanic);
     }
 
     /** Lo devuelto por completo no quedó instalado. */

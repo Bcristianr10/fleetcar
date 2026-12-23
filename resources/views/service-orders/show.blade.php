@@ -63,6 +63,35 @@
             </form>
         @endif
 
+        @if ($order->status === \App\Enums\ServiceOrderStatusEnum::PendingApproval)
+            @can(\App\Enums\PermissionsEnum::ApproveServiceOrders->value)
+                <form class="card bg-surface border border-warning rounded-4 mb-3" method="post" action="{{ route('service-orders.approve', $order) }}">
+                    @csrf
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold"><i class="fa-solid fa-clipboard-check me-1"></i>@lang('Pending approval')</h2>
+                        <label class="form-label" for="review-notes">@lang('Notes')</label>
+                        <textarea class="form-control mb-3" id="review-notes" name="notes" rows="2" maxlength="500"></textarea>
+                        <div class="d-grid d-sm-flex gap-2">
+                            <button type="submit" class="btn btn-success portal-icon-btn"><i class="fa-solid fa-check me-1"></i>@lang('Approve and close')</button>
+                            <button type="submit" class="btn btn-outline-danger portal-icon-btn" formaction="{{ route('service-orders.return', $order) }}"><i class="fa-solid fa-rotate-left me-1"></i>@lang('Return for rework')</button>
+                        </div>
+                        <div class="form-text">@lang('A note is required to return the order.')</div>
+                    </div>
+                </form>
+            @else
+                <div class="alert alert-warning">@lang('Waiting for the supervisor to approve this order.')</div>
+            @endcan
+        @endif
+
+        @foreach ($order->reviews as $review)
+            <div class="alert alert-{{ $review->decision === \App\Enums\ReviewDecisionEnum::Approved ? 'success' : 'warning' }}">
+                <strong>{{ $review->decision->label() }}</strong> · {{ $review->user->name }} · {{ $local($review->created_at) }}
+                @if ($review->notes)
+                    <div>{{ $review->notes }}</div>
+                @endif
+            </div>
+        @endforeach
+
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">
@@ -120,7 +149,7 @@
             <h2 class="h6 fw-semibold">@lang('Labor')</h2>
             <ul class="list-group mb-3">
                 @foreach ($order->labors as $labor)
-                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                    <li class="list-group-item bg-surface d-flex flex-wrap justify-content-between gap-2">
                         <span>
                             {{ $labor->jobType->jobCategory?->name }} · {{ $labor->jobType->name }}
                             <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $labor->status->label() }}</span>
@@ -133,6 +162,21 @@
                             @endforeach
                         </span>
                         <span class="text-nowrap">{{ $labor->applied_rate }}</span>
+                        @can(\App\Enums\PermissionsEnum::EditServiceOrderItems->value)
+                            @if ($order->status !== \App\Enums\ServiceOrderStatusEnum::Voided)
+                                <div class="w-100">
+                                    <form class="input-group input-group-sm" method="post" action="{{ route('service-orders.labors.update', $labor) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="applied_rate" value="{{ $labor->applied_rate }}" aria-label="@lang('Flat rate')" required>
+                                        <input type="text" class="form-control" name="note" maxlength="500" value="{{ $labor->note }}" aria-label="@lang('Notes')">
+                                        <button type="submit" class="btn btn-outline-primary portal-icon-btn" aria-label="@lang('Save')" title="@lang('Save')"><i class="fa-solid fa-floppy-disk"></i></button>
+                                        <button type="submit" class="btn btn-outline-danger portal-icon-btn" form="delete-labor-{{ $labor->id }}" aria-label="@lang('Delete')" title="@lang('Delete')"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                    <form id="delete-labor-{{ $labor->id }}" method="post" action="{{ route('service-orders.labors.destroy', $labor) }}">@csrf @method('DELETE')</form>
+                                </div>
+                            @endif
+                        @endcan
                     </li>
                 @endforeach
             </ul>

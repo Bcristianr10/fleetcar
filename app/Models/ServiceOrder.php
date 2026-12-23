@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount', 'submitted_at', 'submitted_by_id', 'approved_at', 'approved_by_id'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -31,6 +31,8 @@ class ServiceOrder extends Model
             'status' => ServiceOrderStatusEnum::class,
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
             'total_cost' => 'decimal:2',
             'estimated_minutes' => 'integer',
             'net_minutes' => 'integer',
@@ -151,6 +153,16 @@ class ServiceOrder extends Model
     public function voids(): HasMany
     {
         return $this->hasMany(ServiceOrderVoid::class, 'service_order_id');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ServiceOrderReview::class, 'service_order_id');
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_id');
     }
 
     public function customerParts(): HasMany

@@ -42,6 +42,8 @@ enum PermissionsEnum: string
     case ViewAssetLoans = 'view-asset-loans';
     case ManageAssetLoans = 'manage-asset-loans';
     case ApproveWarrantyWork = 'approve-warranty-work';
+    case ApproveServiceOrders = 'approve-service-orders';
+    case EditServiceOrderItems = 'edit-service-order-items';
     case RegisterPastServices = 'register-past-services';
     case ViewFinanceReport = 'view-finance-report';
     case ViewInventoryAnalytics = 'view-inventory-analytics';
@@ -88,6 +90,8 @@ enum PermissionsEnum: string
             self::ViewAssetLoans => __('View equipment loans'),
             self::ManageAssetLoans => __('Manage equipment loans'),
             self::ApproveWarrantyWork => __('Approve work under warranty'),
+            self::ApproveServiceOrders => __('Approve finished service orders'),
+            self::EditServiceOrderItems => __('Edit or remove jobs and rates of service orders'),
             self::RegisterPastServices => __('Register past services'),
             self::ViewFinanceReport => __('View finance report'),
             self::ViewInventoryAnalytics => __('View parts analytics'),

@@ -135,7 +135,7 @@ const openOrders = () => {
         } else if (type === 'finish_service') {
             Object.assign(order, { status: 'FINISHED', finished_at: at });
         } else if (type === 'close_service') {
-            orders.delete(order.uuid);
+            order.status = 'PENDING_APPROVAL';
         }
     });
 
@@ -244,7 +244,9 @@ const renderOrders = () => {
             $('<div class="fs-3 fw-semibold" role="timer">').append('<i class="fa-solid fa-stopwatch fa-sm me-2 text-body-secondary"></i>', document.createTextNode(elapsed(order))),
             $('<div class="small text-body-secondary mb-3">').text(`${texts.estimated.replace(':minutes', order.estimated_minutes ?? 0)} · ${progress(order)}`),
             taskList(order),
-            $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order), ...voidButtons(order)].map((action) => orderButton(order, ...action))),
+            order.status === 'PENDING_APPROVAL'
+                ? $('<div class="small text-body-secondary">').text(texts.awaitingSupervisor)
+                : $('<div class="d-flex flex-wrap gap-2">').append([...actions, ...controlButtons(order), ...voidButtons(order)].map((action) => orderButton(order, ...action))),
         )));
     }));
 };

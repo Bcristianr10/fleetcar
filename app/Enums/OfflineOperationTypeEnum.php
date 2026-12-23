@@ -50,7 +50,7 @@ enum OfflineOperationTypeEnum: string
             self::Material => __('Material'),
             self::Expense => __('External expense'),
             self::CustomerPart => __('Customer-supplied part'),
-            self::Close => __('Close order'),
+            self::Close => __('Send for approval'),
             self::Checklist => __('Checklist'),
             self::Evidence => __('Photo'),
             self::DeleteEvidence => __('Delete photo'),

@@ -162,7 +162,7 @@ class SyncOfflineOperation
     private function close(OfflineOperation $operation): void
     {
         $order = $this->order($operation);
-        $this->services->close($order, $operation->device_date, $operation->payload);
+        $this->services->close($order, $operation->device_date, $operation->payload, $operation->user);
         $this->recordRoadLocation($order, $operation, LocationActionEnum::Close);
     }
 

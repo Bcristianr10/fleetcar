@@ -64,7 +64,7 @@ class FieldControlActions
     /** Elimina una foto de la orden; si ya no existe (otro envío la quitó) no hay nada que hacer. */
     public function deleteEvidence(ServiceOrder $order, array $payload): void
     {
-        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
+        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::PendingApproval, ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
 
         $evidence = $order->evidences()->find($payload['evidence_id'] ?? null);
 

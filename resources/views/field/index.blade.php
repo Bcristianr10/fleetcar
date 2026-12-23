@@ -22,6 +22,7 @@
         'currentKm' => __('Current km'),
         'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
+        'awaitingSupervisor' => __('Waiting for the supervisor to approve this order.'),
         'needTasks' => __('Mark every task as done before finishing.'),
         'tasks' => __('Tasks'),
         'takeOver' => __('Take over'),

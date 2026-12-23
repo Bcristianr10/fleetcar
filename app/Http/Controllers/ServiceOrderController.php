@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ServiceActions;
 use App\Actions\VoidActions;
+use App\Models\ServiceOrderLabor;
 use App\Enums\ActivityActionEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\RolesEnum;
@@ -56,7 +58,7 @@ class ServiceOrderController extends Controller
 
         $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
             'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'labors.addedBy', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
-            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'customerParts.registeredBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
+            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'customerParts.registeredBy', 'reviews.user', 'approvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 
         $isOpen = ! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true);
 
@@ -127,6 +129,63 @@ class ServiceOrderController extends Controller
         });
 
         return back()->with('success', __('Saved successfully.'));
+    }
+
+    /** El supervisor da el visto bueno y la orden queda cerrada. */
+    public function approve(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
+    {
+        $data = $request->validate(['notes' => ['nullable', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
+
+        DB::transaction(fn () => $actions->approve($order, $request->user(), now(), $data['notes'] ?? null));
+
+        return back()->with('success', __('Order approved.'));
+    }
+
+    public function returnForRework(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
+    {
+        $data = $request->validate(['notes' => ['required', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
+
+        DB::transaction(fn () => $actions->returnForRework($order, $request->user(), now(), $data['notes']));
+
+        return back()->with('success', __('The order was returned to the mechanic.'));
+    }
+
+    /** Solo supervisor o administrador cambian la tarifa o el detalle de un trabajo ya iniciado. */
+    public function updateLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
+    {
+        $order = $labor->serviceOrder;
+        abort_if($order->status === ServiceOrderStatusEnum::Voided, 409);
+        $data = $request->validate(['applied_rate' => ['required', 'numeric', 'min:0', 'max:999999999999'], 'note' => ['nullable', 'string', 'max:500']], attributes: ['applied_rate' => __('Flat rate'), 'note' => __('Notes')]);
+
+        DB::transaction(function () use ($labor, $order, $data): void {
+            $old = $labor->only(['applied_rate', 'note']);
+            $rate = number_format((float) $data['applied_rate'], 2, '.', '');
+
+            $order->update(['total_cost' => bcadd($order->total_cost, bcsub($rate, $labor->applied_rate, 2), 2)]);
+            $labor->update(['applied_rate' => $rate, 'note' => $data['note'] ?? null]);
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, $labor->only(['applied_rate', 'note']));
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    public function destroyLabor(ServiceOrderLabor $labor): RedirectResponse
+    {
+        $order = $labor->serviceOrder;
+        abort_if($order->status === ServiceOrderStatusEnum::Voided, 409);
+
+        if ($labor->sessions()->exists()) {
+            return back()->withErrors(['labor' => __('This job already has recorded work time and cannot be removed.')]);
+        }
+
+        DB::transaction(function () use ($labor, $order): void {
+            $order->update(['total_cost' => bcsub($order->total_cost, $labor->applied_rate, 2)]);
+            ActivityLog::record($order, ActivityActionEnum::Update, $labor->only(['job_type_id', 'applied_rate']), ['removed_labor_id' => $labor->id]);
+            $labor->delete();
+        });
+
+        return back()->with('success', __('Deleted successfully.'));
     }
 
     public function rescueAmount(Request $request, ServiceOrder $order): RedirectResponse

@@ -64,7 +64,7 @@ class FieldController extends Controller
                     'uuid' => $order->uuid,
                     'vehicle_id' => $order->serviceRequest->vehicle_id,
                     'plate' => $order->serviceRequest->vehicle->plate,
-                    'status' => $order->finished_at ? 'FINISHED' : $order->status->value,
+                    'status' => $order->status === ServiceOrderStatusEnum::PendingApproval ? $order->status->value : ($order->finished_at ? 'FINISHED' : $order->status->value),
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
                     'site' => $order->site->value,
