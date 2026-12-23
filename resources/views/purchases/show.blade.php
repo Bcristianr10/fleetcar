@@ -59,9 +59,9 @@
                 @foreach ($order->goodsReceipts as $receipt)
                     <li class="list-group-item bg-surface d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <span>#{{ $receipt->id }} · {{ $receipt->received_at->timezone('America/Bogota')->format('d/m/Y H:i') }} · {{ $receipt->receivedBy->name }} @if ($receipt->reference) · {{ $receipt->reference }} @endif</span>
-                        @if ($receipt->file_url)
-                            <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('purchases.invoice', $receipt) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-invoice"></i>@lang('Invoice')</a>
-                        @endif
+                        @foreach ($receipt->attachments as $attachment)
+                            <a class="portal-icon-btn d-inline-flex align-items-center gap-1" href="{{ route('purchases.invoice', $attachment) }}" target="_blank" rel="noopener"><i class="fa-solid fa-file-invoice"></i>@lang('Invoice') {{ $loop->iteration }}</a>
+                        @endforeach
                         @can(\App\Enums\PermissionsEnum::ReceiveGoods->value)
                             <a class="btn btn-sm btn-outline-primary portal-icon-btn d-inline-flex align-items-center gap-2" href="{{ route('receipts.labels', $receipt) }}"><i class="fa-solid fa-qrcode"></i>@lang('QR labels')</a>
                         @endcan

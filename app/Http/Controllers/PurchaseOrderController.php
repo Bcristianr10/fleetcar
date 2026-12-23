@@ -73,7 +73,7 @@ class PurchaseOrderController extends Controller
 
     public function show(PurchaseOrder $purchase): View
     {
-        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'serviceOrder.serviceRequest.vehicle', 'purchaseOrderLines.vehicle', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy']);
+        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'serviceOrder.serviceRequest.vehicle', 'purchaseOrderLines.vehicle', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy', 'goodsReceipts.attachments']);
 
         return view('purchases.show', ['order' => $purchase]);
     }

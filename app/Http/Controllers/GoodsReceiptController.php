@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Actions\RegisterGoodsReceipt;
 use App\Enums\PartDestinationEnum;
 use App\Models\GoodsReceipt;
+use App\Models\GoodsReceiptAttachment;
+use Illuminate\Http\UploadedFile;
 use App\Models\Vehicle;
 use Closure;
 use Illuminate\Support\Facades\Storage;
@@ -34,11 +36,9 @@ class GoodsReceiptController extends Controller
         ]);
     }
 
-    public function invoice(GoodsReceipt $receipt): StreamedResponse
+    public function invoice(GoodsReceiptAttachment $attachment): StreamedResponse
     {
-        abort_if($receipt->file_url === null, 404);
-
-        return Storage::disk($receipt->disk)->response($receipt->file_url);
+        return Storage::disk($attachment->disk)->response($attachment->file_url);
     }
 
     public function store(Request $request, PurchaseOrder $purchase, RegisterGoodsReceipt $registerGoodsReceipt): RedirectResponse
@@ -48,7 +48,8 @@ class GoodsReceiptController extends Controller
         $data = $request->validate([
             'reference' => ['nullable', 'string', 'max:100'],
             'invoice_date' => ['nullable', 'date', 'before_or_equal:today'],
-            'invoice' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
+            'invoice' => ['nullable', 'array'],
+            'invoice.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
             'lines.*.destination_ref' => ['nullable', 'string', function (string $attribute, mixed $value, Closure $fail) use ($purchase): void {
                 if ($value !== PartDestinationEnum::Stock->value && ! Vehicle::whereKey($value)->where('company_id', $purchase->company_id)->exists()) {
                     $fail(__('That equipment does not belong to the selected company.'));
@@ -70,9 +71,11 @@ class GoodsReceiptController extends Controller
         $registerGoodsReceipt->handle($purchase, $lines, $request->user(), [
             'reference' => $data['reference'] ?? null,
             'invoice_date' => $data['invoice_date'] ?? null,
-            'file_url' => $request->file('invoice')?->store("receipts/{$purchase->id}", config('filesystems.uploads_disk')),
+        ], collect($request->file('invoice', []))->map(fn (UploadedFile $file): array => [
+            'file_url' => $file->store("receipts/{$purchase->id}", config('filesystems.uploads_disk')),
             'disk' => config('filesystems.uploads_disk'),
-        ]);
+            'original_name' => str($file->getClientOriginalName())->limit(200, '')->value(),
+        ])->all());
 
         return to_route('purchases.show', $purchase)->with('success', __('Receipt registered.'));
     }

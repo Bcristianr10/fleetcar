@@ -124,9 +124,10 @@ class PurchaseOrderActions
         ], $mechanic, [
             'reference' => $data['reference'] ?? null,
             'invoice_date' => today(),
-            'file_url' => isset($payload['image']) ? $control->storeImage("receipts/{$purchase->id}", $payload['image']) : null,
+        ], collect([...($payload['images'] ?? []), ...(isset($payload['image']) ? [$payload['image']] : [])])->map(fn (string $image): array => [
+            'file_url' => $control->storeImage("receipts/{$purchase->id}", $image),
             'disk' => config('filesystems.uploads_disk'),
-        ]);
+        ])->all());
     }
 
     private function ensureEmergency(ServiceOrder $serviceOrder, User $mechanic): void

@@ -20,10 +20,11 @@ class RegisterGoodsReceipt
      *
      * @param  array<int, array<string, mixed>>  $lines  indexadas por id de línea de la orden
      * @param  array<string, mixed>  $header  factura o contenedor de la recepción
+     * @param  list<array{file_url: string, disk: string, original_name?: ?string}>  $files  fotos o archivos de las facturas
      */
-    public function handle(PurchaseOrder $order, array $lines, User $user, array $header = []): GoodsReceipt
+    public function handle(PurchaseOrder $order, array $lines, User $user, array $header = [], array $files = []): GoodsReceipt
     {
-        return DB::transaction(function () use ($order, $lines, $user, $header): GoodsReceipt {
+        return DB::transaction(function () use ($order, $lines, $user, $header, $files): GoodsReceipt {
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
 
             throw_unless($order->isReceivable(), ValidationException::withMessages([
@@ -31,6 +32,7 @@ class RegisterGoodsReceipt
             ]));
 
             $receipt = $order->goodsReceipts()->create([...$header, 'received_by' => $user->id, 'received_at' => now()]);
+            $receipt->attachments()->createMany($files);
 
             foreach ($order->purchaseOrderLines as $line) {
                 $input = $lines[$line->id] ?? [];

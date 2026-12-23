@@ -134,7 +134,7 @@ class SyncOfflineOperation
         };
 
         // La imagen ya está en disco: no se duplica en la base.
-        $operation->payload = Arr::except($payload, 'image');
+        $operation->payload = Arr::except($payload, ['image', 'images']);
 
         // Las operaciones con kilometraje dejan además su lectura.
         if (! isset($payload['km']) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {

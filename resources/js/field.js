@@ -861,11 +861,10 @@ $('[data-purchase-form]').on('submit', async function (event) {
         return;
     }
 
-    const file = values.get('photo');
-    const image = file?.size ? await compress(file).catch(() => null) : null;
+    const images = (await Promise.all(values.getAll('photo').filter((file) => file?.size).map((file) => compress(file).catch(() => null)))).filter(Boolean);
 
     hideModal('#purchase-modal');
-    await queue('receive_purchase', { ...base, purchase_id: Number(values.get('purchase_id')), quantity: Number(values.get('received_quantity')), actual_unit_cost: Number(values.get('actual_unit_cost')), reference: values.get('reference') || null, ...(image ? { image } : {}) }, order.plate);
+    await queue('receive_purchase', { ...base, purchase_id: Number(values.get('purchase_id')), quantity: Number(values.get('received_quantity')), actual_unit_cost: Number(values.get('actual_unit_cost')), reference: values.get('reference') || null, ...(images.length ? { images } : {}) }, order.plate);
 });
 
 $('[data-void-form]').on('submit', async function (event) {

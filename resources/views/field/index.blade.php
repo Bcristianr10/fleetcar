@@ -272,8 +272,8 @@
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="actual-cost" name="actual_unit_cost" required>
                         <label class="form-label" for="purchase-reference">@lang('Invoice number')</label>
                         <input type="text" class="form-control mb-3" id="purchase-reference" name="reference" maxlength="100">
-                        <div class="form-label">@lang('Invoice photo')</div>
-                        <x-photo-field name="photo" />
+                        <div class="form-label">@lang('Invoice photos')</div>
+                        <x-photo-field name="photo" multiple />
                     </fieldset>
                 </div>
                 <div class="modal-footer d-grid">

@@ -31,7 +31,7 @@
                     </div>
                     <div class="col-12 col-md-4">
                         <label class="form-label" for="invoice">@lang('Invoice')</label>
-                        <input type="file" class="form-control" id="invoice" name="invoice" accept="image/jpeg,image/png,application/pdf">
+                        <input type="file" class="form-control" id="invoice" name="invoice[]" accept="image/jpeg,image/png,application/pdf" multiple>
                     </div>
                 </div>
             </div>
