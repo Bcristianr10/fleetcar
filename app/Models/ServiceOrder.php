@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount'])]
@@ -50,6 +51,12 @@ class ServiceOrder extends Model
     public function serviceRequest(): BelongsTo
     {
         return $this->belongsTo(ServiceRequest::class, 'service_request_id');
+    }
+
+    /** Mecánicos que atienden la orden, a la vez o por turnos; el principal siempre está incluido. */
+    public function assignedMechanics(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'service_order_mechanics', 'service_order_id', 'user_id')->withPivot(['assigned_by_id', 'assigned_at']);
     }
 
     public function company(): BelongsTo

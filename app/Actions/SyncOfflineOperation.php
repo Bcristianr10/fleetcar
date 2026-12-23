@@ -187,7 +187,8 @@ class SyncOfflineOperation
     {
         $order = ServiceOrder::query()->lockForUpdate()
             ->where('uuid', $operation->payload['order_uuid'] ?? null)
-            ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $operation->user_id))
+            ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $operation->user_id))
+                ->orWhereHas('assignedMechanics', fn ($query) => $query->whereKey($operation->user_id)))
             ->first();
 
         return $order ?? throw ValidationException::withMessages(['operation' => __('The service order was not found.')]);

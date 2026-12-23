@@ -58,7 +58,8 @@ class FieldController extends Controller
             'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
-                ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                    ->orWhereHas('assignedMechanics', fn ($query) => $query->whereKey($request->user()->id)))
                 ->get()->map(fn (ServiceOrder $order): array => [
                     'uuid' => $order->uuid,
                     'vehicle_id' => $order->serviceRequest->vehicle_id,

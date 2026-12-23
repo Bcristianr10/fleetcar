@@ -78,7 +78,22 @@
                             <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
                         </div>
                     </form>
-                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.void', $order) }}">
+                    <form class="col-12" method="post" action="{{ route('service-orders.mechanics', $order) }}">
+                        @csrf
+                        <span class="form-label d-block">@lang('Assigned mechanics')</span>
+                        <div class="row g-2 mb-2">
+                            @foreach ($mechanics as $id => $name)
+                                <div class="col-12 col-sm-6 col-lg-4">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="mechanic-{{ $id }}" name="mechanic_ids[]" value="{{ $id }}" @checked($order->assignedMechanics->contains('id', $id)) @disabled($id === $order->serviceRequest->mechanic_id)>
+                                        <label class="form-check-label" for="mechanic-{{ $id }}">{{ $name }}</label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
+                    </form>
+&
                         @csrf
                         <label class="form-label" for="void-reason">@lang('Void order')</label>
                         <div class="input-group">

@@ -87,6 +87,7 @@ class ServiceActions
             'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
             'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
         ]);
+        $order->assignedMechanics()->attach($mechanic->id, ['assigned_by_id' => $mechanic->id, 'assigned_at' => $at]);
         $order->labors()->createMany($jobTypes->map(fn (JobType $jobType): array => ['job_type_id' => $jobType->id, 'applied_rate' => $jobType->flat_rate])->all());
 
         ActivityLog::record($order, ActivityActionEnum::Create);

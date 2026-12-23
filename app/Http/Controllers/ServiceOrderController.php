@@ -54,7 +54,7 @@ class ServiceOrderController extends Controller
     {
         $this->authorizeOrder($request, $order);
 
-        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
+        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
             'labors.jobType', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
             'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 
@@ -102,8 +102,28 @@ class ServiceOrderController extends Controller
         DB::transaction(function () use ($order, $data): void {
             $old = ['mechanic_id' => $order->serviceRequest->mechanic_id];
             $order->serviceRequest->update($data);
+            $order->assignedMechanics()->syncWithoutDetaching([$data['mechanic_id'] => ['assigned_by_id' => $request->user()->id, 'assigned_at' => now()]]);
 
             ActivityLog::record($order, ActivityActionEnum::Update, $old, $data);
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    /** Varios mecánicos pueden atender la orden; el principal no se puede retirar. */
+    public function assignMechanics(Request $request, ServiceOrder $order): RedirectResponse
+    {
+        abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
+        $data = $request->validate(['mechanic_ids' => ['nullable', 'array'], 'mechanic_ids.*' => ['integer', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_ids' => __('Mechanics')]);
+
+        DB::transaction(function () use ($request, $order, $data): void {
+            $old = ['mechanic_ids' => $order->assignedMechanics()->pluck('users.id')->all()];
+            $ids = collect($data['mechanic_ids'] ?? [])->push($order->serviceRequest->mechanic_id)->unique();
+            $existing = $old['mechanic_ids'];
+
+            $order->assignedMechanics()->sync($ids->mapWithKeys(fn (int $id): array => [$id => in_array($id, $existing, true) ? [] : ['assigned_by_id' => $request->user()->id, 'assigned_at' => now()]])->all());
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, ['mechanic_ids' => $ids->values()->all()]);
         });
 
         return back()->with('success', __('Saved successfully.'));

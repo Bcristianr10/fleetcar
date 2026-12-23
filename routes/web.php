@@ -167,6 +167,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('service-orders/invoice/{expense}', 'invoice')->name('service-orders.invoice');
         Route::middleware('can:'.PermissionsEnum::ManageServiceOrders->value)->group(function (): void {
             Route::post('service-orders/{order}/reassign', 'reassign')->name('service-orders.reassign');
+            Route::post('service-orders/{order}/mechanics', 'assignMechanics')->name('service-orders.mechanics');
             Route::post('service-orders/{order}/void', 'void')->name('service-orders.void');
             Route::put('service-orders/{order}/rescue-amount', 'rescueAmount')->name('service-orders.rescue-amount');
         });
