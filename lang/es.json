@@ -1067,5 +1067,10 @@
     "The task was not found.": "No se encontró la tarea.",
     "Mark every task as done before finishing.": "Marca todas las tareas como hechas antes de terminar.",
     "Added during the work": "Agregada durante el trabajo",
-    "Time by mechanic": "Tiempo por mecánico"
+    "Time by mechanic": "Tiempo por mecánico",
+    "Customer-supplied part": "Repuesto del cliente",
+    "Customer-supplied parts": "Repuestos del cliente",
+    "Not billed": "No se cobra",
+    "From the customer": "Del cliente",
+    "Brought by the customer: it is not taken from the inventory and is not billed.": "Lo trae el cliente: no sale del inventario y no se cobra."
 }

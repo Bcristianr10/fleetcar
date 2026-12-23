@@ -55,7 +55,7 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user'])
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'customerParts'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
                 ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
@@ -110,6 +110,7 @@ class FieldController extends Controller
                         'quantity' => $purchase->purchaseOrderLines->first()?->ordered_quantity,
                         'estimated_cost' => $purchase->purchaseOrderLines->first()?->estimated_cost,
                     ]),
+                    'customer_parts' => $order->customerParts->map(fn ($part): array => ['id' => $part->id, 'description' => $part->description, 'quantity' => $part->quantity, 'unit' => $part->unit]),
                     'expenses' => $order->externalExpenses->map(fn ($expense): array => [
                         'id' => $expense->id,
                         'description' => $expense->description,

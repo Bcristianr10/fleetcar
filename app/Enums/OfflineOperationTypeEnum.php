@@ -20,6 +20,7 @@ enum OfflineOperationTypeEnum: string
     case TaskAdd = 'add_task';
     case Material = 'issue_material';
     case Expense = 'external_expense';
+    case CustomerPart = 'customer_part';
     case Close = 'close_service';
     case Checklist = 'checklist';
     case Evidence = 'evidence';
@@ -48,6 +49,7 @@ enum OfflineOperationTypeEnum: string
             self::TaskAdd => __('Add job'),
             self::Material => __('Material'),
             self::Expense => __('External expense'),
+            self::CustomerPart => __('Customer-supplied part'),
             self::Close => __('Close order'),
             self::Checklist => __('Checklist'),
             self::Evidence => __('Photo'),

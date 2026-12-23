@@ -125,6 +125,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::TaskAdd => $this->tasks->add($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::CustomerPart => $this->services->registerCustomerPart($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Close => $this->close($operation),
             OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),

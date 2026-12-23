@@ -178,6 +178,18 @@
             </ul>
         @endif
 
+        @if ($order->customerParts->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Customer-supplied parts')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->customerParts as $part)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>{{ $part->description }} <span class="d-block small text-body-secondary">{{ $part->registeredBy->name }} · {{ $local($part->registered_at) }}</span></span>
+                        <span class="text-end text-nowrap">{{ (float) $part->quantity }} {{ $part->unit }}<span class="d-block small text-body-secondary">@lang('Not billed')</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
         @if ($order->materialReturns->isNotEmpty())
             <h2 class="h6 fw-semibold">@lang('Returned material')</h2>
             <ul class="list-group mb-3">

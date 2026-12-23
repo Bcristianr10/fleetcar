@@ -370,6 +370,7 @@
                     <div class="btn-group w-100 mb-3" role="group" aria-label="@lang('Material')">
                         <button type="button" class="btn btn-primary portal-icon-btn" data-material-mode="stock"><i class="fa-solid fa-boxes-stacked me-1"></i>@lang('From inventory')</button>
                         <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="external"><i class="fa-solid fa-receipt me-1"></i>@lang('Outside inventory')</button>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="customer"><i class="fa-solid fa-hand-holding me-1"></i>@lang('From the customer')</button>
                     </div>
                     <fieldset data-stock-fields class="border-0 p-0 m-0">
                         <label class="form-label" for="batch">@lang('Batch')</label>
@@ -398,6 +399,21 @@
                         <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
                         <div class="form-label">@lang('Invoice photo')</div>
                         <x-photo-field name="photo" class="mb-3" />
+                    </fieldset>
+                    <fieldset data-customer-fields class="border-0 p-0 m-0 d-none" disabled>
+                        <div class="alert alert-info py-2 small">@lang('Brought by the customer: it is not taken from the inventory and is not billed.')</div>
+                        <label class="form-label" for="part-description">@lang('Description')</label>
+                        <input type="text" class="form-control mb-3" id="part-description" name="part_description" maxlength="150" required>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label" for="part-quantity">@lang('Quantity')</label>
+                                <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control" id="part-quantity" name="part_quantity" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="part-unit">@lang('Unit')</label>
+                                <input type="text" class="form-control" id="part-unit" name="part_unit" maxlength="20">
+                            </div>
+                        </div>
                     </fieldset>
                     <button type="submit" class="btn btn-primary portal-icon-btn w-100 mb-4"><i class="fa-solid fa-plus me-1"></i>@lang('Add')</button>
                     <div class="d-none" data-material-lines>

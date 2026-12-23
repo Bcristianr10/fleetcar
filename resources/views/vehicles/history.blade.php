@@ -34,6 +34,9 @@
                             {{ $vehicle->formatMeter($serviceRequest->mileage) }} · {{ $serviceRequest->mechanic->name }} · {{ \App\Models\SystemSetting::money($order ? $order->total_cost : $serviceRequest->externalService?->cost) }}
                         </div>
                         <div class="small">{{ $order ? $order->labors->pluck('jobType.name')->implode(', ') : $serviceRequest->externalService?->agency }}</div>
+                        @if ($order?->customerParts->isNotEmpty())
+                            <div class="small text-body-secondary">@lang('Customer-supplied parts'): {{ $order->customerParts->map(fn ($part): string => $part->description.' ('.(float) $part->quantity.' '.$part->unit.')')->implode(', ') }}</div>
+                        @endif
                     </li>
                 @endforeach
             </ul>

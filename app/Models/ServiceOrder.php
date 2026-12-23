@@ -153,6 +153,11 @@ class ServiceOrder extends Model
         return $this->hasMany(ServiceOrderVoid::class, 'service_order_id');
     }
 
+    public function customerParts(): HasMany
+    {
+        return $this->hasMany(ServiceOrderCustomerPart::class, 'service_order_id');
+    }
+
     public function externalExpenses(): HasMany
     {
         return $this->hasMany(ServiceOrderExternalExpense::class, 'service_order_id');

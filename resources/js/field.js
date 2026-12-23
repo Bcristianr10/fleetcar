@@ -68,11 +68,11 @@ const isUnderWarranty = (vehicle, km) => {
 
 // Órdenes abiertas: lo descargado más lo que aún no se ha enviado.
 const openOrders = () => {
-    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], tasks: (order.tasks ?? []).map((task) => ({ ...task, others: [...(task.others ?? [])] })), photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], evidence_types: [...(order.evidence_types ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
+    const orders = new Map((snapshot?.orders ?? []).map((order) => [order.uuid, { ...order, pauses: order.pauses.map((pause) => ({ ...pause })), checklists: [...(order.checklists ?? [])], signatures: [...(order.signatures ?? [])], tasks: (order.tasks ?? []).map((task) => ({ ...task, others: [...(task.others ?? [])] })), customer_parts: [...(order.customer_parts ?? [])], photos: order.photos ?? 0, evidences: [...(order.evidences ?? [])], evidence_types: [...(order.evidence_types ?? [])], lines: (order.lines ?? []).map((line) => ({ ...line, quantity: Number(line.quantity) })), expenses: (order.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })) }]));
 
     operations.filter((operation) => operation.status === 'PENDING').forEach(({ uuid, type, payload, label, device_date: at }) => {
         if (type === 'create_service') {
-            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], tasks: (payload.job_type_ids ?? []).map((id) => snapshot?.job_types.find((job) => job.id === id)).filter(Boolean).map((job) => ({ id: `new-${job.id}`, name: job.name, category: job.job_category?.name, status: 'PENDING', mine: false, others: [], pending: true })), photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
+            orders.set(uuid, { uuid, vehicle_id: payload.vehicle_id, plate: label, workshop_id: payload.workshop_id, site: payload.site, evidence_types: [], company_id: snapshot?.vehicles.find((vehicle) => vehicle.id === payload.vehicle_id)?.company_id, status: 'OPEN', started_at: null, pauses: [], checklists: [], signatures: [], customer_parts: [], tasks: (payload.job_type_ids ?? []).map((id) => snapshot?.job_types.find((job) => job.id === id)).filter(Boolean).map((job) => ({ id: `new-${job.id}`, name: job.name, category: job.job_category?.name, status: 'PENDING', mine: false, others: [], pending: true })), photos: 0, evidences: [], lines: [], expenses: [], estimated_minutes: (snapshot?.job_types ?? [])
                 .filter((job) => (payload.job_type_ids ?? []).includes(job.id)).reduce((total, job) => total + (job.estimated_duration_minutes ?? 0), 0) });
         }
 
@@ -111,6 +111,8 @@ const openOrders = () => {
             const stock = snapshot?.stock?.find((item) => item.batch_id === payload.batch_id);
 
             order.lines.push({ id: `pending-${uuid}`, pending: true, item: stock?.item ?? `#${payload.batch_id}`, batch_id: payload.batch_id, unit: stock?.unit ?? '', quantity: payload.quantity });
+        } else if (type === 'customer_part') {
+            order.customer_parts.push({ id: `pending-${uuid}`, pending: true, description: payload.part_description, quantity: payload.part_quantity, unit: payload.part_unit });
         } else if (type === 'external_expense') {
             order.expenses.push({ id: `pending-${uuid}`, pending: true, description: payload.description, amount: payload.amount, status: 'PENDING_SYNC' });
         } else if (type === 'return_material') {
@@ -1046,8 +1048,14 @@ refreshMaterial = (order) => {
     const expenseStatus = { PENDING: texts.awaitingApproval, REJECTED: texts.rejected };
     const row = () => $('<div class="list-group-item bg-surface d-flex align-items-center gap-2 py-2">');
 
-    form.find('[data-material-lines]').toggleClass('d-none', !lines.length && !expenses.length);
-    form.find('[data-material-lines-list]').empty().append(expenses.map((expense) => row().append(
+    const customerParts = order.customer_parts ?? [];
+
+    form.find('[data-material-lines]').toggleClass('d-none', !lines.length && !expenses.length && !customerParts.length);
+    form.find('[data-material-lines-list]').empty().append(customerParts.map((part) => row().append(
+        $('<i class="fa-solid fa-hand-holding text-body-secondary" aria-hidden="true"></i>'),
+        $('<div class="me-auto small">').text(`${part.description} · ${Number(part.quantity)} ${part.unit ?? ''}`.trim()),
+        part.pending ? $('<span class="text-body-secondary px-2" role="img">').attr({ title: texts.pending, 'aria-label': texts.pending }).append('<i class="fa-solid fa-clock"></i>') : null,
+    )), expenses.map((expense) => row().append(
         $('<i class="fa-solid fa-receipt text-body-secondary" aria-hidden="true"></i>'),
         $('<div class="me-auto small">').text(`${expense.description} · ${config.currency} ${expense.amount.toLocaleString(config.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
         expense.pending
@@ -1065,11 +1073,9 @@ refreshMaterial = (order) => {
 
 // Material del inventario o compra fuera de inventario (gasto externo) en el mismo modal.
 const setMaterialMode = (mode) => {
-    const external = mode === 'external';
     const form = $('[data-material-form]');
 
-    form.find('[data-stock-fields]').prop('disabled', external).toggleClass('d-none', external);
-    form.find('[data-external-fields]').prop('disabled', !external).toggleClass('d-none', !external);
+    ['stock', 'external', 'customer'].forEach((name) => form.find(`[data-${name}-fields]`).prop('disabled', mode !== name).toggleClass('d-none', mode !== name));
     form.find('[data-material-mode]').each(function () {
         const active = this.dataset.materialMode === mode;
 
@@ -1091,6 +1097,7 @@ $('[data-order-form]').on('submit', async function (event) {
     const { photo, ...values } = Object.fromEntries(new FormData(this));
     const order = openOrders().find((item) => item.uuid === values.order_uuid);
     const isMaterial = !$(this).find('[data-stock-fields]').prop('disabled');
+    const isCustomer = !$(this).find('[data-customer-fields]').prop('disabled');
     const payload = { ...values, vehicle_id: order.vehicle_id };
 
     if (photo?.size) {
@@ -1103,20 +1110,22 @@ $('[data-order-form]').on('submit', async function (event) {
         }
     }
 
-    if (isMaterial) {
+    if (isCustomer) {
+        payload.part_quantity = Number(values.part_quantity);
+    } else if (isMaterial) {
         Object.assign(payload, { batch_id: Number(values.batch_id), quantity: Number(values.quantity) });
     } else {
         payload.amount = Number(values.amount);
     }
 
     // Se queda abierto para ver el listado actualizado.
-    $(this).find(isMaterial ? '[name="quantity"], [name="position"]' : '[data-external-fields] input:not([type="file"]), [data-external-fields] textarea').val('');
+    $(this).find(isCustomer ? '[data-customer-fields] input' : (isMaterial ? '[name="quantity"], [name="position"]' : '[data-external-fields] input:not([type="file"]), [data-external-fields] textarea')).val('');
 
-    if (!isMaterial) {
+    if (!isMaterial && !isCustomer) {
         resetPhotoFields(this);
     }
 
-    await queue(isMaterial ? 'issue_material' : 'external_expense', payload, order.plate);
+    await queue(isCustomer ? 'customer_part' : (isMaterial ? 'issue_material' : 'external_expense'), payload, order.plate);
 });
 
 $('[data-finish-form]').on('submit', async function (event) {

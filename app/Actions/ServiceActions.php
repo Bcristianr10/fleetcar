@@ -241,6 +241,25 @@ class ServiceActions
         $order->update(['total_cost' => bcadd($order->total_cost, bcmul($quantity, $unitCost, 5), 2)]);
     }
 
+    /** Insumo que trae el cliente: no descuenta stock ni suma al costo; solo queda en el historial del equipo. */
+    public function registerCustomerPart(ServiceOrder $order, User $mechanic, Carbon $at, array $payload): void
+    {
+        $this->ensureWorkable($order);
+        $data = Validator::make($payload, [
+            'part_description' => ['required', 'string', 'max:150'],
+            'part_quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'part_unit' => ['nullable', 'string', 'max:20'],
+        ])->validate();
+
+        $order->customerParts()->create([
+            'description' => $data['part_description'],
+            'quantity' => number_format((float) $data['part_quantity'], 3, '.', ''),
+            'unit' => $data['part_unit'] ?? null,
+            'registered_by_id' => $mechanic->id,
+            'registered_at' => $at,
+        ]);
+    }
+
     /** Gasto de terceros: queda pendiente y no suma hasta que se apruebe. */
     public function registerExpense(ServiceOrder $order, User $mechanic, Carbon $at, array $payload): void
     {
