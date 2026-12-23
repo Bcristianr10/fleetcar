@@ -64,7 +64,7 @@
                                         @elseif ($section === \App\Enums\PortalSectionEnum::ItemCategories)
                                             {{ $record->margin_percent === null ? __('Global value') : (float) $record->margin_percent.'%' }}@unless ($record->active) · @lang('Inactive')@endunless
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
-                                            {{ \App\Models\SystemSetting::money($record->flat_rate) }}
+                                            {{ $record->jobCategory->name }} · {{ \App\Models\SystemSetting::money($record->flat_rate) }}
                                         @else
                                             <span class="badge rounded-pill {{ $record->active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
                                                 <i class="fa-solid {{ $record->active ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->active ? __('Active') : __('Inactive') }}

@@ -121,7 +121,7 @@ class FieldController extends Controller
                     'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
-            'job_types' => JobType::orderBy('name')->get(),
+            'job_types' => JobType::with('jobCategory:id,name')->orderBy('name')->get(),
             // Solo para quien puede pedir compras de emergencia.
             'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
             'items' => $canBuy ? Item::orderBy('name')->get(['id', 'name', 'unit']) : [],

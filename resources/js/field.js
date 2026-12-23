@@ -566,10 +566,15 @@ app.on('click', '[data-service]', function () {
     form.find('[name="workshop_id"]').empty().append(snapshot.workshops
         .filter((workshop) => workshop.company_ids.includes(vehicle.company_id))
         .map((workshop) => $('<option>').val(workshop.id).text(workshop.name)));
-    form.find('[data-jobs]').empty().append(snapshot.job_types.map((job) => $('<label class="list-group-item bg-surface d-flex align-items-center gap-2 py-3">').append(
-        $('<input type="checkbox" class="form-check-input m-0" name="job_type_ids">').val(job.id),
-        $('<span>').text(job.name),
-    )));
+    const jobsByCategory = Map.groupBy(snapshot.job_types, (job) => job.job_category?.name ?? '');
+
+    form.find('[data-jobs]').empty().append([...jobsByCategory].sort(([a], [b]) => a.localeCompare(b)).flatMap(([category, jobs]) => [
+        $('<div class="list-group-item bg-body-secondary small fw-semibold text-uppercase">').text(category),
+        ...jobs.map((job) => $('<label class="list-group-item bg-surface d-flex align-items-center gap-2 py-3">').append(
+            $('<input type="checkbox" class="form-check-input m-0" name="job_type_ids">').val(job.id),
+            $('<span>').text(job.name),
+        )),
+    ]));
     form.find(warrantyWork(vehicle) === 'APPROVED' ? '#route-internal' : '#route-agency').prop('checked', true);
     fillTypes(vehicle);
     toggleBranch();

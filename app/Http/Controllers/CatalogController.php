@@ -24,6 +24,7 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\SystemSetting;
 use App\Models\LoanType;
+use App\Models\JobCategory;
 use App\Models\JobType;
 use App\Models\Supplier;
 use App\Models\User;
@@ -54,7 +55,7 @@ class CatalogController extends Controller
             'section' => $section,
             'records' => $section === PortalSectionEnum::Vehicles
                 ? Vehicle::with(['engineType', 'mountedOn', 'mountedUnit'])->ofCategory($request->query('category'))->orderBy('plate')->get()
-                : $model::query()->orderBy('name')->get(),
+                : $model::query()->when($section === PortalSectionEnum::JobTypes, fn ($query) => $query->with('jobCategory'))->orderBy('name')->get(),
             // Vehículos con una orden sin cerrar.
             'openOrders' => $section === PortalSectionEnum::Vehicles
                 ? ServiceRequest::whereHas('serviceOrder', fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))->pluck('vehicle_id')->flip()
@@ -204,6 +205,7 @@ class CatalogController extends Controller
             PortalSectionEnum::Companies => Company::class,
             PortalSectionEnum::Workshops => Workshop::class,
             PortalSectionEnum::Vehicles => Vehicle::class,
+            PortalSectionEnum::JobCategories => JobCategory::class,
             PortalSectionEnum::JobTypes => JobType::class,
             PortalSectionEnum::EngineTypes => EngineType::class,
             PortalSectionEnum::LoanTypes => LoanType::class,
@@ -291,7 +293,12 @@ class CatalogController extends Controller
                 'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('engine_types', 'name')->ignore($record->getKey())]),
                 'active' => $active,
             ],
+            PortalSectionEnum::JobCategories => [
+                'name' => $field(__('Name'), 'text', ['required', 'string', 'max:60', Rule::unique('job_categories', 'name')->ignore($record->getKey())]),
+                'active' => $active,
+            ],
             PortalSectionEnum::JobTypes => [
+                'job_category_id' => $field(__('Category'), 'select', ['required', 'exists:job_categories,id'], JobCategory::where('active', true)->orWhere('id', $record->job_category_id)->orderBy('name')->pluck('name', 'id')->all()),
                 'name' => $name,
                 'flat_rate' => $field(__('Flat rate'), 'money', ['required', 'decimal:0,2', 'min:0', 'max:999999999999']),
                 'estimated_duration_minutes' => $integer(__('Estimated duration (minutes)')),

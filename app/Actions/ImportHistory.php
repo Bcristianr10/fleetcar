@@ -11,6 +11,7 @@ use App\Enums\ServiceRequestTypeEnum;
 use App\Models\Company;
 use App\Models\EngineType;
 use App\Models\HistoricalPartUsage;
+use App\Models\JobCategory;
 use App\Models\Item;
 use App\Models\JobType;
 use App\Models\MaintenancePlan;
@@ -83,7 +84,7 @@ class ImportHistory
             $this->workshop = Workshop::firstOrCreate(['name' => 'Truck Park'], ['radius_meters' => 200, 'tolerance_meters' => 50, 'requires_location' => false]);
             $user->workshops()->syncWithoutDetaching([$this->workshop->id]);
 
-            $job = fn (string $name): JobType => JobType::firstOrCreate(['name' => $name], ['flat_rate' => 0]);
+            $job = fn (string $name): JobType => JobType::firstOrCreate(['name' => $name], ['flat_rate' => 0, 'job_category_id' => JobCategory::general()->id]);
             $service = $job(self::PREVENTIVE_SERVICE);
             $preventive = $job('Trabajo preventivo');
             $corrective = $job('Reparación correctiva');
