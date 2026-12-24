@@ -60,6 +60,21 @@ class FieldController extends Controller
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
+            // Solo lectura: lo que el resto del taller tiene abierto y quién lo inició.
+            'workshop_orders' => ServiceOrder::with(['serviceRequest.vehicle', 'serviceRequest.mechanic:id,name', 'assignedMechanics:id,name'])
+                ->whereIn('workshop_id', $workshops->pluck('id'))
+                ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
+                ->whereDoesntHave('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                ->whereDoesntHave('assignedMechanics', fn ($query) => $query->whereKey($request->user()->id))
+                ->latest('id')->limit(100)->get()->map(fn (ServiceOrder $order): array => [
+                    'id' => $order->id,
+                    'plate' => $order->serviceRequest->vehicle->plate,
+                    'status' => $order->finished_at && $order->status !== ServiceOrderStatusEnum::PendingApproval ? 'FINISHED' : $order->status->value,
+                    'started_by' => $order->serviceRequest->mechanic->name,
+                    'team' => $order->assignedMechanics->pluck('name')->reject(fn (string $name): bool => $name === $order->serviceRequest->mechanic->name)->values(),
+                    'started_at' => ($order->started_at ?? $order->created_at)?->toIso8601String(),
+                    'workshop_id' => $order->workshop_id,
+                ]),
             'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'customerParts', 'labors.jobType.items', 'assignedMechanics:id'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])

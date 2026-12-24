@@ -275,9 +275,26 @@ const renderConflicts = () => {
     )));
 };
 
+// Órdenes activas del resto del taller: solo para consultar.
+const renderWorkshopOrders = () => {
+    const rows = snapshot?.workshop_orders ?? [];
+
+    $('[data-workshop-section]').toggleClass('d-none', !rows.length);
+    $('[data-workshop-orders]').empty().append(rows.map((row) => $('<li class="list-group-item bg-surface d-flex justify-content-between align-items-start gap-2">').append(
+        $('<div class="small">').append(
+            $('<div class="fw-semibold">').text(row.plate),
+            $('<div class="text-body-secondary">').text(texts.startedBy.replace(':name', row.started_by)),
+            row.team.length ? $('<div class="text-body-secondary">').text(texts.withTeam.replace(':names', row.team.join(', '))) : null,
+            $('<div class="text-body-secondary">').text(formatDate(row.started_at)),
+        ),
+        $('<span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">').text(texts.orderStatuses[row.status] ?? row.status),
+    )));
+};
+
 const render = () => {
     renderConflicts();
     renderOrders();
+    renderWorkshopOrders();
 
     if ($('#material-modal').hasClass('show')) {
         const order = openOrders().find((item) => item.uuid === $('[data-material-form] [name="order_uuid"]').val());

@@ -30,6 +30,8 @@
         'tasks' => __('Tasks'),
         'takeOver' => __('Take over'),
         'inUseBy' => __('In use by :names'),
+        'startedBy' => __('Started by :name'),
+        'withTeam' => __('With :names'),
         'taskDone' => __('Done'),
         'doneBy' => __('Done by :name'),
         'selectMechanic' => __('Select mechanic'),
@@ -121,6 +123,11 @@
         <section data-order-section class="d-none">
             <h2 class="h6 fw-semibold">@lang('Open orders')</h2>
             <div class="row g-2" data-orders></div>
+        </section>
+
+        <section data-workshop-section class="d-none mt-3">
+            <h2 class="h6 fw-semibold">@lang('Active orders in the workshop')</h2>
+            <ul class="list-group" data-workshop-orders></ul>
         </section>
     </div>
 
