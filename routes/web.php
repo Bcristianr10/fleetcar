@@ -171,6 +171,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('service-orders/invoice/{expense}', 'invoice')->name('service-orders.invoice');
         Route::middleware('can:'.PermissionsEnum::ApproveServiceOrders->value)->group(function (): void {
             Route::post('service-orders/{order}/approve', 'approve')->name('service-orders.approve');
+            Route::post('takeover-requests/{takeover}', 'resolveTakeover')->name('service-orders.takeover');
             Route::post('service-orders/{order}/return', 'returnForRework')->name('service-orders.return');
         });
         Route::middleware('can:'.PermissionsEnum::EditServiceOrderItems->value)->group(function (): void {

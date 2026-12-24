@@ -28,6 +28,26 @@
             </dl>
         </div>
 
+        @can(\App\Enums\PermissionsEnum::ApproveServiceOrders->value)
+            @foreach ($order->takeoverRequests->where('status', \App\Enums\ApprovalStatusEnum::Pending) as $takeover)
+                <form method="post" action="{{ route('service-orders.takeover', $takeover) }}" class="card bg-surface border border-warning rounded-4 mb-3">
+                    @csrf
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold"><i class="fa-solid fa-user-plus me-1"></i>@lang(':user asks to join this order.', ['user' => $takeover->user->name])</h2>
+                        @if ($takeover->note)
+                            <p class="small text-body-secondary">{{ $takeover->note }}</p>
+                        @endif
+                        <label class="form-label" for="takeover-note-{{ $takeover->id }}">@lang('Notes')</label>
+                        <input type="text" class="form-control mb-3" id="takeover-note-{{ $takeover->id }}" name="resolution_note" maxlength="500">
+                        <div class="d-grid d-sm-flex gap-2">
+                            <button type="submit" name="decision" value="approve" class="btn btn-success portal-icon-btn"><i class="fa-solid fa-check me-1"></i>@lang('Approve')</button>
+                            <button type="submit" name="decision" value="reject" class="btn btn-outline-danger portal-icon-btn"><i class="fa-solid fa-xmark me-1"></i>@lang('Reject')</button>
+                        </div>
+                    </div>
+                </form>
+            @endforeach
+        @endcan
+
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">

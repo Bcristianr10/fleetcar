@@ -278,6 +278,7 @@ const renderConflicts = () => {
 // Órdenes activas del resto del taller: solo para consultar.
 const renderWorkshopOrders = () => {
     const rows = snapshot?.workshop_orders ?? [];
+    const waiting = new Set(operations.filter((operation) => operation.status === 'PENDING' && operation.type === 'request_takeover').map((operation) => operation.payload.order_id));
 
     $('[data-workshop-section]').toggleClass('d-none', !rows.length);
     $('[data-workshop-orders]').empty().append(rows.map((row) => $('<li class="list-group-item bg-surface d-flex justify-content-between align-items-start gap-2">').append(
@@ -287,9 +288,19 @@ const renderWorkshopOrders = () => {
             row.team.length ? $('<div class="text-body-secondary">').text(texts.withTeam.replace(':names', row.team.join(', '))) : null,
             $('<div class="text-body-secondary">').text(formatDate(row.started_at)),
         ),
-        $('<span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">').text(texts.orderStatuses[row.status] ?? row.status),
+        $('<div class="d-flex flex-column align-items-end gap-2">').append(
+            $('<span class="badge rounded-pill bg-primary-subtle text-primary-emphasis">').text(texts.orderStatuses[row.status] ?? row.status),
+            waiting.has(row.id) || row.takeover === 'PENDING'
+                ? $('<span class="small text-warning-emphasis">').text(texts.requestPending)
+                : $('<button type="button" class="btn btn-sm btn-outline-primary portal-icon-btn">').attr({ 'data-takeover': row.id, 'data-plate': row.plate }).append('<i class="fa-solid fa-hand me-1"></i>', document.createTextNode(texts.requestJoin)),
+            row.takeover === 'REJECTED' && !waiting.has(row.id) ? $('<span class="small text-danger">').text(texts.requestRejected) : null,
+        ),
     )));
 };
+
+$(document).on('click', '[data-takeover]', async function () {
+    await queue('request_takeover', { order_id: Number(this.dataset.takeover) }, this.dataset.plate);
+});
 
 const render = () => {
     renderConflicts();

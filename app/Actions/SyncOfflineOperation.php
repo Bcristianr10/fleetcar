@@ -25,7 +25,7 @@ use Throwable;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids, private PurchaseOrderActions $purchases, private TaskActions $tasks) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids, private PurchaseOrderActions $purchases, private TaskActions $tasks, private TakeoverActions $takeovers) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -130,6 +130,7 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::TaskComplete => $this->tasks->complete($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::TaskAdd => $this->tasks->add($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::AssignMechanics => $this->control->assignMechanics($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::RequestTakeover => $this->takeovers->request($user, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::CustomerPart => $this->services->registerCustomerPart($this->order($operation), $user, $at, $payload),

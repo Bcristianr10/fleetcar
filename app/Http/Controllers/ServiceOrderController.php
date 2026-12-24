@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ServiceActions;
+use App\Actions\TakeoverActions;
+use App\Models\ServiceOrderTakeoverRequest;
 use App\Actions\VoidActions;
 use App\Models\ServiceOrderLabor;
 use App\Enums\ActivityActionEnum;
@@ -57,7 +59,7 @@ class ServiceOrderController extends Controller
         $this->authorizeOrder($request, $order);
 
         $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'serviceRequest.warrantyApproval.resolvedBy', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
-            'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'labors.addedBy', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
+            'takeoverRequests.user', 'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'labors.addedBy', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
             'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'customerParts.registeredBy', 'reviews.user', 'approvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 
         $isOpen = ! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true);
@@ -135,6 +137,14 @@ class ServiceOrderController extends Controller
     }
 
     /** El supervisor da el visto bueno y la orden queda cerrada. */
+    public function resolveTakeover(Request $request, ServiceOrderTakeoverRequest $takeover, TakeoverActions $actions): RedirectResponse
+    {
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'resolution_note' => ['nullable', 'string', 'max:500']]);
+        $actions->resolve($takeover, $request->user(), $data['decision'] === 'approve', $data['resolution_note'] ?? null);
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
     public function approve(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
     {
         $this->authorizeOrder($request, $order);

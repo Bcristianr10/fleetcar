@@ -99,6 +99,11 @@ class ServiceOrder extends Model
             * (float) $line->unit_cost * (float) $line->margin_percent / 100), 2);
     }
 
+    public function takeoverRequests(): HasMany
+    {
+        return $this->hasMany(ServiceOrderTakeoverRequest::class, 'service_order_id');
+    }
+
     public function pauses(): HasMany
     {
         return $this->hasMany(Pause::class, 'service_order_id');

@@ -30,6 +30,8 @@ enum AlertTypeEnum: string
     case EmergencyPurchaseRegistered = 'EMERGENCY_PURCHASE_REGISTERED';
     case OrderPendingApproval = 'ORDER_PENDING_APPROVAL';
     case OrderReviewed = 'ORDER_REVIEWED';
+    case TakeoverPending = 'TAKEOVER_PENDING';
+    case TakeoverResolved = 'TAKEOVER_RESOLVED';
     case Test = 'TEST';
 
     /** Nombre guardado en la base (en inglés; se traduce al mostrar). */
@@ -61,6 +63,8 @@ enum AlertTypeEnum: string
             self::EmergencyPurchaseRegistered => 'Petty cash purchase to review',
             self::OrderPendingApproval => 'Service order waiting for approval',
             self::OrderReviewed => 'Service order reviewed',
+            self::TakeoverPending => 'Request to join a service order',
+            self::TakeoverResolved => 'Request to join a service order resolved',
             self::Test => 'Test notification',
         };
     }
@@ -68,8 +72,8 @@ enum AlertTypeEnum: string
     public function targetRole(): RolesEnum
     {
         return match ($this) {
-            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerWarning, self::VoidPending, self::WarrantyWorkPending, self::MaintenanceDue, self::MaintenanceOverdue, self::OrderPendingApproval, self::EmergencyPurchaseRegistered => RolesEnum::Approver,
-            self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed => RolesEnum::Mechanic,
+            self::OutsideGeofence, self::PurchasePending, self::ExpensePending, self::OdometerWarning, self::VoidPending, self::WarrantyWorkPending, self::MaintenanceDue, self::MaintenanceOverdue, self::OrderPendingApproval, self::EmergencyPurchaseRegistered, self::TakeoverPending => RolesEnum::Approver,
+            self::SyncResolved, self::VoidResolved, self::ExpenseResolved, self::WarrantyWorkResolved, self::OrderReviewed, self::TakeoverResolved => RolesEnum::Mechanic,
             self::NotificationFailed, self::Test => RolesEnum::Admin,
             default => RolesEnum::Office,
         };
