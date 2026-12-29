@@ -68,31 +68,39 @@ class ListServiceOrdersTool extends Tool
         $workshopIds = $this->matchingIds(Workshop::class, ['name'], $data['workshop'] ?? null);
         $anyStatus = $orderId !== null || $vehicleIds !== null;
 
-        $orders = ServiceOrder::query()->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'labors'])
+        $matching = fn (bool $dated) => ServiceOrder::query()
             ->whereHas('serviceRequest', fn ($serviceRequest) => $serviceRequest->visibleTo($user)
                 ->when($type, fn ($query, string $type) => $query->where('type', $type))
                 ->when($vehicleIds !== null, fn ($query) => $query->whereIn('vehicle_id', $vehicleIds))
                 ->when($mechanicIds !== null, fn ($query) => $query->whereIn('mechanic_id', $mechanicIds))
-                ->when($data['days'] ?? null, fn ($query, int $days) => $query->where('date', '>=', now()->subDays($days)))
-                ->when($data['from'] ?? null, fn ($query, string $from) => $query->where('date', '>=', $from.' 00:00:00'))
-                ->when($data['to'] ?? null, fn ($query, string $to) => $query->where('date', '<=', $to.' 23:59:59')))
+                ->when($dated, fn ($query) => $query
+                    ->when($data['days'] ?? null, fn ($query, int $days) => $query->where('date', '>=', now()->subDays($days)))
+                    ->when($data['from'] ?? null, fn ($query, string $from) => $query->where('date', '>=', $from.' 00:00:00'))
+                    ->when($data['to'] ?? null, fn ($query, string $to) => $query->where('date', '<=', $to.' 23:59:59'))))
             ->when($orderId !== null, fn ($query) => $query->where('id', $orderId))
             ->when($workshopIds !== null, fn ($query) => $query->whereIn('workshop_id', $workshopIds))
             ->when($status, fn ($query, string $status) => $query->where('status', $status),
-                fn ($query) => $query->unless($anyStatus, fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
+                fn ($query) => $query->unless($anyStatus, fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])));
+
+        $orders = $matching(true)->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'labors'])
             ->latest('id')->limit($data['limit'] ?? 30)->get()
             ->map(fn (ServiceOrder $order): array => $this->orderSummary($order, $user))->all();
+
+        $hasDateFilter = filled($data['days'] ?? null) || filled($data['from'] ?? null) || filled($data['to'] ?? null);
+        $outsideDates = $hasDateFilter ? $matching(false)->count() - $matching(true)->count() : 0;
+        $dateNote = $outsideDates > 0 ? "{$outsideDates} more matching order(s) were left out by the date filter (days/from/to). Tell the user and offer to repeat the search without dates." : null;
 
         if ($orders === []) {
             return Response::json([
                 'count' => 0,
                 'orders' => [],
                 'filters_applied' => array_filter($data),
+                'date_filter_note' => $dateNote,
                 'message' => 'No service orders matched these filters. Without a vehicle or order number only active orders are listed: retry with status CLOSED or VOIDED to see finished ones, or with a single shorter keyword for the vehicle, mechanic or workshop.',
             ]);
         }
 
-        return Response::json(['count' => count($orders), 'orders' => $orders]);
+        return Response::json(array_filter(['count' => count($orders), 'orders' => $orders, 'date_filter_note' => $dateNote]));
     }
 
     /**
@@ -109,7 +117,7 @@ class ListServiceOrdersTool extends Tool
             'workshop' => $schema->string()->description('Workshop name. Part of it is enough.'),
             'from' => $schema->string()->description('Only orders requested on or after this date, format YYYY-MM-DD.'),
             'to' => $schema->string()->description('Only orders requested on or before this date, format YYYY-MM-DD.'),
-            'days' => $schema->integer()->description('Only orders requested in the last N days.'),
+            'days' => $schema->integer()->description('Only orders requested in the last N days. Use ONLY when the user explicitly asks for a time window; otherwise omit it, because it hides older orders.'),
             'limit' => $schema->integer()->description('Maximum number of orders, newest first (default 30, max 100).'),
         ];
     }
