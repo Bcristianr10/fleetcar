@@ -7,7 +7,7 @@ use Laravel\Mcp\Facades\Mcp;
 
 Mcp::oauthRoutes();
 
-// Servidor híbrido: tools frecuentes a la vista y el resto detrás de search_tools / execute_tools (ToolSearch).
+// Servidor con ToolSearch: todas las tools detrás de search_tools / execute_tools.
 Mcp::web('/mcp/fleetcar', FleetCarServer::class)->middleware(['auth:api', 'throttle:60,1']);
 
 // Un servidor por área, con las tools a la vista.
