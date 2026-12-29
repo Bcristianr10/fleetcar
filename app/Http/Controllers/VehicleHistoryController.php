@@ -13,7 +13,7 @@ class VehicleHistoryController extends Controller
     {
         return view('vehicles.history', [
             'vehicle' => $vehicle->load('company'),
-            'serviceRequests' => $vehicle->serviceRequests()->with(['mechanic', 'externalService', 'serviceOrder.labors.jobType'])->visibleTo($request->user())->latest('date')->get(),
+            'serviceRequests' => $vehicle->serviceRequests()->with(['mechanic', 'externalService', 'serviceOrder.labors.jobType', 'serviceOrder.customerParts'])->visibleTo($request->user())->latest('date')->get(),
             'partAlerts' => $vehicle->partAlerts()->with(['alert', 'materialIssueLine.batch.purchaseOrderLine.item'])->latest('installed_on')->get(),
             'readings' => $vehicle->odometerReadings()->with('user')->latest('date')->limit(100)->get(),
         ]);

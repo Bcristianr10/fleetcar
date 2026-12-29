@@ -12,9 +12,10 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount'])]
+#[Fillable(['uuid', 'service_request_id', 'company_id', 'workshop_id', 'status', 'started_at', 'finished_at', 'total_cost', 'estimated_minutes', 'net_minutes', 'diagnosis', 'notes', 'site', 'hourly_cost_applied', 'internal_labor_cost', 'delivered_to', 'rescue_amount', 'service_package_id', 'submitted_at', 'submitted_by_id', 'approved_at', 'approved_by_id'])]
 class ServiceOrder extends Model
 {
     /** @use HasFactory<ServiceOrderFactory> */
@@ -30,6 +31,8 @@ class ServiceOrder extends Model
             'status' => ServiceOrderStatusEnum::class,
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'approved_at' => 'datetime',
             'total_cost' => 'decimal:2',
             'estimated_minutes' => 'integer',
             'net_minutes' => 'integer',
@@ -50,6 +53,12 @@ class ServiceOrder extends Model
     public function serviceRequest(): BelongsTo
     {
         return $this->belongsTo(ServiceRequest::class, 'service_request_id');
+    }
+
+    /** Mecánicos que atienden la orden, a la vez o por turnos; el principal siempre está incluido. */
+    public function assignedMechanics(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'service_order_mechanics', 'service_order_id', 'user_id')->withPivot(['assigned_by_id', 'assigned_at']);
     }
 
     public function company(): BelongsTo
@@ -88,6 +97,11 @@ class ServiceOrder extends Model
         return round($this->materialIssues->flatMap->materialIssueLines->sum(fn (MaterialIssueLine $line): float => ((float) $line->quantity
             - (float) $line->materialReturnLines->where('status', ReturnConditionEnum::Good)->sum('quantity'))
             * (float) $line->unit_cost * (float) $line->margin_percent / 100), 2);
+    }
+
+    public function takeoverRequests(): HasMany
+    {
+        return $this->hasMany(ServiceOrderTakeoverRequest::class, 'service_order_id');
     }
 
     public function pauses(): HasMany
@@ -144,6 +158,26 @@ class ServiceOrder extends Model
     public function voids(): HasMany
     {
         return $this->hasMany(ServiceOrderVoid::class, 'service_order_id');
+    }
+
+    public function servicePackage(): BelongsTo
+    {
+        return $this->belongsTo(ServicePackage::class, 'service_package_id');
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(ServiceOrderReview::class, 'service_order_id');
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_id');
+    }
+
+    public function customerParts(): HasMany
+    {
+        return $this->hasMany(ServiceOrderCustomerPart::class, 'service_order_id');
     }
 
     public function externalExpenses(): HasMany

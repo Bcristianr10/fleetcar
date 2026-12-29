@@ -27,6 +27,23 @@
                         </div>
                     @endif
 
+                    <form method="post" action="{{ route('login.post') }}" class="mb-3">
+                        @csrf
+                        <div class="mb-3">
+                            <label class="form-label" for="login">@lang('Username or email')</label>
+                            <input type="text" class="form-control" id="login" name="login" value="{{ old('login') }}" maxlength="255" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="password">@lang('Password')</label>
+                            <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Sign in')</button>
+                        </div>
+                    </form>
+
+                    <div class="login-muted text-center small mb-3">@lang('or')</div>
+
                     <div class="mb-3 text-center">
                         <a href="{{ route('auth.microsoft.redirect') }}"
                             class="btn btn-microsoft w-100 d-flex align-items-center justify-content-center">

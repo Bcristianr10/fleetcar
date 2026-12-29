@@ -11,7 +11,6 @@ enum PermissionsEnum: string
     case ExecuteServiceOrders = 'execute-service-orders';
     case ReviewSyncConflicts = 'review-sync-conflicts';
     case ApproveExpenses = 'approve-expenses';
-    case ApproveOdometerReadings = 'approve-odometer-readings';
     case ApproveVoids = 'approve-voids';
     case ViewRequests = 'view-requests';
     case ViewServiceOrders = 'view-service-orders';
@@ -42,6 +41,8 @@ enum PermissionsEnum: string
     case ViewAssetLoans = 'view-asset-loans';
     case ManageAssetLoans = 'manage-asset-loans';
     case ApproveWarrantyWork = 'approve-warranty-work';
+    case ApproveServiceOrders = 'approve-service-orders';
+    case EditServiceOrderItems = 'edit-service-order-items';
     case RegisterPastServices = 'register-past-services';
     case ViewFinanceReport = 'view-finance-report';
     case ViewInventoryAnalytics = 'view-inventory-analytics';
@@ -57,7 +58,6 @@ enum PermissionsEnum: string
             self::ExecuteServiceOrders => __('Execute service orders'),
             self::ReviewSyncConflicts => __('Review sync conflicts'),
             self::ApproveExpenses => __('Approve expenses'),
-            self::ApproveOdometerReadings => __('Approve odometer readings'),
             self::ApproveVoids => __('Approve order voids'),
             self::ViewRequests => __('View requests'),
             self::ViewServiceOrders => __('View service orders'),
@@ -88,6 +88,8 @@ enum PermissionsEnum: string
             self::ViewAssetLoans => __('View equipment loans'),
             self::ManageAssetLoans => __('Manage equipment loans'),
             self::ApproveWarrantyWork => __('Approve work under warranty'),
+            self::ApproveServiceOrders => __('Approve finished service orders'),
+            self::EditServiceOrderItems => __('Edit or remove jobs and rates of service orders'),
             self::RegisterPastServices => __('Register past services'),
             self::ViewFinanceReport => __('View finance report'),
             self::ViewInventoryAnalytics => __('View parts analytics'),

@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\PurchaseOrderActions;
+use App\Enums\ActivityActionEnum;
+use App\Enums\ItemTypeEnum;
 use App\Enums\PartDestinationEnum;
 use App\Enums\PurchaseOrderStatusEnum;
 use App\Http\Requests\PurchaseOrderRequest;
+use App\Models\ActivityLog;
 use App\Models\Batch;
 use App\Models\Company;
 use App\Models\Item;
@@ -14,8 +17,11 @@ use App\Models\PurchaseOrderLine;
 use App\Models\Supplier;
 use App\Models\Vehicle;
 use App\Models\Workshop;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PurchaseOrderController extends Controller
@@ -67,7 +73,7 @@ class PurchaseOrderController extends Controller
 
     public function show(PurchaseOrder $purchase): View
     {
-        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'serviceOrder.serviceRequest.vehicle', 'purchaseOrderLines.vehicle', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy']);
+        $purchase->load(['supplier', 'company', 'workshop', 'createdBy', 'approvedBy', 'serviceOrder.serviceRequest.vehicle', 'purchaseOrderLines.vehicle', 'purchaseOrderLines.item', 'purchaseOrderLines.batches', 'goodsReceipts.receivedBy', 'goodsReceipts.attachments']);
 
         return view('purchases.show', ['order' => $purchase]);
     }
@@ -100,6 +106,33 @@ class PurchaseOrderController extends Controller
         return to_route('purchases.show', $purchase)->with('success', __('Pending balance closed.'));
     }
 
+    /** Alta rápida desde la compra: queda ligado al proveedor elegido para poder pedirlo de inmediato. */
+    public function storeItem(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'type' => ['required', Rule::enum(ItemTypeEnum::class)],
+            'unit' => ['required', 'string', 'max:20'],
+            'purchase_unit' => ['nullable', 'string', 'max:20'],
+            'conversion_factor' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+        ], attributes: ['name' => __('Name'), 'unit' => __('Inventory unit'), 'conversion_factor' => __('Units per purchase unit')]);
+
+        $item = DB::transaction(function () use ($data): Item {
+            $item = Item::create(collect($data)->except('supplier_id')->all());
+
+            if ($data['supplier_id'] ?? null) {
+                $item->suppliers()->syncWithoutDetaching([$data['supplier_id']]);
+            }
+
+            ActivityLog::record($item, ActivityActionEnum::Create);
+
+            return $item;
+        });
+
+        return response()->json(['id' => $item->id, 'text' => "{$item->name} ({$item->unit})", 'unit' => $item->unit, 'purchase_unit' => $item->purchase_unit, 'factor' => (float) $item->conversion_factor], 201);
+    }
+
     private function list(?PurchaseOrderStatusEnum $status, string $routeName, string $title): View
     {
         return view('purchases.index', [
@@ -121,16 +154,19 @@ class PurchaseOrderController extends Controller
             'order' => $order,
             'supplierItems' => Supplier::with('items:id')->where('active', true)->get()->mapWithKeys(fn (Supplier $supplier): array => [$supplier->id => $supplier->items->modelKeys()]),
             // Costo real de la última recepción de cada artículo.
-            'lastCosts' => Batch::with('purchaseOrderLine:id,item_id')->latest('id')->get()->unique('purchaseOrderLine.item_id')
-                ->mapWithKeys(fn (Batch $batch): array => [$batch->purchaseOrderLine->item_id => $batch->actual_unit_cost]),
+            'lastCosts' => Batch::query()
+                ->join('purchase_order_lines as lines', 'lines.id', '=', 'batches.purchase_order_line_id')
+                ->whereIn('batches.id', Batch::query()->join('purchase_order_lines as latest', 'latest.id', '=', 'batches.purchase_order_line_id')->groupBy('latest.item_id')->selectRaw('max(batches.id)'))
+                ->pluck('batches.actual_unit_cost', 'lines.item_id'),
             'suppliers' => Supplier::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'companies' => Company::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'workshops' => Workshop::where('active', true)->orderBy('name')->pluck('name', 'id'),
             'items' => Item::orderBy('name')->get()->mapWithKeys(fn (Item $item): array => [$item->id => "{$item->name} ({$item->unit})"]),
+            'itemMeta' => Item::get()->mapWithKeys(fn (Item $item): array => [$item->id => ['unit' => $item->unit, 'purchase_unit' => $item->purchase_unit, 'factor' => (float) $item->conversion_factor]]),
             'destinations' => [PartDestinationEnum::Stock->value => PartDestinationEnum::Stock->label()]
                 + Vehicle::with('company')->orderBy('plate')->get()->mapWithKeys(fn (Vehicle $vehicle): array => [$vehicle->id => "{$vehicle->plate} · {$vehicle->company->name}"])->all(),
             'lines' => old('lines', $order->purchaseOrderLines->map(fn (PurchaseOrderLine $line): array => [
-                ...$line->only(['item_id', 'ordered_quantity', 'estimated_cost']),
+                ...$line->only(['item_id', 'ordered_quantity', 'estimated_cost', 'purchase_unit', 'conversion_factor']),
                 'destination_ref' => $line->destination === PartDestinationEnum::Stock ? PartDestinationEnum::Stock->value : $line->vehicle_id,
             ])->all() ?: [[]]),
         ]);

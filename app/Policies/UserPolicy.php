@@ -40,10 +40,11 @@ class UserPolicy
     }
 
     /**
-     * Solo un administrador puede modificar a otro administrador.
+     * Solo un administrador modifica a otro administrador; los demás, solo a quien no tenga más permisos que ellos.
      */
     private function canManage(User $user, User $model): bool
     {
-        return $user->isAdmin() || ! $model->isAdmin();
+        return $user->isAdmin() || (! $model->isAdmin()
+            && $model->getAllPermissions()->pluck('name')->diff($user->getAllPermissions()->pluck('name'))->isEmpty());
     }
 }

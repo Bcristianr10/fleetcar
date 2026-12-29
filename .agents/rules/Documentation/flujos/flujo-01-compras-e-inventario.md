@@ -52,3 +52,12 @@ Pantallas en el portal (no en Filament). Lógica en `app/Actions`. Etiquetas QR 
 - Cada línea puede indicar **destino**: un equipo de la empresa o "Contingencia / Stock". En compras a **crédito** es obligatorio, al crear la OC o al recibir (también al recibir escaneando).
 - La recepción admite número de factura o contenedor, fecha y archivo de la factura.
 - Compra de emergencia y reporte de Finanzas: flujo 12.
+
+## Ampliación — inventario FIFO y unidad de compra
+- **Sin vencimiento:** los lotes ya no tienen fecha de elaboración ni de vencimiento (se eliminaron `batches.manufactured_on`, `batches.expires_on` y la alerta `BATCH_EXPIRATION`).
+- **Unidad de compra:** el artículo tiene `purchase_unit` (p. ej. caja, galón) y `conversion_factor` hacia su unidad de inventario. La línea de la OC copia ambos. Se pide y se recibe en la unidad de compra; el stock se guarda en la unidad de inventario. Los costos tienen **4 decimales** (`batches.actual_unit_cost`, `material_issue_lines.unit_cost`, `purchase_order_lines.estimated_cost`).
+- **Artículo nuevo desde la OC:** al crear la OC se puede crear el artículo en el momento (modal rápido), sin salir de la pantalla.
+- **FIFO:** `batches` hace de **capa de costo**. Cada salida de material consume las capas más antiguas del artículo, taller y empresa; la línea de salida guarda el costo de cada capa. Las devoluciones regresan a la capa de origen.
+- **Sin lotes en pantalla:** transferencias, ajustes e inventario trabajan **por artículo**; el sistema resuelve las capas con FIFO. La transferencia mueve las capas conservando su costo.
+- **Varias fotos de factura:** la recepción admite varios archivos (`goods_receipt_attachments`: `file_url`, `disk`, `original_name`). En el modal de recepción se cargan con cámara o archivos, con miniaturas y X para descartar antes de guardar; las fotos se reducen a 1600 px en el navegador. En el detalle de la OC se ven como miniaturas y quien tiene `receive-goods` puede **eliminarlas** (borra el archivo y deja bitácora).
+- Las salidas permiten escoger cantidades por artículo; el reinicio de datos (`ResetOperationalDataSeeder`) y los datos de muestra (`FeatureShowcaseSeeder`) cubren este flujo.

@@ -17,14 +17,29 @@
             'location' => __('Getting your location…'),
             'photo' => __('Processing the photo…'),
         ],
-        'lower' => __('Unusual mileage. An approver will review it.'),
-        'record' => __('Record mileage'),
+        'lower' => __('Unusual reading. It is saved and an approver is notified.'),
+        'record' => __('Record reading'),
+        'currentHoursEngine' => __('Engine hours'),
+        'needReading' => __('Enter the kilometers or the hours.'),
         'currentKm' => __('Current km'),
         'currentHours' => __('Current hours'),
         'needChecklist' => __('Complete the checklist first.'),
+        'awaitingSupervisor' => __('Waiting for the supervisor to approve this order.'),
+        'suggestedParts' => __('Suggested parts'),
+        'needTasks' => __('Mark every task as done before finishing.'),
+        'tasks' => __('Tasks'),
+        'takeOver' => __('Take over'),
+        'inUseBy' => __('In use by :names'),
+        'startedBy' => __('Started by :name'),
+        'withTeam' => __('With :names'),
+        'requestJoin' => __('Request to join'),
+        'requestPending' => __('Request pending approval'),
+        'requestRejected' => __('Request rejected'),
+        'taskDone' => __('Done'),
+        'doneBy' => __('Done by :name'),
+        'selectMechanic' => __('Select mechanic'),
         'needPhotos' => __('Add at least :count photos before closing.'),
         'needSignature' => __('Draw the signature.'),
-        'expired' => __('Expired'),
         'discard' => __('Discard photo'),
         'deletePhoto' => __('Delete photo'),
         'evidenceTypes' => collect(\App\Enums\EvidenceTypeEnum::cases())->mapWithKeys(fn ($type) => [$type->value => $type->label()]),
@@ -97,6 +112,7 @@
 
         <section data-vehicle-section class="mb-4 d-none">
             <h2 class="h6 fw-semibold">@lang('Vehicles')</h2>
+            <button type="button" class="btn btn-primary portal-icon-btn w-100 mb-3" data-quick-reading><i class="fa-solid fa-gauge-high me-1"></i>@lang('Record reading')</button>
             <div data-scan-area></div>
             <div class="input-group mb-2">
                 <input type="search" class="form-control" placeholder="@lang('Search by plate')" aria-label="@lang('Search by plate')"
@@ -111,24 +127,36 @@
             <h2 class="h6 fw-semibold">@lang('Open orders')</h2>
             <div class="row g-2" data-orders></div>
         </section>
+
+        <section data-workshop-section class="d-none mt-3">
+            <h2 class="h6 fw-semibold">@lang('Active orders in the workshop')</h2>
+            <ul class="list-group" data-workshop-orders></ul>
+        </section>
     </div>
 
     <div class="modal fade" id="mileage-modal" tabindex="-1" aria-labelledby="mileage-title" aria-hidden="true">
         <div class="modal-dialog modal-fullscreen-sm-down modal-dialog-scrollable">
             <form class="modal-content bg-surface" data-mileage-form>
                 <div class="modal-header">
-                    <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record mileage') <span data-plate></span></h2>
+                    <h2 class="modal-title h6 fw-semibold" id="mileage-title">@lang('Record reading')</h2>
                     <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="vehicle_id">
-                    <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
-                    <input type="number" inputmode="numeric" min="0" step="1" class="form-control" id="km" name="km" required>
-                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
-                    <label class="form-label mt-3" for="justification">@lang('Justification')</label>
+                    <label class="form-label" for="reading-vehicle">@lang('Plate')</label>
+                    <select class="form-select mb-3" id="reading-vehicle" name="vehicle_id" required></select>
+                    <div data-km-box>
+                        <label class="form-label" for="km" data-meter-label>@lang('Current km')</label>
+                        <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="km" name="km">
+                    </div>
+                    <div data-hours-box>
+                        <label class="form-label" for="reading-hours">@lang('Engine hours')</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.1" class="form-control mb-3" id="reading-hours" name="hours">
+                    </div>
+                    <div class="alert alert-warning d-none mb-3" data-anomaly>@lang('Unusual reading. It is saved and an approver is notified.')</div>
+                    <label class="form-label" for="justification">@lang('Justification') (@lang('optional'))</label>
                     <textarea class="form-control" id="justification" name="justification" rows="2" maxlength="500"></textarea>
-                    <div class="form-label mt-3">@lang('Odometer photo')</div>
-                    <x-photo-field name="photo" required class="mb-3" />
+                    <div class="form-label mt-3">@lang('Dashboard photo') (@lang('optional'))</div>
+                    <x-photo-field name="photo" class="mb-3" />
                     <div class="alert alert-danger d-none mb-0" data-form-error></div>
                 </div>
                 <div class="modal-footer d-grid">
@@ -173,8 +201,8 @@
                     <div data-meter>
                     <label class="form-label" for="service-km" data-meter-label>@lang('Current km')</label>
                     <input type="number" inputmode="numeric" min="0" step="1" class="form-control mb-3" id="service-km" name="km" required>
-                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual mileage: explain why. An approver will review it.')</div>
-                    <label class="form-label mt-3" for="service-justification">@lang('Justification')</label>
+                    <div class="alert alert-warning d-none mt-3 mb-0" data-anomaly>@lang('Unusual reading. It is saved and an approver is notified.')</div>
+                    <label class="form-label mt-3" for="service-justification">@lang('Justification') (@lang('optional'))</label>
                     <textarea class="form-control" id="service-justification" name="justification" rows="2" maxlength="500"></textarea>
                     <div class="form-label mt-3">@lang('Odometer photo')</div>
                     <x-photo-field name="photo" required class="mb-3" />
@@ -187,6 +215,10 @@
                             <input type="checkbox" class="form-check-input m-0" name="rescue" value="1">
                             <span><i class="fa-solid fa-road me-1"></i>@lang('Roadside rescue (outside the workshop)')</span>
                         </label>
+                        <div data-package-area class="d-none">
+                            <label class="form-label" for="service-package">@lang('Service package')</label>
+                            <select class="form-select mb-3" id="service-package" name="service_package_id" data-package></select>
+                        </div>
                         <div class="form-label">@lang('Jobs')</div>
                         <div class="list-group" data-jobs></div>
                     </fieldset>
@@ -243,7 +275,26 @@
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
                     <div class="list-group mb-3" data-purchase-list></div>
-                    <fieldset class="border-0 p-0 m-0" data-purchase-request>
+                    <div class="btn-group w-100 mb-3" role="group" aria-label="@lang('Emergency purchase')" data-purchase-modes>
+                        <button type="button" class="btn btn-primary portal-icon-btn" data-purchase-mode="now"><i class="fa-solid fa-cash-register me-1"></i>@lang('Buy now (petty cash)')</button>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-purchase-mode="request"><i class="fa-solid fa-clipboard-check me-1"></i>@lang('Request approval')</button>
+                    </div>
+                    <fieldset class="border-0 p-0 m-0" data-purchase-now>
+                        <p class="small text-body-secondary">@lang('Cash purchase: the stock enters right away and a supervisor reviews it afterwards.')</p>
+                        <label class="form-label" for="now-supplier">@lang('Supplier')</label>
+                        <select class="form-select mb-3" id="now-supplier" name="supplier_id" required></select>
+                        <label class="form-label" for="now-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="now-item" name="item_id" required></select>
+                        <label class="form-label" for="now-quantity">@lang('Quantity')</label>
+                        <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="now-quantity" name="quantity" required>
+                        <label class="form-label" for="now-cost">@lang('Unit cost') ({{ \App\Models\SystemSetting::currencySymbol() }})</label>
+                        <input type="number" inputmode="decimal" min="0" step="0.0001" class="form-control mb-3" id="now-cost" name="unit_cost" required>
+                        <label class="form-label" for="now-reference">@lang('Invoice number')</label>
+                        <input type="text" class="form-control mb-3" id="now-reference" name="reference" maxlength="100">
+                        <div class="form-label">@lang('Invoice photos')</div>
+                        <x-photo-field name="photo" multiple />
+                    </fieldset>
+                    <fieldset class="border-0 p-0 m-0 d-none" data-purchase-request disabled>
                         <p class="small text-body-secondary">@lang('Request the approval before buying.')</p>
                         <label class="form-label" for="purchase-supplier">@lang('Supplier')</label>
                         <select class="form-select mb-3" id="purchase-supplier" name="supplier_id" required></select>
@@ -262,8 +313,8 @@
                         <input type="number" inputmode="decimal" min="0" step="0.01" class="form-control mb-3" id="actual-cost" name="actual_unit_cost" required>
                         <label class="form-label" for="purchase-reference">@lang('Invoice number')</label>
                         <input type="text" class="form-control mb-3" id="purchase-reference" name="reference" maxlength="100">
-                        <div class="form-label">@lang('Invoice photo')</div>
-                        <x-photo-field name="photo" />
+                        <div class="form-label">@lang('Invoice photos')</div>
+                        <x-photo-field name="photo" multiple />
                     </fieldset>
                 </div>
                 <div class="modal-footer d-grid">
@@ -301,6 +352,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="order_uuid">
+                    <input type="hidden" name="labor_id">
                     <div class="d-grid gap-2 mb-3">
                         @foreach (\App\Enums\PauseReasonEnum::cases() as $reason)
                             <button type="submit" class="btn btn-outline-warning portal-icon-btn text-body" value="{{ $reason->value }}">{{ $reason->label() }}</button>
@@ -311,6 +363,55 @@
                 </div>
                 <div class="modal-footer d-grid">
                     <button type="submit" class="btn btn-warning portal-icon-btn">@lang('Pause')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="doer-modal" tabindex="-1" aria-labelledby="doer-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-doer-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="doer-title">@lang('Who did it?')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <input type="hidden" name="labor_id">
+                    <input type="hidden" name="action">
+                    <input type="hidden" name="mechanic_id">
+                    <input type="search" class="form-control mb-3" data-doer-search placeholder="@lang('Search')" aria-label="@lang('Search')" autocomplete="off">
+                    <div class="list-group mb-3" data-doer-list></div>
+                    <p class="text-body-secondary small mb-3 d-none" data-doer-empty>@lang('No results.')</p>
+                    <div class="d-flex align-items-center justify-content-between d-none" data-doer-pager>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-doer-prev aria-label="@lang('Previous')"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span class="small" data-doer-page></span>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-doer-next aria-label="@lang('Next')"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal fade" id="task-modal" tabindex="-1" aria-labelledby="task-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content bg-surface" data-task-form>
+                <div class="modal-header">
+                    <h2 class="modal-title h6 fw-semibold" id="task-title">@lang('Add job')</h2>
+                    <button type="button" class="btn-close portal-icon-btn" data-bs-dismiss="modal" aria-label="@lang('Close')"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="order_uuid">
+                    <label class="form-label" for="task-job">@lang('Job')</label>
+                    <select class="form-select mb-3" id="task-job" name="job_type_id" required></select>
+                    <label class="form-label" for="task-note">@lang('Notes')</label>
+                    <textarea class="form-control" id="task-note" name="note" rows="2" maxlength="500"></textarea>
+                </div>
+                <div class="modal-footer d-grid">
+                    <button type="submit" class="btn btn-primary portal-icon-btn">@lang('Save')</button>
                 </div>
             </form>
         </div>
@@ -343,15 +444,12 @@
                     <div class="btn-group w-100 mb-3" role="group" aria-label="@lang('Material')">
                         <button type="button" class="btn btn-primary portal-icon-btn" data-material-mode="stock"><i class="fa-solid fa-boxes-stacked me-1"></i>@lang('From inventory')</button>
                         <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="external"><i class="fa-solid fa-receipt me-1"></i>@lang('Outside inventory')</button>
+                        <button type="button" class="btn btn-outline-primary portal-icon-btn" data-material-mode="customer"><i class="fa-solid fa-hand-holding me-1"></i>@lang('From the customer')</button>
                     </div>
+                    <div class="alert alert-info py-2 small d-none" data-suggested-parts></div>
                     <fieldset data-stock-fields class="border-0 p-0 m-0">
-                        <label class="form-label" for="batch">@lang('Batch')</label>
-                        <div data-scan-area></div>
-                        <div class="input-group mb-3">
-                            <select class="form-select" id="batch" name="batch_id" required></select>
-                            <button type="button" class="btn btn-outline-primary portal-icon-btn" data-field-scan="batch" aria-label="@lang('Scan')" title="@lang('Scan')"><i class="fa-solid fa-qrcode"></i></button>
-                        </div>
-                        <div class="alert alert-warning py-2 small d-none" data-expired-warning>@lang('This batch is expired.')</div>
+                        <label class="form-label" for="material-item">@lang('Item')</label>
+                        <select class="form-select mb-3" id="material-item" name="item_id" required></select>
                         <label class="form-label" for="quantity">@lang('Quantity')</label>
                         <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control mb-3" id="quantity" name="quantity" required>
                         <label class="form-label" for="position">@lang('Position')</label>
@@ -371,6 +469,21 @@
                         <input type="text" class="form-control mb-3" id="invoice" name="invoice_number" maxlength="60">
                         <div class="form-label">@lang('Invoice photo')</div>
                         <x-photo-field name="photo" class="mb-3" />
+                    </fieldset>
+                    <fieldset data-customer-fields class="border-0 p-0 m-0 d-none" disabled>
+                        <div class="alert alert-info py-2 small">@lang('Brought by the customer: it is not taken from the inventory and is not billed.')</div>
+                        <label class="form-label" for="part-description">@lang('Description')</label>
+                        <input type="text" class="form-control mb-3" id="part-description" name="part_description" maxlength="150" required>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label" for="part-quantity">@lang('Quantity')</label>
+                                <input type="number" inputmode="decimal" min="0.001" step="0.001" class="form-control" id="part-quantity" name="part_quantity" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="part-unit">@lang('Unit')</label>
+                                <input type="text" class="form-control" id="part-unit" name="part_unit" maxlength="20">
+                            </div>
+                        </div>
                     </fieldset>
                     <button type="submit" class="btn btn-primary portal-icon-btn w-100 mb-4"><i class="fa-solid fa-plus me-1"></i>@lang('Add')</button>
                     <div class="d-none" data-material-lines>
@@ -462,8 +575,6 @@
                     <input type="hidden" name="order_uuid">
                     <label class="form-label" for="signer-name">@lang('Signer name')</label>
                     <input type="text" class="form-control mb-3" id="signer-name" name="signer_name" maxlength="150" required>
-                    <label class="form-label" for="signer-document">@lang('Signer document')</label>
-                    <input type="text" inputmode="numeric" class="form-control mb-3" id="signer-document" name="signer_document" maxlength="30" required>
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="form-label mb-0">@lang('Signature')</span>
                         <button type="button" class="btn btn-link portal-icon-btn" data-signature-clear>@lang('Clear')</button>

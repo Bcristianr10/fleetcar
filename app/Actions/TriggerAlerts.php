@@ -6,7 +6,6 @@ use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
 use App\Models\Alert;
 use App\Models\AssetLoan;
-use App\Models\Batch;
 use App\Models\MaintenancePlan;
 use App\Models\Vehicle;
 use App\Models\SystemSetting;
@@ -23,14 +22,29 @@ class TriggerAlerts
     {
         $this->scheduleExpirations();
 
+        return $this->dispatchDue();
+    }
+
+    /** Evalúa los planes de un equipo tras una lectura nueva, sin esperar la tarea diaria. */
+    public function forVehicle(Vehicle $vehicle): void
+    {
+        $this->scheduleMaintenance($vehicle);
+        DB::afterCommit(fn (): int => $this->dispatchDue());
+    }
+
+    private function dispatchDue(): int
+    {
         $due = Alert::with(['alertType', 'partAlert.vehicle', 'partAlert.materialIssueLine.batch.purchaseOrderLine.item'])
             ->where('status', AlertStatusEnum::Scheduled)->get()
             ->filter(fn (Alert $alert): bool => $alert->notify_on?->lte(today()) || $this->reachedMileage($alert));
 
         foreach ($due as $alert) {
             DB::transaction(function () use ($alert): void {
-                $alert->update(['status' => AlertStatusEnum::Triggered, 'triggered_at' => now()]);
-                $this->notifier->deliver($alert);
+                // Solo quien la reclama primero la entrega: evita avisos dobles entre el comando y una sincronización.
+                $claimed = Alert::whereKey($alert->id)->where('status', AlertStatusEnum::Scheduled)
+                    ->update(['status' => AlertStatusEnum::Triggered, 'triggered_at' => now()]);
+
+                $claimed && $this->notifier->deliver($alert->refresh());
             });
         }
 
@@ -48,14 +62,8 @@ class TriggerAlerts
 
     private function scheduleExpirations(): void
     {
-        $batches = $this->notifier->type(AlertTypeEnum::BatchExpiration);
         $warranties = $this->notifier->type(AlertTypeEnum::WarrantyExpiration);
 
-        Batch::with('purchaseOrderLine.item')->whereHas('stocks', fn ($query) => $query->where('available_quantity', '>', 0))
-            ->whereBetween('expires_on', [today()->toDateString(), today()->addDays((int) $batches->lead_days)->endOfDay()])->get()
-            ->each(fn (Batch $batch) => $this->schedule($batches, $batch, $batch->expires_on, __('Batch #:id of :item expires on :date.', [
-                'id' => $batch->id, 'item' => $batch->purchaseOrderLine->item->name, 'date' => $batch->expires_on->format('d/m/Y'),
-            ])));
 
         $this->scheduleMileageWarranties($warranties);
         $this->scheduleLoans();
@@ -67,32 +75,51 @@ class TriggerAlerts
             ])));
     }
 
-    /** Un aviso por ciclo de cada plan, aunque la fecha proyectada se mueva con el uso. */
-    private function scheduleMaintenance(): void
+    /**
+     * Un aviso temprano y otro de vencido por ciclo de cada plan, con la anticipación que tenga configurada.
+     * La medida que primero llega al margen (horas, kilómetros o días) decide el mensaje.
+     */
+    private function scheduleMaintenance(?Vehicle $vehicle = null): void
     {
-        $type = $this->notifier->type(AlertTypeEnum::MaintenanceDue);
-        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->whereNotNull('vehicle_id')->where('active', true)->get();
+        $plans = MaintenancePlan::with(['vehicle', 'jobType'])->whereNotNull('vehicle_id')->where('active', true)
+            ->when($vehicle, fn ($query) => $query->where('vehicle_id', $vehicle->id))->get();
         // Las fechas por uso cambian con las lecturas nuevas.
         $plans->each(fn (MaintenancePlan $plan) => $this->maintenance->refresh($plan));
 
-        $plans->filter(fn (MaintenancePlan $plan): bool => $plan->next_due_on?->lte(today()->addDays((int) $type->lead_days)) ?? false)
-            ->reject(fn (MaintenancePlan $plan): bool => $type->alerts()->where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
-                ->where('status', '!=', AlertStatusEnum::Cancelled)->whereDate('created_on', '>', $plan->last_done_on ?? '1970-01-01')->exists())
-            ->each(fn (MaintenancePlan $plan) => $this->schedule($type, $plan, $plan->next_due_on, __(':plate needs ":job" on :date.', [
-                'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'date' => $plan->next_due_on->format('d/m/Y'),
-            ])));
+        foreach ($plans as $plan) {
+            $status = $this->maintenance->status($plan);
+
+            if ($status['state'] === 'OK') {
+                continue;
+            }
+
+            $type = $this->notifier->type($status['state'] === 'OVERDUE' ? AlertTypeEnum::MaintenanceOverdue : AlertTypeEnum::MaintenanceDue);
+            $sent = $type->alerts()->where(['entity' => $plan->getTable(), 'entity_id' => $plan->id])
+                ->where('status', '!=', AlertStatusEnum::Cancelled)->whereDate('created_on', '>', $plan->last_done_on ?? '1970-01-01')->exists();
+
+            if (! $sent) {
+                $this->schedule($type, $plan, $plan->next_due_on ?? today(), __($status['state'] === 'OVERDUE' ? ':plate is overdue for ":job": :detail.' : ':plate needs ":job" soon: :detail.', [
+                    'plate' => $plan->vehicle->plate, 'job' => $plan->jobType->name, 'detail' => $this->maintenance->remainingText($status),
+                ]));
+            }
+        }
     }
+
 
     /** Préstamos próximos a vencer y equipos que ya debieron reingresar. */
     private function scheduleLoans(): void
     {
         $dueSoon = $this->notifier->type(AlertTypeEnum::LoanDueSoon);
+        $dueToday = $this->notifier->type(AlertTypeEnum::LoanDueToday);
         $overdue = $this->notifier->type(AlertTypeEnum::LoanOverdue);
         $open = fn () => AssetLoan::with('vehicle')->whereNull('returned_on');
         $message = fn (string $text, AssetLoan $loan): string => __($text, ['plate' => $loan->vehicle->plate, 'borrower' => $loan->borrower_name, 'date' => $loan->expected_return_on->format('d/m/Y')]);
 
         $open()->whereDate('expected_return_on', '>=', today())->whereDate('expected_return_on', '<=', today()->addDays((int) $dueSoon->lead_days))->get()
             ->each(fn (AssetLoan $loan) => $this->schedule($dueSoon, $loan, $loan->expected_return_on, $message(':plate lent to :borrower is due back on :date.', $loan)));
+
+        $open()->whereDate('expected_return_on', today())->get()
+            ->each(fn (AssetLoan $loan) => $this->schedule($dueToday, $loan, $loan->expected_return_on, __(':plate lent to :borrower is due back today.', ['plate' => $loan->vehicle->plate, 'borrower' => $loan->borrower_name])));
 
         $open()->whereDate('expected_return_on', '<', today())->get()
             ->each(fn (AssetLoan $loan) => $this->schedule($overdue, $loan, $loan->expected_return_on, $message(':plate lent to :borrower should have returned on :date.', $loan)));

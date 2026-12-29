@@ -2,7 +2,6 @@
 
 namespace App\Enums;
 
-use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\PurchaseOrder;
 use App\Models\ServiceOrderExternalExpense;
@@ -34,7 +33,6 @@ enum PortalSectionEnum: string
     // Grupo Decisiones.
     case Approvals = 'approvals';
     case Expenses = 'expenses';
-    case OdometerReadings = 'odometer-readings';
     case Voids = 'voids';
     case WarrantyApprovals = 'warranty-approvals';
     case SyncConflicts = 'sync-conflicts';
@@ -44,9 +42,12 @@ enum PortalSectionEnum: string
     case ItemCategories = 'item-categories';
     case Companies = 'companies';
     case Workshops = 'workshops';
+    case JobCategories = 'job-categories';
+    case ServicePackages = 'service-packages';
     case JobTypes = 'job-types';
     case EngineTypes = 'engine-types';
     case LoanTypes = 'loan-types';
+    case LoanChecklistItems = 'loan-checklist-items';
     case Checklists = 'checklists';
     case ActivityLog = 'activity-log';
     case AlertTypes = 'alert-types';
@@ -66,7 +67,6 @@ enum PortalSectionEnum: string
             self::Field => __('Start work'),
             self::SyncConflicts => __('Conflicts'),
             self::Expenses => __('Expenses'),
-            self::OdometerReadings => __('Mileage'),
             self::Voids => __('Voids'),
             self::WarrantyApprovals => __('Warranty'),
             self::Approvals => __('Approvals'),
@@ -84,9 +84,12 @@ enum PortalSectionEnum: string
             self::ItemCategories => __('Item categories'),
             self::Companies => __('Companies'),
             self::Workshops => __('Workshops'),
+            self::JobCategories => __('Job categories'),
+            self::ServicePackages => __('Service packages'),
             self::JobTypes => __('Job types'),
             self::EngineTypes => __('Engine types'),
             self::LoanTypes => __('Loan types'),
+            self::LoanChecklistItems => __('Loan checklist'),
             self::Checklists => __('Checklists'),
             self::ActivityLog => __('Activity log'),
             self::AlertTypes => __('Alert types'),
@@ -110,7 +113,6 @@ enum PortalSectionEnum: string
             self::Field => 'fa-helmet-safety',
             self::SyncConflicts => 'fa-triangle-exclamation',
             self::Expenses => 'fa-receipt',
-            self::OdometerReadings => 'fa-gauge-high',
             self::Voids => 'fa-ban',
             self::WarrantyApprovals => 'fa-shield-halved',
             self::Approvals => 'fa-circle-check',
@@ -128,9 +130,12 @@ enum PortalSectionEnum: string
             self::ItemCategories => 'fa-tags',
             self::Companies => 'fa-building',
             self::Workshops => 'fa-warehouse',
+            self::JobCategories => 'fa-layer-group',
+            self::ServicePackages => 'fa-boxes-packing',
             self::JobTypes => 'fa-wrench',
             self::EngineTypes => 'fa-gears',
             self::LoanTypes => 'fa-people-carry-box',
+            self::LoanChecklistItems => 'fa-list-check',
             self::Checklists => 'fa-list-check',
             self::ActivityLog => 'fa-clipboard-list',
             self::AlertTypes => 'fa-bell',
@@ -151,9 +156,9 @@ enum PortalSectionEnum: string
     public function group(): ?PortalGroupEnum
     {
         return match ($this) {
-            self::Approvals, self::Expenses, self::OdometerReadings, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
+            self::Approvals, self::Expenses, self::Voids, self::WarrantyApprovals, self::SyncConflicts => PortalGroupEnum::Decisions,
             self::Purchases, self::Receipts, self::Inventory, self::Transfers, self::Finance, self::Analytics => PortalGroupEnum::Purchasing,
-            self::Suppliers, self::Items, self::ItemCategories, self::Companies, self::Workshops, self::JobTypes, self::EngineTypes, self::LoanTypes, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
+            self::Suppliers, self::Items, self::ItemCategories, self::Companies, self::Workshops, self::JobCategories, self::JobTypes, self::ServicePackages, self::EngineTypes, self::LoanTypes, self::LoanChecklistItems, self::Checklists, self::ActivityLog, self::AlertTypes, self::NotificationTemplates => PortalGroupEnum::Catalogs,
             self::Users, self::Roles, self::Permissions, self::Settings, self::LogViewer, self::InitialLoad => PortalGroupEnum::Administration,
             self::Vehicles, self::Maintenance, self::AssetLoans => PortalGroupEnum::Fleet,
             default => null,
@@ -166,7 +171,6 @@ enum PortalSectionEnum: string
         return match ($this) {
             self::Approvals => __('Orders waiting for your decision.'),
             self::Expenses => __('External expenses waiting for approval.'),
-            self::OdometerReadings => __('Suspicious mileage readings to review.'),
             self::Voids => __('Requests to void a service order.'),
             self::WarrantyApprovals => __('In-house work on equipment under warranty.'),
             self::SyncConflicts => __('Actions made offline that need your decision.'),
@@ -185,9 +189,12 @@ enum PortalSectionEnum: string
             self::Vehicles => __('Equipment, meters and warranty.'),
             self::Maintenance => __('Preventive calendar and plans.'),
             self::AssetLoans => __('Equipment lent to third parties.'),
+            self::JobCategories => __('Headings that group the job types.'),
+            self::ServicePackages => __('Templates that preload jobs and suggest parts.'),
             self::JobTypes => __('Labor rates and estimated times.'),
             self::EngineTypes => __('Engines used by tractor units.'),
             self::LoanTypes => __('Reasons for lending equipment.'),
+            self::LoanChecklistItems => __('Parts checked when lending equipment.'),
             self::Checklists => __('Check-in and check-out points.'),
             self::ActivityLog => __('Who changed what, and when.'),
             self::AlertTypes => __('Who is notified and how early.'),
@@ -208,7 +215,6 @@ enum PortalSectionEnum: string
             self::Field => PermissionsEnum::ExecuteServiceOrders,
             self::SyncConflicts => PermissionsEnum::ReviewSyncConflicts,
             self::Expenses => PermissionsEnum::ApproveExpenses,
-            self::OdometerReadings => PermissionsEnum::ApproveOdometerReadings,
             self::Voids => PermissionsEnum::ApproveVoids,
             self::WarrantyApprovals => PermissionsEnum::ApproveWarrantyWork,
             self::Approvals => PermissionsEnum::ApprovePurchaseOrders,
@@ -229,9 +235,10 @@ enum PortalSectionEnum: string
             self::Items, self::ItemCategories => PermissionsEnum::ManageItems,
             self::Companies => PermissionsEnum::ManageCompanies,
             self::Workshops => PermissionsEnum::ManageWorkshops,
-            self::JobTypes => PermissionsEnum::ManageJobTypes,
+            self::JobCategories, self::JobTypes, self::ServicePackages => PermissionsEnum::ManageJobTypes,
             self::EngineTypes => PermissionsEnum::ManageEngineTypes,
             self::LoanTypes => PermissionsEnum::ManageLoanTypes,
+            self::LoanChecklistItems => PermissionsEnum::ManageLoanTypes,
             self::Checklists => PermissionsEnum::ManageChecklists,
             self::Users => PermissionsEnum::ViewUsers,
             // Solo para el administrador.
@@ -245,7 +252,6 @@ enum PortalSectionEnum: string
         return once(fn (): int => match ($this) {
             self::Approvals => PurchaseOrder::where('status', PurchaseOrderStatusEnum::PendingApproval)->count(),
             self::Expenses => ServiceOrderExternalExpense::where('status', ExpenseStatusEnum::Pending)->count(),
-            self::OdometerReadings => OdometerReading::where('status', OdometerReadingStatusEnum::Suspicious)->count(),
             self::Voids => ServiceOrderVoid::where('status', VoidStatusEnum::Requested)->count(),
             self::WarrantyApprovals => WarrantyApproval::where('status', ApprovalStatusEnum::Pending)->count(),
             self::SyncConflicts => OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->whereNull('payload->reading_id')->count(),

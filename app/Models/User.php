@@ -20,7 +20,7 @@ use Laravel\Passkeys\PasskeyAuthenticatable;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale', 'hourly_cost'])]
+#[Fillable(['name', 'email', 'password', 'active', 'is_internal', 'azure_id', 'sso_provider', 'locale', 'hourly_cost', 'username', 'must_change_password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements HasLocalePreference, OAuthenticatable, PasskeyUser
 {
@@ -42,6 +42,7 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
             'password' => 'hashed',
             'active' => 'boolean',
             'is_internal' => 'boolean',
+            'must_change_password' => 'boolean',
             'hourly_cost' => 'decimal:2',
         ];
     }
@@ -52,6 +53,8 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
             if (blank($user->password)) {
                 $user->password = Str::random(32);
             }
+
+            $user->username = filled($user->username) ? Str::lower($user->username) : static::availableUsername($user->email);
         });
 
         static::updating(function (User $user): void {
@@ -149,6 +152,27 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     public function authorizedVoids(): HasMany
     {
         return $this->hasMany(ServiceOrderVoid::class, 'authorized_by_id');
+    }
+
+    /** Usuario derivado del correo (antes de la arroba), con un número si ya existe. */
+    public static function availableUsername(string $email): string
+    {
+        $base = Str::of(Str::before($email, '@'))->lower()->replaceMatches('/[^a-z0-9._-]/', '')->limit(30, '')->value() ?: 'user';
+        $name = $base;
+
+        for ($i = 2; static::where('username', $name)->exists(); $i++) {
+            $name = $base.$i;
+        }
+
+        return $name;
+    }
+
+    /** Quien ingresa puede escribir su usuario o su correo. */
+    public static function findByLogin(string $login): ?self
+    {
+        $login = Str::lower(trim($login));
+
+        return static::whereRaw('LOWER(username) = ?', [$login])->orWhereRaw('LOWER(email) = ?', [$login])->first();
     }
 
     public static function findByEmail(string $email): ?self

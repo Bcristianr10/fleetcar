@@ -107,7 +107,7 @@ class CalculateIndicators
 
     private function costPerKm(Collection $orders, array $range): Collection
     {
-        $distances = OdometerReading::where('status', OdometerReadingStatusEnum::Valid)->whereBetween('date', $range)
+        $distances = OdometerReading::whereNotNull('km')->whereBetween('date', $range)
             ->get()->groupBy('vehicle_id')->map(fn (Collection $readings): int => $readings->max('km') - $readings->min('km'));
 
         return $orders->groupBy('serviceRequest.vehicle_id')

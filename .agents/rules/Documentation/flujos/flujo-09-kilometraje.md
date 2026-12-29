@@ -6,6 +6,8 @@ Evitar lecturas de km erróneas o manipuladas, que alimentan garantías, alertas
 ## Actores
 Mecánico (PWA) · Sistema · Aprobador.
 
+> Ver al final "Ampliación — lecturas sin aprobación y horómetro": reemplaza el paso del aprobador y los estados `SUSPICIOUS`/`REJECTED`.
+
 ## Pasos
 1. **Disparador:** se registra un km (solicitud de servicio, checklist o ajuste).
 2. El mecánico ingresa el **km** y la **foto del odómetro**. → `odometer_readings`.
@@ -40,3 +42,12 @@ Reglas en `app/Actions/OdometerActions.php`. La foto del odómetro se pide al re
 - En horómetros el máximo es 24 horas por día. Sin medidor no se pide lectura.
 - La vida útil en km de una pieza solo aplica a equipos en `KM`.
 - Un servicio pasado no hace retroceder el medidor (flujo 13).
+
+
+## Ampliación — lecturas sin aprobación y horómetro
+**Reemplaza** lo dicho arriba sobre `SUSPICIOUS`, `REJECTED` y la decisión del aprobador.
+- Ya **no hay aprobación**. Estados de la lectura: `VALID` y `WARNING`. Una lectura inusual (salto mayor a `max_daily_km` o a 24 h/día) se guarda y actualiza el medidor, pero levanta la alerta `OdometerWarning`. Se eliminaron la pantalla de aprobación, su controlador y el permiso `approve-odometer-readings`; las alertas `ODOMETER_PENDING` y `ODOMETER_RESOLVED` ya no existen.
+- Una lectura **menor** a la actual solo se aplica con **justificación** (cambio de odómetro).
+- `odometer_readings` tiene `km` y `hours` (uno de los dos según el medidor del equipo). `vehicles.current_hours` y `average_daily_hours` acompañan a `current_km` y `average_daily_km`.
+- **Lectura rápida** en la app del mecánico: elige la placa y digita km y, en cabezales, también horas. La foto es opcional.
+- Prioridad del medidor: un cabezal lleva **horas, km y días** y vence con lo que llegue primero; el resto de categorías usa días, y solo usa el medidor si el plan no tiene días.

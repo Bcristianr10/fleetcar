@@ -108,7 +108,7 @@
             <table class="list">
                 @foreach ($checklist->answers as $answer)
                     <tr>
-                        <td>{{ $answer->item->description }}@if ($answer->note) <span class="muted">· {{ $answer->note }}</span>@endif</td>
+                        <td>{{ __($answer->item->description) }}@if ($answer->note) <span class="muted">· {{ $answer->note }}</span>@endif</td>
                         <td class="result">{{ $answer->result->label() }}</td>
                     </tr>
                 @endforeach
@@ -135,7 +135,7 @@
         @foreach ($signatures as $signature)
             <div class="signature">
                 @if ($signature['src'])<img src="{{ $signature['src'] }}" alt="">@endif
-                <div class="line"><strong>{{ $signature['name'] }}</strong><br><span class="muted">{{ $signature['document'] }} · {{ $signature['date'] }}</span></div>
+                <div class="line"><strong>{{ $signature['name'] }}</strong><br><span class="muted">{{ $signature['date'] }}</span></div>
             </div>
         @endforeach
     </main>

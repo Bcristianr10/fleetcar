@@ -61,3 +61,7 @@ Para quien consulta indicadores, el tablero muestra "Operación de un vistazo" (
 El tablero tiene dos pestañas: **Resumen** (decisiones pendientes, órdenes, estado de la flota y operación de un vistazo) e **Indicadores detallados** (indicadores mensuales, tendencias, pausas y tiempo por trabajo, con el filtro de mes). Cada indicador mensual y cada detalle (pausas, tiempo por tipo de trabajo) muestran solo los 5 primeros; los indicadores por equipo avisan cuántos más hay.
 
 Listas: mantenimiento vencido, órdenes abiertas hace más tiempo, equipos con 3 o más correctivos en 90 días y equipos con mayor costo del mes. Los umbrales son constantes de la clase y se ajustan allí.
+
+
+## Alertas agregadas
+`OdometerWarning` (lectura inusual), `MaintenanceDue` y `MaintenanceOverdue` (preventivo, también a la oficina), `LoanDueToday` y `LoanOverdue` (préstamos, al aprobador y a Compras), `EmergencyPurchaseRegistered`. Eliminadas: `BATCH_EXPIRATION`, `ODOMETER_PENDING`, `ODOMETER_RESOLVED`.

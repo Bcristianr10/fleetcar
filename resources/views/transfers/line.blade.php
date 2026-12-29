@@ -1,12 +1,12 @@
 <div class="card bg-body-tertiary border rounded-4 mb-2" data-row>
     <div class="card-body row g-2 align-items-end p-3">
         <div class="col-12 col-md-8">
-            <label class="form-label">@lang('Batch')</label>
+            <label class="form-label">@lang('Item')</label>
             <select class="form-select" name="lines[{{ $index }}][stock]" required>
                 <option value="">@lang('Select...')</option>
                 @foreach ($stocks as $stock)
-                    <option value="{{ $stock->batch_id }}:{{ $stock->company_id }}" @selected(($line['stock'] ?? null) === "{$stock->batch_id}:{$stock->company_id}")>
-                        {{ $stock->batch->purchaseOrderLine->item->name }} · #{{ $stock->batch_id }} · {{ $stock->company->name }} · {{ $stock->available_quantity }}
+                    <option value="{{ $stock['key'] }}" @selected(($line['stock'] ?? null) === $stock['key'])>
+                        {{ $stock['item']->name }} · {{ $stock['company']->name }} · {{ (float) $stock['quantity'] }} {{ $stock['item']->unit }}
                     </option>
                 @endforeach
             </select>

@@ -106,23 +106,6 @@
                 @endforeach
             @endif
 
-            @if ($expiring !== null)
-                <div class="col-12 col-lg-4">
-                    <div class="card bg-surface border rounded-4 h-100">
-                        <div class="card-body p-3">
-                            <h2 class="h6 fw-semibold">@lang('Stock expiring in 30 days')</h2>
-                            @forelse ($expiring as $stock)
-                                <div class="d-flex justify-content-between gap-2 border-bottom py-1 small">
-                                    <span class="min-w-0 text-break">{{ $stock->batch->purchaseOrderLine->item->name }} · {{ $stock->workshop->name }}</span>
-                                    <span @class(['text-nowrap', 'text-danger fw-semibold' => $stock->batch->expires_on->isPast()])>{{ $stock->batch->expires_on->format('d/m/Y') }}</span>
-                                </div>
-                            @empty
-                                <p class="text-body-secondary mb-0">@lang('No records found.')</p>
-                            @endforelse
-                        </div>
-                    </div>
-                </div>
-            @endif
         </div>
 
         @if ($operations && $operations['cards'])

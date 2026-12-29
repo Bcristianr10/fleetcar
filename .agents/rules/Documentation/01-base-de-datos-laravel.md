@@ -1832,3 +1832,31 @@ Parámetro nuevo en `system_settings`: `signature_required` (0 por defecto).
 - **Detalle por pieza en garantía:** resuelto en parte con `external_services.details`.
 - **Descripción de lo realizado:** resuelto con `service_orders.diagnosis`, `service_orders.notes`, `service_order_labors.note` y `material_issue_lines.position`.
 - `indicator_values` y valores NULL: la restricción única no cubre filas con NULL en MariaDB; validar en la capa de aplicación.
+
+
+## Cambios posteriores al diseño original
+Prevalecen sobre las tablas de arriba.
+
+| Tabla | Cambio |
+|---|---|
+| `batches` | sin `manufactured_on` ni `expires_on`; `actual_unit_cost` DECIMAL(14,4). Es la capa de costo FIFO |
+| `items` | `purchase_unit`, `conversion_factor` DECIMAL(12,3) |
+| `purchase_order_lines` | `purchase_unit`, `conversion_factor`; `estimated_cost` DECIMAL(14,4) |
+| `material_issue_lines` | `unit_cost` DECIMAL(14,4) |
+| `goods_receipts` | se quitan `file_url` y `disk` |
+| `goods_receipt_attachments` (nueva) | `goods_receipt_id`, `file_url`, `disk`, `original_name` |
+| `vehicles` | `chassis_number` → `vin`; `engine_number`, `model`, `current_hours`, `average_daily_hours`, `last_service_on/km/hours`, `next_service_on` |
+| `odometer_readings` | `km` anulable, `hours`, estados `VALID`/`WARNING`; sin `rejection_reason` |
+| `maintenance_plans` | `interval_hours`, `last_done_hours`, `warn_hours`, `warn_km`, `warn_days` |
+| `asset_loans` | `out_at`, `receiving_company`, `departure_signature_url/disk`, `photos_required` |
+| `asset_loan_photos` (nueva) | `asset_loan_id`, `stage`, `file_url`, `disk`, `original_name` |
+| `loan_checklist_items` (nueva) | `name` único, `active` |
+| `asset_loan_checklist_answers` (nueva) | `asset_loan_id`, `loan_checklist_item_id`, `condition`, `notes`; único por préstamo e ítem |
+| `service_order_mechanics` (nueva) | `service_order_id`, `user_id`, `assigned_by_id`, `assigned_at` |
+| `service_order_labors` | `status`, `completed_at/by_id`, `added_by_id`, `added_during_progress` |
+| `service_order_task_sessions` (nueva) | `service_order_labor_id`, `user_id`, `started_at`, `ended_at`, `pause_reason`, `end_kind` |
+| `service_orders` | `submitted_at/by_id`, `approved_at/by_id` |
+| `service_order_reviews` (nueva) | `service_order_id`, `user_id`, `decision`, `notes` |
+| `service_packages`, `job_type_service_package` (nuevas) | paquetes y sus tipos de trabajo |
+| `item_job_type` (nueva) | repuestos sugeridos por tipo de trabajo (reemplaza a `item_service_package`) |
+| `job_categories` (nueva) | categoría de los tipos de trabajo |

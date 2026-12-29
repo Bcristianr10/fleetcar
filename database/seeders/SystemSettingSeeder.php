@@ -21,7 +21,10 @@ class SystemSettingSeeder extends Seeder
             'parts_margin_percent' => ['0', 'Profit percentage added to parts billed to external equipment'],
             'currency_symbol' => ['$', 'Currency symbol shown next to every money value'],
             'signature_required' => ['0', 'Require the delivery signature to close a service order'],
-            'maintenance_by_usage' => ['0', 'Also schedule maintenance by kilometers or hours of use (off: by days only)'],
+            'maintenance_warn_hours' => ['30', 'Hours before the service limit to raise the early warning'],
+            'maintenance_warn_km' => ['1000', 'Kilometers before the service limit to raise the early warning'],
+            'maintenance_warn_days' => ['7', 'Days before the service date to raise the early warning'],
+            'maintenance_by_usage' => ['1', 'Also schedule maintenance by kilometers or hours of use (off: by days only)'],
         ];
 
         foreach ($settings as $key => [$value, $description]) {

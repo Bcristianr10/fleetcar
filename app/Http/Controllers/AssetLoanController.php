@@ -4,20 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
+use App\Actions\FieldControlActions;
 use App\Enums\LoanConditionEnum;
+use App\Enums\LoanPhotoStageEnum;
 use App\Enums\OperationalStatusEnum;
 use App\Enums\PermissionsEnum;
 use App\Models\ActivityLog;
 use App\Models\Alert;
 use App\Models\AssetLoan;
+use App\Models\AssetLoanPhoto;
+use App\Models\LoanChecklistItem;
 use App\Models\LoanType;
 use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /** Préstamos de activos a terceros y su seguimiento. */
 class AssetLoanController extends Controller
@@ -30,9 +40,11 @@ class AssetLoanController extends Controller
             'status' => $status,
             'loans' => AssetLoan::with(['vehicle', 'loanType'])
                 ->when($status === 'open', fn ($query) => $query->whereNull('returned_on'))
+                ->when($status === 'overdue', fn ($query) => $query->whereNull('returned_on')->whereDate('expected_return_on', '<', today()))
                 ->when($status === 'returned', fn ($query) => $query->whereNotNull('returned_on'))
                 ->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))
                 ->orderBy('expected_return_on')->get(),
+            'out' => AssetLoan::whereNull('returned_on')->when($request->query('category'), fn ($query, string $category) => $query->whereHas('vehicle', fn ($query) => $query->ofCategory($category)))->get(['expected_return_on']),
             'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
         ]);
     }
@@ -40,7 +52,7 @@ class AssetLoanController extends Controller
     public function show(Request $request, AssetLoan $loan): View
     {
         return view('asset-loans.show', [
-            'loan' => $loan->load(['vehicle.company', 'loanType', 'registeredBy', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
+            'loan' => $loan->load(['vehicle.company', 'loanType', 'registeredBy', 'photos', 'checklistAnswers.loanChecklistItem', 'notes' => fn ($query) => $query->with('user')->latest('date')]),
             'canManage' => $request->user()->can(PermissionsEnum::ManageAssetLoans->value),
         ]);
     }
@@ -57,20 +69,40 @@ class AssetLoanController extends Controller
         return $this->form($loan);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, FieldControlActions $control): RedirectResponse
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, true);
 
-        $loan = DB::transaction(function () use ($request, $data): AssetLoan {
+        $loanId = null;
+
+        $loan = rescue(fn () => $this->createLoan($request, $data, $control, $loanId), function (Throwable $exception) use (&$loanId): never {
+            // Si algo falla, las fotos y la firma ya subidas no quedan huérfanas en el disco.
+            $loanId && Storage::disk(config('filesystems.uploads_disk'))->deleteDirectory("asset-loans/{$loanId}");
+
+            throw $exception;
+        }, false);
+
+        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
+    }
+
+    private function createLoan(Request $request, array $data, FieldControlActions $control, ?int &$loanId): AssetLoan
+    {
+        return DB::transaction(function () use ($request, $data, $control, &$loanId): AssetLoan {
             $this->lockAvailable($data['vehicle_id']);
 
-            $loan = AssetLoan::create([...$data, 'registered_by_id' => $request->user()->id]);
+            $loan = AssetLoan::create([...Arr::except($data, ['departure_photos', 'departure_signature', 'checklist']), 'registered_by_id' => $request->user()->id, 'photos_required' => true]);
+            $loanId = $loan->id;
+            $loan->update(['departure_signature_url' => $control->storeImage("asset-loans/{$loan->id}", $data['departure_signature']), 'departure_signature_disk' => config('filesystems.uploads_disk')]);
+            $this->storePhotos($loan, LoanPhotoStageEnum::Departure, $data['departure_photos']);
+
+            foreach ($data['checklist'] ?? [] as $itemId => $answer) {
+                $loan->checklistAnswers()->create(['loan_checklist_item_id' => $itemId, 'condition' => $answer['condition'], 'notes' => $answer['notes'] ?? null]);
+            }
+
             ActivityLog::record($loan, ActivityActionEnum::Create, null, $loan->attributesToArray());
 
             return $loan;
         });
-
-        return to_route('asset-loans.show', $loan)->with('success', __('Saved successfully.'));
     }
 
     public function update(Request $request, AssetLoan $loan): RedirectResponse
@@ -103,12 +135,16 @@ class AssetLoanController extends Controller
             'return_condition' => ['required', Rule::enum(LoanConditionEnum::class)],
             'return_notes' => ['nullable', 'string', 'max:500'],
             'damage_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999'],
-        ], attributes: ['returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes'), 'damage_amount' => __('Damage amount')]);
+            // Los préstamos anteriores a las fotos no las exigen.
+            'return_photos' => [$loan->photos_required ? 'required' : 'nullable', 'array', ...($loan->photos_required ? ['min:2'] : [])],
+            'return_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], ['return_photos.required' => __('Upload at least 2 photos of the equipment.'), 'return_photos.min' => __('Upload at least 2 photos of the equipment.')], attributes: ['return_photos' => __('Photos'), 'returned_on' => __('Return date'), 'return_condition' => __('Condition on return'), 'return_notes' => __('Condition notes'), 'damage_amount' => __('Damage amount')]);
         // Solo un equipo dañado lleva monto.
         $data['damage_amount'] = $data['return_condition'] === LoanConditionEnum::Damaged->value ? $data['damage_amount'] ?? null : null;
 
         DB::transaction(function () use ($loan, $data): void {
-            $loan->update($data);
+            $loan->update(Arr::except($data, 'return_photos'));
+            $this->storePhotos($loan, LoanPhotoStageEnum::Return, $data['return_photos'] ?? []);
             $this->closeAlerts($loan, AlertStatusEnum::Handled);
             ActivityLog::record($loan, ActivityActionEnum::Update, ['returned_on' => null], $data);
 
@@ -167,18 +203,52 @@ class AssetLoanController extends Controller
         ]));
     }
 
+    /** @param  list<UploadedFile>  $files */
+    private function storePhotos(AssetLoan $loan, LoanPhotoStageEnum $stage, array $files): void
+    {
+        foreach ($files as $file) {
+            $loan->photos()->create([
+                'stage' => $stage,
+                'file_url' => $file->store("asset-loans/{$loan->id}", config('filesystems.uploads_disk')),
+                'disk' => config('filesystems.uploads_disk'),
+                'original_name' => str($file->getClientOriginalName())->limit(200, '')->value(),
+            ]);
+        }
+    }
+
+    public function photo(AssetLoanPhoto $photo): StreamedResponse
+    {
+        return Storage::disk($photo->disk)->response($photo->file_url);
+    }
+
+    public function signature(AssetLoan $loan): StreamedResponse
+    {
+        abort_if($loan->departure_signature_url === null, 404);
+
+        return Storage::disk($loan->departure_signature_disk)->response($loan->departure_signature_url);
+    }
+
     private function form(AssetLoan $loan): View
     {
         return view('asset-loans.form', [
+            'checklistItems' => LoanChecklistItem::where('active', true)->orderBy('name')->get(),
             'loan' => $loan,
             'loanTypes' => LoanType::where('active', true)->orWhere('id', $loan->loan_type_id)->orderBy('name')->get(),
             'vehicles' => Vehicle::whereDoesntHave('loans', fn ($query) => $query->whereNull('returned_on')->when($loan->exists, fn ($query) => $query->whereKeyNot($loan->id)))->orderBy('plate')->get(),
         ]);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $creating = false): array
     {
         $isRental = LoanType::whereKey($request->input('loan_type_id'))->where('is_rental', true)->exists();
+        $operational = $request->filled('loan_type_id') && ! $isRental;
+        $items = LoanChecklistItem::where('active', true)->pluck('id');
+
+        // La hora se captura en hora local y se guarda en UTC; la fecha de salida sigue a la hora local.
+        if ($request->filled('out_at') && is_string($request->input('out_at')) && strtotime((string) $request->input('out_at')) !== false) {
+            $local = Carbon::parse($request->input('out_at'), 'America/Bogota');
+            $request->merge(['out_at' => $local->copy()->utc()->toDateTimeString(), 'out_on' => $local->toDateString()]);
+        }
 
         $data = $request->validate([
             'rental_amount' => [$isRental ? 'required' : 'nullable', 'numeric', 'min:0', 'max:999999999999'],
@@ -188,13 +258,27 @@ class AssetLoanController extends Controller
             'departure_notes' => ['nullable', 'string', 'max:500'],
             'borrower_name' => ['required', 'string', 'max:150'],
             'borrower_document' => ['nullable', 'string', 'max:30'],
-            'borrower_phone' => ['nullable', 'string', 'max:30'],
-            'out_on' => ['required', 'date', 'before_or_equal:today'],
+            'borrower_phone' => [$operational ? 'required' : 'nullable', 'string', 'max:30'],
+            'receiving_company' => [$operational ? 'required' : 'nullable', 'string', 'max:150'],
+            'out_at' => ['required', 'date', 'before_or_equal:'.now()->addMinutes(5)->toDateTimeString()],
+            'out_on' => ['required', 'date'],
             'expected_return_on' => ['required', 'date', 'after_or_equal:out_on'],
             'location' => ['required', 'string', 'max:300'],
+            ...($creating ? [
+                'departure_photos' => ['required', 'array', 'min:2'],
+                'departure_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+                'departure_signature' => ['required', 'string', 'starts_with:data:image/png;base64,'],
+                'checklist' => [$items->isEmpty() ? 'nullable' : 'required', 'array', fn (string $attribute, mixed $value, \Closure $fail) => collect(array_keys((array) $value))->map(fn (mixed $key): int => (int) $key)->sort()->values()->all() === $items->sort()->values()->all() || $fail(__('Answer every item of the checklist.'))],
+                'checklist.*.condition' => ['required', Rule::enum(LoanConditionEnum::class)],
+                'checklist.*.notes' => ['nullable', 'string', 'max:300'],
+            ] : []),
+        ], [
+            'departure_photos.min' => __('Upload at least 2 photos of the equipment.'),
+            'departure_photos.required' => __('Upload at least 2 photos of the equipment.'),
+            'departure_signature.required' => __('The recipient must sign.'),
         ], attributes: [
             'rental_amount' => __('Rental amount'), 'vehicle_id' => __('Vehicle'), 'loan_type_id' => __('Loan type'), 'departure_condition' => __('Condition at departure'), 'departure_notes' => __('Condition notes'), 'borrower_name' => __('Borrower'), 'borrower_document' => __('Document'), 'borrower_phone' => __('Phone'),
-            'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
+            'out_at' => __('Departure date and time'), 'receiving_company' => __('Receiving company'), 'departure_photos' => __('Photos'), 'out_on' => __('Departure date'), 'expected_return_on' => __('Expected return'), 'location' => __('Current location'),
         ]);
 
         // Fuera de un alquiler no hay monto.

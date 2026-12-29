@@ -10,19 +10,23 @@ use App\Enums\VoidStatusEnum;
 use App\Enums\OdometerReadingStatusEnum;
 use App\Enums\OfflineOperationStatusEnum;
 use App\Enums\OfflineOperationTypeEnum;
+use App\Enums\OwnershipEnum;
 use App\Enums\PermissionsEnum;
+use App\Enums\RolesEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
 use App\Models\ChecklistTemplate;
 use App\Models\Item;
 use App\Models\JobType;
 use App\Models\PurchaseOrder;
+use App\Models\ServicePackage;
 use App\Models\Supplier;
 use App\Models\OdometerReading;
 use App\Models\OfflineOperation;
 use App\Models\ServiceOrder;
 use App\Models\Stock;
 use App\Models\SystemSetting;
+use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,6 +34,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Módulo del mecánico: el único que funciona sin conexión. */
 class FieldController extends Controller
@@ -49,20 +54,38 @@ class FieldController extends Controller
         return response()->json([
             'token' => csrf_token(),
             'downloaded_at' => now()->toIso8601String(),
+            'me' => ['id' => $request->user()->id, 'name' => $request->user()->name],
             'workshops' => $workshops->map(fn ($workshop): array => [
                 ...$workshop->only(['id', 'name', 'latitude', 'longitude', 'radius_meters', 'tolerance_meters', 'requires_location']),
                 'company_ids' => $workshop->companies->pluck('id'),
                 'company_names' => $workshop->companies->pluck('name', 'id'),
             ]),
-            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents'])
+            // Solo lectura: lo que el resto del taller tiene abierto y quién lo inició.
+            'workshop_orders' => ServiceOrder::with(['serviceRequest.vehicle', 'serviceRequest.mechanic:id,name', 'assignedMechanics:id,name', 'takeoverRequests' => fn ($query) => $query->where('user_id', $request->user()->id)->latest('id')])
+                ->whereIn('workshop_id', $workshops->pluck('id'))
+                ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
+                ->whereDoesntHave('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                ->whereDoesntHave('assignedMechanics', fn ($query) => $query->whereKey($request->user()->id))
+                ->latest('id')->limit(100)->get()->map(fn (ServiceOrder $order): array => [
+                    'id' => $order->id,
+                    'plate' => $order->serviceRequest->vehicle->plate,
+                    'status' => $order->finished_at && $order->status !== ServiceOrderStatusEnum::PendingApproval ? 'FINISHED' : $order->status->value,
+                    'started_by' => $order->serviceRequest->mechanic->name,
+                    'team' => $order->assignedMechanics->pluck('name')->reject(fn (string $name): bool => $name === $order->serviceRequest->mechanic->name)->values(),
+                    'started_at' => ($order->started_at ?? $order->created_at)?->toIso8601String(),
+                    'workshop_id' => $order->workshop_id,
+                    'takeover' => $order->takeoverRequests->first()?->status->value,
+                ]),
+            'orders' => ServiceOrder::with(['serviceRequest.vehicle', 'pauses', 'serviceOrderChecklists', 'signatures', 'voids', 'externalExpenses', 'evidences', 'emergencyPurchases.supplier', 'emergencyPurchases.purchaseOrderLines.item', 'locationEvents', 'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'customerParts', 'labors.jobType.items', 'assignedMechanics:id'])
                 ->whereNotNull('uuid')
                 ->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])
-                ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $request->user()->id))
+                    ->orWhereHas('assignedMechanics', fn ($query) => $query->whereKey($request->user()->id)))
                 ->get()->map(fn (ServiceOrder $order): array => [
                     'uuid' => $order->uuid,
                     'vehicle_id' => $order->serviceRequest->vehicle_id,
                     'plate' => $order->serviceRequest->vehicle->plate,
-                    'status' => $order->finished_at ? 'FINISHED' : $order->status->value,
+                    'status' => $order->status === ServiceOrderStatusEnum::PendingApproval ? $order->status->value : ($order->finished_at ? 'FINISHED' : $order->status->value),
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
                     'site' => $order->site->value,
@@ -70,8 +93,21 @@ class FieldController extends Controller
                     'evidence_types' => $order->evidences->map(fn ($evidence): string => $evidence->type->value),
                     'finished_at' => $order->finished_at?->toIso8601String(),
                     'estimated_minutes' => $order->estimated_minutes,
+                    'primary_mechanic_id' => $order->serviceRequest->mechanic_id,
+                    'mechanic_ids' => $order->assignedMechanics->pluck('id')->push($order->serviceRequest->mechanic_id)->unique()->values(),
                     'checklists' => $order->serviceOrderChecklists->pluck('stage'),
                     'signatures' => $order->signatures->pluck('stage'),
+                    'tasks' => $order->labors->map(fn ($labor): array => [
+                        'id' => $labor->id,
+                        'name' => $labor->jobType->name,
+                        'category' => $labor->jobType->jobCategory?->name,
+                        'note' => $labor->note,
+                        'status' => $labor->status->value,
+                        'done_by' => $labor->completedBy?->name,
+                        'mine' => $labor->sessions->contains(fn ($session): bool => $session->ended_at === null && $session->user_id === $request->user()->id),
+                        'others' => $labor->sessions->filter(fn ($session): bool => $session->ended_at === null && $session->user_id !== $request->user()->id)->map(fn ($session): string => $session->user->name)->values(),
+                    ]),
+                    'signature_required' => $order->serviceRequest->vehicle->ownership === OwnershipEnum::External,
                     // Solo cuentan las fotos del final del trabajo; en un rescate se ven todas.
                     'evidences' => $order->evidences->filter(fn ($evidence): bool => $order->site === ServiceSiteEnum::Road || ($order->finished_at && $evidence->device_date >= $order->finished_at))->values()->map(fn ($evidence): array => [
                         'id' => $evidence->id,
@@ -98,6 +134,8 @@ class FieldController extends Controller
                         'quantity' => $purchase->purchaseOrderLines->first()?->ordered_quantity,
                         'estimated_cost' => $purchase->purchaseOrderLines->first()?->estimated_cost,
                     ]),
+                    'suggested_parts' => $order->labors->flatMap(fn ($labor) => $labor->jobType?->items ?? [])->pluck('name')->unique()->values(),
+                    'customer_parts' => $order->customerParts->map(fn ($part): array => ['id' => $part->id, 'description' => $part->description, 'quantity' => $part->quantity, 'unit' => $part->unit]),
                     'expenses' => $order->externalExpenses->map(fn ($expense): array => [
                         'id' => $expense->id,
                         'description' => $expense->description,
@@ -111,17 +149,27 @@ class FieldController extends Controller
                     ]),
                 ]),
             'vehicles' => Vehicle::whereIn('company_id', $companyIds)->orderBy('plate')
-                ->select(['id', 'company_id', 'plate', 'unit_code', 'mounted_on_id', 'category', 'meter_type', 'current_km', 'warranty_until_date', 'warranty_until_km'])
-                ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query->where('status', OdometerReadingStatusEnum::Valid)], 'date')
+                ->select(['id', 'company_id', 'plate', 'unit_code', 'mounted_on_id', 'category', 'meter_type', 'current_km', 'current_hours', 'warranty_until_date', 'warranty_until_km'])
+                ->withMax(['odometerReadings as last_reading_at' => fn ($query) => $query], 'date')
                 ->with(['warrantyApprovals' => fn ($query) => $query->whereNull('service_request_id')->where('status', '!=', ApprovalStatusEnum::Rejected)])
                 ->get()->map(fn (Vehicle $vehicle): array => [
                     ...$vehicle->withoutRelations()->toArray(),
                     'warranty_work' => $vehicle->warrantyApprovals->first()?->status->value,
                     'last_reading_at' => $vehicle->last_reading_at ? Carbon::parse($vehicle->last_reading_at)->toIso8601String() : null,
                 ]),
-            'job_types' => JobType::orderBy('name')->get(),
+            'mechanics' => User::role(RolesEnum::Mechanic->value)->where('active', true)->with('workshops:id')->orderBy('name')->get()->map(fn (User $mechanic): array => [
+                'id' => $mechanic->id,
+                'name' => $mechanic->name,
+                'workshop_ids' => $mechanic->workshops->pluck('id')->intersect($workshops->pluck('id'))->values(),
+            ])->filter(fn (array $mechanic): bool => $mechanic['workshop_ids']->isNotEmpty())->values(),
+            'job_types' => JobType::with(['jobCategory:id,name', 'items:id,name'])->orderBy('name')->get(),
+            'packages' => ServicePackage::where('active', true)->with('jobTypes:id')->orderBy('name')->get()->map(fn (ServicePackage $package): array => [
+                'id' => $package->id,
+                'name' => $package->name,
+                'job_type_ids' => $package->jobTypes->pluck('id'),
+            ]),
             // Solo para quien puede pedir compras de emergencia.
-            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
+            'suppliers' => $canBuy ? Supplier::where('active', true)->orderBy('name')->get(['id', 'name', 'payment_terms']) : [],
             'items' => $canBuy ? Item::orderBy('name')->get(['id', 'name', 'unit']) : [],
             'settings' => SystemSetting::pluck('value', 'key'),
             // Solo los que la oficina aún no ha resuelto.
@@ -132,33 +180,21 @@ class FieldController extends Controller
                     'vehicle_id' => $operation->payload['vehicle_id'] ?? null,
                     'details' => $operation->details,
                     'device_date' => $operation->device_date->toIso8601String(),
-                ])->toBase()->concat($this->readingsToReview($request->user()->id)),
-            'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get(),
+                ])->toBase(),
+            'checklists' => ChecklistTemplate::where('active', true)->with('templateItems')->get()
+                ->each(fn (ChecklistTemplate $template) => $template->templateItems->each(fn ($item) => $item->description = __($item->description))),
+            // El mecánico ve existencias por repuesto; de qué capa sale lo decide el servidor (FIFO).
             'stock' => Stock::whereIn('workshop_id', $workshops->pluck('id'))->with('batch.purchaseOrderLine.item')->get()
-                ->map(fn (Stock $stock): array => [
-                    'batch_id' => $stock->batch_id,
-                    'workshop_id' => $stock->workshop_id,
-                    'company_id' => $stock->company_id,
-                    'item' => $stock->batch->purchaseOrderLine->item->name,
-                    'unit' => $stock->batch->purchaseOrderLine->item->unit,
-                    'expires_on' => $stock->batch->expires_on?->toDateString(),
-                    'quantity' => $stock->available_quantity,
-                ]),
+                ->groupBy(fn (Stock $stock): string => "{$stock->batch->purchaseOrderLine->item_id}|{$stock->workshop_id}|{$stock->company_id}")
+                ->map(fn ($group): array => [
+                    'item_id' => $group->first()->batch->purchaseOrderLine->item_id,
+                    'workshop_id' => $group->first()->workshop_id,
+                    'company_id' => $group->first()->company_id,
+                    'item' => $group->first()->batch->purchaseOrderLine->item->name,
+                    'unit' => $group->first()->batch->purchaseOrderLine->item->unit,
+                    'quantity' => $group->reduce(fn (string $total, Stock $stock): string => bcadd($total, $stock->available_quantity, 3), '0.000'),
+                ])->filter(fn (array $row): bool => bccomp($row['quantity'], '0', 3) > 0)->sortBy('item')->values(),
         ])->header('Cache-Control', 'no-store');
-    }
-
-    /** Lecturas pendientes de aprobación y las rechazadas de la última semana. */
-    private function readingsToReview(int $userId): Collection
-    {
-        return OdometerReading::where('user_id', $userId)
-            ->where(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Suspicious)
-                ->orWhere(fn ($query) => $query->where('status', OdometerReadingStatusEnum::Rejected)->where('date', '>=', now()->subWeek())))
-            ->oldest('date')->get()->toBase()->map(fn (OdometerReading $reading): array => [
-                'type' => OfflineOperationTypeEnum::OdometerReading->value,
-                'vehicle_id' => $reading->vehicle_id,
-                'details' => trim("{$reading->vehicle->formatMeter($reading->km)} · {$reading->status->label()} {$reading->rejection_reason}"),
-                'device_date' => $reading->date->toIso8601String(),
-            ]);
     }
 
     public function sync(Request $request, SyncOfflineOperation $syncOfflineOperation): JsonResponse
@@ -171,10 +207,13 @@ class FieldController extends Controller
             'operations.*.device_date' => ['required', 'date', 'before:+10 minutes'],
         ])['operations'];
 
-        // En el orden en que se capturaron.
-        return response()->json(['results' => array_map(
-            fn (array $data): array => $syncOfflineOperation->handle($data, $request->user())->only(['uuid', 'status', 'details']),
-            $operations,
-        )]);
+        // En el orden en que se capturaron; una operación ajena no detiene las demás.
+        return response()->json(['results' => array_map(function (array $data) use ($syncOfflineOperation, $request): array {
+            try {
+                return $syncOfflineOperation->handle($data, $request->user())->only(['uuid', 'status', 'details']);
+            } catch (HttpException) {
+                return ['uuid' => $data['uuid'], 'status' => OfflineOperationStatusEnum::Rejected->value, 'details' => __('This operation does not belong to this user.')];
+            }
+        }, $operations)]);
     }
 }

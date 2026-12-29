@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['purchase_order_id', 'received_by', 'received_at', 'reference', 'invoice_date', 'file_url', 'disk'])]
+#[Fillable(['purchase_order_id', 'received_by', 'received_at', 'reference', 'invoice_date'])]
 class GoodsReceipt extends Model
 {
     /** @use HasFactory<GoodsReceiptFactory> */
@@ -35,6 +35,11 @@ class GoodsReceipt extends Model
     public function receivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(GoodsReceiptAttachment::class, 'goods_receipt_id');
     }
 
     public function batches(): HasMany

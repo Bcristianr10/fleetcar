@@ -47,10 +47,8 @@ class PurchaseOrder extends Model
     /** Órdenes que el usuario puede recibir: abiertas y, si tiene talleres asignados, solo las de ellos. */
     public function scopeReceivableBy(Builder $query, User $user): void
     {
-        $workshopIds = $user->workshops()->pluck('workshops.id');
-
         $query->whereIn('status', [PurchaseOrderStatusEnum::Approved, PurchaseOrderStatusEnum::Partial])
-            ->when($workshopIds->isNotEmpty(), fn (Builder $query) => $query->whereIn('workshop_id', $workshopIds));
+            ->unless($user->isAdmin(), fn (Builder $query) => $query->whereIn('workshop_id', $user->workshops()->pluck('workshops.id')));
     }
 
     public function serviceOrder(): BelongsTo
