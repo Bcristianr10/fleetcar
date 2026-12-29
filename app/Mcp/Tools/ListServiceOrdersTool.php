@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Enums\PermissionsEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
+use App\Mcp\Concerns\DescribesServiceOrders;
 use App\Mcp\Concerns\MatchesText;
 use App\Models\ServiceOrder;
 use App\Models\User;
@@ -19,11 +20,11 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Lists service orders (maintenance jobs) with status, type, vehicle, mechanic, workshop and times. Without a status it returns only the orders still active (open, in progress, paused or pending approval). Mechanics only see their own orders. Costs are not included. Searches ignore case, accents and plurals. Read-only.')]
+#[Description('Lists service orders (maintenance jobs) with number, status, type, vehicle, mechanic, workshop, times and, only for users allowed to see them, costs. With no filters it returns only active orders (open, in progress, paused or pending approval); when you filter by vehicle or order number it returns orders in any status, including closed ones. Mechanics only see their own orders. For the full detail of one order (parts used, labor, pauses, checklists) use get-service-order-tool. Searches ignore case, accents and plurals. Read-only.')]
 #[IsReadOnly]
 class ListServiceOrdersTool extends Tool
 {
-    use MatchesText;
+    use DescribesServiceOrders, MatchesText;
 
     public function handle(Request $request): Response
     {
@@ -35,12 +36,15 @@ class ListServiceOrdersTool extends Tool
 
         try {
             $data = $request->validate([
+                'number' => ['nullable', 'string', 'max:30'],
                 'status' => ['nullable', 'string', 'max:50'],
                 'type' => ['nullable', 'string', 'max:50'],
                 'vehicle' => ['nullable', 'string', 'max:100'],
                 'mechanic' => ['nullable', 'string', 'max:100'],
                 'workshop' => ['nullable', 'string', 'max:100'],
-                'days' => ['nullable', 'integer', 'min:1', 'max:365'],
+                'from' => ['nullable', 'date_format:Y-m-d'],
+                'to' => ['nullable', 'date_format:Y-m-d'],
+                'days' => ['nullable', 'integer', 'min:1', 'max:3650'],
                 'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
             ]);
         } catch (ValidationException $exception) {
@@ -58,47 +62,33 @@ class ListServiceOrdersTool extends Tool
             return Response::error('Invalid status or type. Valid statuses: '.implode(', ', array_column(ServiceOrderStatusEnum::cases(), 'value')).'. Valid types: '.implode(', ', array_column(ServiceRequestTypeEnum::cases(), 'value')).'.');
         }
 
+        $orderId = filled($data['number'] ?? null) ? $this->orderIdFromNumber($data['number']) : null;
         $vehicleIds = $this->matchingIds(Vehicle::class, ['plate', 'unit_code', 'description'], $data['vehicle'] ?? null);
         $mechanicIds = $this->matchingIds(User::class, ['name'], $data['mechanic'] ?? null);
         $workshopIds = $this->matchingIds(Workshop::class, ['name'], $data['workshop'] ?? null);
-        $days = $data['days'] ?? (in_array($status, [ServiceOrderStatusEnum::Closed->value, ServiceOrderStatusEnum::Voided->value], true) ? 30 : null);
+        $anyStatus = $orderId !== null || $vehicleIds !== null;
 
-        $orders = ServiceOrder::query()->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop'])
+        $orders = ServiceOrder::query()->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'labors'])
             ->whereHas('serviceRequest', fn ($serviceRequest) => $serviceRequest->visibleTo($user)
                 ->when($type, fn ($query, string $type) => $query->where('type', $type))
                 ->when($vehicleIds !== null, fn ($query) => $query->whereIn('vehicle_id', $vehicleIds))
                 ->when($mechanicIds !== null, fn ($query) => $query->whereIn('mechanic_id', $mechanicIds))
-                ->when($days, fn ($query, int $days) => $query->where('date', '>=', now()->subDays($days))))
+                ->when($data['days'] ?? null, fn ($query, int $days) => $query->where('date', '>=', now()->subDays($days)))
+                ->when($data['from'] ?? null, fn ($query, string $from) => $query->where('date', '>=', $from.' 00:00:00'))
+                ->when($data['to'] ?? null, fn ($query, string $to) => $query->where('date', '<=', $to.' 23:59:59')))
+            ->when($orderId !== null, fn ($query) => $query->where('id', $orderId))
             ->when($workshopIds !== null, fn ($query) => $query->whereIn('workshop_id', $workshopIds))
-            ->when($status,
-                fn ($query, string $status) => $query->where('status', $status),
-                fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))
+            ->when($status, fn ($query, string $status) => $query->where('status', $status),
+                fn ($query) => $query->unless($anyStatus, fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])))
             ->latest('id')->limit($data['limit'] ?? 30)->get()
-            ->map(fn (ServiceOrder $order): array => [
-                'number' => $order->number,
-                'status' => $order->status->value,
-                'type' => $order->serviceRequest->type->value,
-                'vehicle' => $order->serviceRequest->vehicle?->plate,
-                'vehicle_unit_code' => $order->serviceRequest->vehicle?->unit_code,
-                'vehicle_description' => $order->serviceRequest->vehicle?->description,
-                'mechanic' => $order->serviceRequest->mechanic?->name,
-                'workshop' => $order->workshop?->name,
-                'site' => $order->site?->value,
-                'requested_at' => $order->serviceRequest->date?->toIso8601String(),
-                'started_at' => $order->started_at?->toIso8601String(),
-                'finished_at' => $order->finished_at?->toIso8601String(),
-                'estimated_minutes' => $order->estimated_minutes,
-                'net_minutes' => $order->net_minutes,
-                'diagnosis' => $order->diagnosis,
-                'notes' => $order->notes,
-            ])->all();
+            ->map(fn (ServiceOrder $order): array => $this->orderSummary($order, $user))->all();
 
         if ($orders === []) {
             return Response::json([
                 'count' => 0,
                 'orders' => [],
                 'filters_applied' => array_filter($data),
-                'message' => 'No service orders matched these filters. Without a status only active orders are listed: retry with status CLOSED or VOIDED to see finished ones, or with a single shorter keyword for the vehicle, mechanic or workshop.',
+                'message' => 'No service orders matched these filters. Without a vehicle or order number only active orders are listed: retry with status CLOSED or VOIDED to see finished ones, or with a single shorter keyword for the vehicle, mechanic or workshop.',
             ]);
         }
 
@@ -111,13 +101,16 @@ class ListServiceOrdersTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'status' => $schema->string()->enum(array_column(ServiceOrderStatusEnum::cases(), 'value'))->description('Order status. Omit it to list only active orders (OPEN, IN_PROGRESS, PAUSED, PENDING_APPROVAL).'),
+            'number' => $schema->string()->description('Order number as shown in the app (for example 2026112301) or just its id. Returns that order in any status.'),
+            'status' => $schema->string()->enum(array_column(ServiceOrderStatusEnum::cases(), 'value'))->description('Order status. Omit it to list only active orders (OPEN, IN_PROGRESS, PAUSED, PENDING_APPROVAL), or all statuses when filtering by vehicle or number.'),
             'type' => $schema->string()->enum(array_column(ServiceRequestTypeEnum::cases(), 'value'))->description('Kind of service: PREVENTIVE, CORRECTIVE, ATTACH or DETACH.'),
-            'vehicle' => $schema->string()->description('Vehicle plate, unit code or description. Part of it is enough.'),
+            'vehicle' => $schema->string()->description('Vehicle plate, unit code or description (for example "AL8360"). Part of it is enough. Returns orders in any status.'),
             'mechanic' => $schema->string()->description('Mechanic name. Part of it is enough.'),
             'workshop' => $schema->string()->description('Workshop name. Part of it is enough.'),
-            'days' => $schema->integer()->description('Only orders requested in the last N days (default 30 for CLOSED and VOIDED, no limit otherwise).'),
-            'limit' => $schema->integer()->description('Maximum number of orders (default 30, max 100).'),
+            'from' => $schema->string()->description('Only orders requested on or after this date, format YYYY-MM-DD.'),
+            'to' => $schema->string()->description('Only orders requested on or before this date, format YYYY-MM-DD.'),
+            'days' => $schema->integer()->description('Only orders requested in the last N days.'),
+            'limit' => $schema->integer()->description('Maximum number of orders, newest first (default 30, max 100).'),
         ];
     }
 }
