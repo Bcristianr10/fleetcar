@@ -35,7 +35,7 @@ class ListInventoryTool extends Tool
             ->where('available_quantity', '!=', 0)
             ->when($data['workshop'] ?? null, fn ($query, string $name) => $query->whereRelation('workshop', 'name', 'like', "%{$name}%"))
             ->when($data['company'] ?? null, fn ($query, string $name) => $query->whereRelation('company', 'name', 'like', "%{$name}%"))
-            ->when($data['search'] ?? null, fn ($query, string $term) => $query->whereHas('batch.purchaseOrderLine.item', fn ($item) => $item->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%")))
+            ->when($this->searchTerms($data['search'] ?? null), fn ($query, array $terms) => $query->whereHas('batch.purchaseOrderLine.item', fn ($item) => collect($terms)->each(fn (string $term) => $item->where(fn ($match) => $match->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%")))))
             ->get()
             ->groupBy(fn (Stock $stock): int => $stock->batch->purchaseOrderLine->item->id)
             ->map(fn ($stocks): array => [
@@ -54,6 +54,18 @@ class ListInventoryTool extends Tool
             ->sortBy('name')->values()->take($data['limit'] ?? 50)->all();
 
         return Response::json(['count' => count($items), 'items' => $items]);
+    }
+
+    /**
+     * Palabras de la búsqueda sin el plural final, para que "filtros" encuentre "Filtro".
+     *
+     * @return array<int, string>
+     */
+    private function searchTerms(?string $search): array
+    {
+        return collect(preg_split('/\s+/', trim((string) $search), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn (string $word): string => mb_strlen($word) > 3 ? rtrim($word, 'sS') : $word)
+            ->all();
     }
 
     /**
