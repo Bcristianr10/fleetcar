@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Lists service orders (maintenance jobs) with number, status, type, vehicle, mechanic, workshop, times and, only for users allowed to see them, costs. With no filters it returns only active orders (open, in progress, paused or pending approval); when you filter by vehicle or order number it returns orders in any status, including closed ones. Mechanics only see their own orders. For rankings such as the most expensive or longest order use order_by. For the full detail of one order (parts used, labor, pauses, checklists) use get-service-order-tool. Searches ignore case, accents and plurals. Read-only.')]
+#[Description('Lists service orders (maintenance jobs) with number, status, type, vehicle, mechanic, workshop, times and, only for users allowed to see them, costs. With no filters it returns only active orders (open, in progress, paused or pending approval); when you filter by vehicle or order number it returns orders in any status, including closed ones. Mechanics only see their own orders. For rankings such as the most expensive or longest order use order_by. For the full detail of one order (parts used, labor, pauses, checklists) use get-service-order-tool. Searches ignore case, accents and plurals. Read-only. Keywords (es): ordenes órdenes de servicio, mantenimiento, trabajos, vehículo vehiculo, placa, mecánico mecanico, costos, más costosa, abiertas, cerradas, anuladas.')]
 #[IsReadOnly]
 class ListServiceOrdersTool extends Tool
 {

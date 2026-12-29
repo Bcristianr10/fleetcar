@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Returns the full detail of ONE service order by its number: summary, labor tasks, pauses, parts used, inspection checklists and external expenses. Costs and prices are included only for users allowed to see them. Use list-service-orders-tool first when you only have a vehicle or filters. Read-only.')]
+#[Description('Returns the full detail of ONE service order by its number: summary, labor tasks, pauses, parts used, inspection checklists and external expenses. Costs and prices are included only for users allowed to see them. Use list-service-orders-tool first when you only have a vehicle or filters. Read-only. Keywords (es): detalle de la orden, orden de servicio, repuestos usados, pausas, checklist, mano de obra, gastos externos.')]
 #[IsReadOnly]
 class GetServiceOrderTool extends Tool
 {

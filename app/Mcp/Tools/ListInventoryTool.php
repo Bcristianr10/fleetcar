@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Lists the stock currently available in the workshops, grouped by part (item), with the total quantity and each batch (workshop, company, expiry date). Use it for any question about parts, stock, quantities or what is in a workshop. Searches ignore case, accents and plurals. Read-only.')]
+#[Description('Lists the stock currently available in the workshops, grouped by part (item), with the total quantity and each batch (workshop, company, expiry date). Use it for any question about parts, stock, quantities or what is in a workshop. Searches ignore case, accents and plurals. Read-only. Keywords (es): inventario, repuestos, stock, existencias, lotes, cantidad, bodega, taller.')]
 #[IsReadOnly]
 class ListInventoryTool extends Tool
 {
