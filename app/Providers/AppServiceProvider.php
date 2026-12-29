@@ -10,6 +10,7 @@ use Illuminate\Pagination\Paginator;
 use Laravel\Passkeys\Passkeys;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 use Laravel\Head\Enums\ImageType;
 use Laravel\Head\Facades\Head;
 use Spatie\Permission\Models\Role;
@@ -30,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        Passport::authorizationView('mcp::authorize');
 
         Gate::policy(Role::class, RolePolicy::class);
         Gate::define('administer', fn (User $user): bool => $user->isAdmin());

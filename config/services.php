@@ -50,10 +50,6 @@ return [
         'mock_email' => env('AZURE_MOCK_EMAIL'),
     ],
 
-    'mcp' => [
-        'token' => env('MCP_TOKEN'),
-    ],
-
     'maps' => [
         'tile_url' => env('MAP_TILE_URL') ?: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         'attribution' => env('MAP_TILE_ATTRIBUTION') ?: '© OpenStreetMap',

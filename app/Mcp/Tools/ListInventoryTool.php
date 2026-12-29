@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Enums\PermissionsEnum;
 use App\Models\Stock;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -17,6 +18,12 @@ class ListInventoryTool extends Tool
 {
     public function handle(Request $request): Response
     {
+        $user = $request->user();
+
+        if (! $user?->active || ! $user->can(PermissionsEnum::ViewInventory->value)) {
+            return Response::error(__('You do not have permission to view the inventory.'));
+        }
+
         $data = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'workshop' => ['nullable', 'string', 'max:100'],

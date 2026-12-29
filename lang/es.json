@@ -1041,5 +1041,6 @@
     "Separate chassis": "Separar chasis",
     "Search item": "Buscar repuesto",
     ":count batch|:count batches": ":count lote|:count lotes",
-    "Batches": "Lotes"
+    "Batches": "Lotes",
+    "You do not have permission to view the inventory.": "No tienes permiso para ver el inventario."
 }
