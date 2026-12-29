@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Lists service orders (maintenance jobs) with status, type, vehicle, mechanic, workshop and times. Without a status it returns only the orders still active (open, in progress or paused). Mechanics only see their own orders. Costs are not included. Searches ignore case, accents and plurals. Read-only.')]
+#[Description('Lists service orders (maintenance jobs) with status, type, vehicle, mechanic, workshop and times. Without a status it returns only the orders still active (open, in progress, paused or pending approval). Mechanics only see their own orders. Costs are not included. Searches ignore case, accents and plurals. Read-only.')]
 #[IsReadOnly]
 class ListServiceOrdersTool extends Tool
 {
@@ -48,7 +48,7 @@ class ListServiceOrdersTool extends Tool
         }
 
         $status = $this->enumValue($data['status'] ?? null, ServiceOrderStatusEnum::class, [
-            'ABIERT' => 'OPEN', 'PROGRES' => 'IN_PROGRESS', 'CURSO' => 'IN_PROGRESS', 'ACTIV' => 'IN_PROGRESS', 'PAUS' => 'PAUSED', 'CERRAD' => 'CLOSED', 'FINALIZ' => 'CLOSED', 'TERMINAD' => 'CLOSED', 'ANULAD' => 'VOIDED',
+            'ABIERT' => 'OPEN', 'PROGRES' => 'IN_PROGRESS', 'CURSO' => 'IN_PROGRESS', 'ACTIV' => 'IN_PROGRESS', 'PAUS' => 'PAUSED', 'PEND' => 'PENDING_APPROVAL', 'APROB' => 'PENDING_APPROVAL', 'REVIS' => 'PENDING_APPROVAL', 'CERRAD' => 'CLOSED', 'FINALIZ' => 'CLOSED', 'TERMINAD' => 'CLOSED', 'ANULAD' => 'VOIDED',
         ]);
         $type = $this->enumValue($data['type'] ?? null, ServiceRequestTypeEnum::class, [
             'PREVENT' => 'PREVENTIVE', 'CORRECT' => 'CORRECTIVE', 'ASOCI' => 'ATTACH', 'SEPAR' => 'DETACH',
@@ -111,7 +111,7 @@ class ListServiceOrdersTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'status' => $schema->string()->enum(array_column(ServiceOrderStatusEnum::cases(), 'value'))->description('Order status. Omit it to list only active orders (OPEN, IN_PROGRESS, PAUSED).'),
+            'status' => $schema->string()->enum(array_column(ServiceOrderStatusEnum::cases(), 'value'))->description('Order status. Omit it to list only active orders (OPEN, IN_PROGRESS, PAUSED, PENDING_APPROVAL).'),
             'type' => $schema->string()->enum(array_column(ServiceRequestTypeEnum::cases(), 'value'))->description('Kind of service: PREVENTIVE, CORRECTIVE, ATTACH or DETACH.'),
             'vehicle' => $schema->string()->description('Vehicle plate, unit code or description. Part of it is enough.'),
             'mechanic' => $schema->string()->description('Mechanic name. Part of it is enough.'),
