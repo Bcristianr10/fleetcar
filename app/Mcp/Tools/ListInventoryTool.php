@@ -3,14 +3,13 @@
 namespace App\Mcp\Tools;
 
 use App\Enums\PermissionsEnum;
+use App\Mcp\Concerns\MatchesText;
 use App\Models\Company;
 use App\Models\Item;
 use App\Models\Stock;
 use App\Models\Workshop;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Str;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -21,6 +20,8 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListInventoryTool extends Tool
 {
+    use MatchesText;
+
     public function handle(Request $request): Response
     {
         $user = $request->user();
@@ -72,32 +73,6 @@ class ListInventoryTool extends Tool
         }
 
         return Response::json(['count' => count($items), 'items' => $items]);
-    }
-
-    /**
-     * Ids de los registros cuyas columnas contienen todas las palabras, sin importar mayúsculas, tildes ni plural.
-     *
-     * @param  class-string<Model>  $model
-     * @param  array<int, string>  $columns
-     * @return array<int, int>|null Null si no hay búsqueda.
-     */
-    private function matchingIds(string $model, array $columns, ?string $search): ?array
-    {
-        $terms = collect(preg_split('/\s+/', $this->normalize((string) $search), -1, PREG_SPLIT_NO_EMPTY))
-            ->map(fn (string $word): string => mb_strlen($word) > 3 ? rtrim($word, 's') : $word);
-
-        if ($terms->isEmpty()) {
-            return null;
-        }
-
-        return $model::query()->get(['id', ...$columns])
-            ->filter(fn (Model $record): bool => $terms->every(fn (string $term): bool => str_contains($this->normalize(implode(' ', $record->only($columns))), $term)))
-            ->pluck('id')->all();
-    }
-
-    private function normalize(string $text): string
-    {
-        return (string) Str::of($text)->lower()->ascii();
     }
 
     /**

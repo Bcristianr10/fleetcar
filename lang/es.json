@@ -1042,5 +1042,6 @@
     "Search item": "Buscar repuesto",
     ":count batch|:count batches": ":count lote|:count lotes",
     "Batches": "Lotes",
-    "You do not have permission to view the inventory.": "No tienes permiso para ver el inventario."
+    "You do not have permission to view the inventory.": "No tienes permiso para ver el inventario.",
+    "You do not have permission to view the service orders.": "No tienes permiso para ver las órdenes de servicio."
 }
