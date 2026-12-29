@@ -27,6 +27,9 @@ class User extends Authenticatable implements HasLocalePreference, OAuthenticata
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable;
 
+    /** Los roles y permisos son del guard web; el guard api de Passport no los duplica. */
+    protected string $guard_name = 'web';
+
     /**
      * Get the attributes that should be cast.
      *
