@@ -26,6 +26,12 @@ class ListServiceOrdersTool extends Tool
 {
     use DescribesServiceOrders, MatchesText;
 
+    /** Solo aparece en el catálogo de quien tiene el permiso. */
+    public function shouldRegister(): bool
+    {
+        return (bool) auth()->user()?->can(PermissionsEnum::ViewServiceOrders->value);
+    }
+
     public function handle(Request $request): Response
     {
         $user = $request->user();

@@ -22,6 +22,12 @@ class ListInventoryTool extends Tool
 {
     use MatchesText;
 
+    /** Solo aparece en el catálogo de quien tiene el permiso. */
+    public function shouldRegister(): bool
+    {
+        return (bool) auth()->user()?->can(PermissionsEnum::ViewInventory->value);
+    }
+
     public function handle(Request $request): Response
     {
         $user = $request->user();
