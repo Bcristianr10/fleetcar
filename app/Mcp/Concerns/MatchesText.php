@@ -28,6 +28,29 @@ trait MatchesText
             ->pluck('id')->all();
     }
 
+    /**
+     * Valor del enum a partir de lo que escribió el modelo: mayúsculas, espacios y sinónimos en español.
+     *
+     * @param  class-string<\BackedEnum>  $enum
+     * @param  array<string, string>  $aliases Prefijo en mayúsculas => valor del enum.
+     */
+    protected function enumValue(?string $input, string $enum, array $aliases = []): ?string
+    {
+        $key = str_replace([' ', '-'], '_', strtoupper($this->normalize((string) $input)));
+
+        if (in_array($key, array_column($enum::cases(), 'value'), true)) {
+            return $key;
+        }
+
+        foreach ($aliases as $prefix => $value) {
+            if (str_starts_with($key, $prefix)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
     protected function normalize(string $text): string
     {
         return (string) Str::of($text)->lower()->ascii();

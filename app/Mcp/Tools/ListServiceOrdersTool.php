@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\Workshop;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -32,29 +33,44 @@ class ListServiceOrdersTool extends Tool
             return Response::error(__('You do not have permission to view the service orders.'));
         }
 
-        $data = $request->validate([
-            'status' => ['nullable', 'in:'.implode(',', array_column(ServiceOrderStatusEnum::cases(), 'value'))],
-            'type' => ['nullable', 'in:'.implode(',', array_column(ServiceRequestTypeEnum::cases(), 'value'))],
-            'vehicle' => ['nullable', 'string', 'max:100'],
-            'mechanic' => ['nullable', 'string', 'max:100'],
-            'workshop' => ['nullable', 'string', 'max:100'],
-            'days' => ['nullable', 'integer', 'min:1', 'max:365'],
-            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        try {
+            $data = $request->validate([
+                'status' => ['nullable', 'string', 'max:50'],
+                'type' => ['nullable', 'string', 'max:50'],
+                'vehicle' => ['nullable', 'string', 'max:100'],
+                'mechanic' => ['nullable', 'string', 'max:100'],
+                'workshop' => ['nullable', 'string', 'max:100'],
+                'days' => ['nullable', 'integer', 'min:1', 'max:365'],
+                'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            ]);
+        } catch (ValidationException $exception) {
+            return Response::error('Invalid parameters: '.implode(' ', $exception->validator->errors()->all()));
+        }
+
+        $status = $this->enumValue($data['status'] ?? null, ServiceOrderStatusEnum::class, [
+            'ABIERT' => 'OPEN', 'PROGRES' => 'IN_PROGRESS', 'CURSO' => 'IN_PROGRESS', 'ACTIV' => 'IN_PROGRESS', 'PAUS' => 'PAUSED', 'CERRAD' => 'CLOSED', 'FINALIZ' => 'CLOSED', 'TERMINAD' => 'CLOSED', 'ANULAD' => 'VOIDED',
         ]);
+        $type = $this->enumValue($data['type'] ?? null, ServiceRequestTypeEnum::class, [
+            'PREVENT' => 'PREVENTIVE', 'CORRECT' => 'CORRECTIVE', 'ASOCI' => 'ATTACH', 'SEPAR' => 'DETACH',
+        ]);
+
+        if (($data['status'] ?? null) && ! $status || ($data['type'] ?? null) && ! $type) {
+            return Response::error('Invalid status or type. Valid statuses: '.implode(', ', array_column(ServiceOrderStatusEnum::cases(), 'value')).'. Valid types: '.implode(', ', array_column(ServiceRequestTypeEnum::cases(), 'value')).'.');
+        }
 
         $vehicleIds = $this->matchingIds(Vehicle::class, ['plate', 'unit_code', 'description'], $data['vehicle'] ?? null);
         $mechanicIds = $this->matchingIds(User::class, ['name'], $data['mechanic'] ?? null);
         $workshopIds = $this->matchingIds(Workshop::class, ['name'], $data['workshop'] ?? null);
-        $days = $data['days'] ?? (in_array($data['status'] ?? null, [ServiceOrderStatusEnum::Closed->value, ServiceOrderStatusEnum::Voided->value], true) ? 30 : null);
+        $days = $data['days'] ?? (in_array($status, [ServiceOrderStatusEnum::Closed->value, ServiceOrderStatusEnum::Voided->value], true) ? 30 : null);
 
         $orders = ServiceOrder::query()->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop'])
             ->whereHas('serviceRequest', fn ($serviceRequest) => $serviceRequest->visibleTo($user)
-                ->when($data['type'] ?? null, fn ($query, string $type) => $query->where('type', $type))
+                ->when($type, fn ($query, string $type) => $query->where('type', $type))
                 ->when($vehicleIds !== null, fn ($query) => $query->whereIn('vehicle_id', $vehicleIds))
                 ->when($mechanicIds !== null, fn ($query) => $query->whereIn('mechanic_id', $mechanicIds))
                 ->when($days, fn ($query, int $days) => $query->where('date', '>=', now()->subDays($days))))
             ->when($workshopIds !== null, fn ($query) => $query->whereIn('workshop_id', $workshopIds))
-            ->when($data['status'] ?? null,
+            ->when($status,
                 fn ($query, string $status) => $query->where('status', $status),
                 fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided]))
             ->latest('id')->limit($data['limit'] ?? 30)->get()
