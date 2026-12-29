@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Lists service orders (maintenance jobs) with number, status, type, vehicle, mechanic, workshop, times and, only for users allowed to see them, costs. With no filters it returns only active orders (open, in progress, paused or pending approval); when you filter by vehicle or order number it returns orders in any status, including closed ones. Mechanics only see their own orders. For the full detail of one order (parts used, labor, pauses, checklists) use get-service-order-tool. Searches ignore case, accents and plurals. Read-only.')]
+#[Description('Lists service orders (maintenance jobs) with number, status, type, vehicle, mechanic, workshop, times and, only for users allowed to see them, costs. With no filters it returns only active orders (open, in progress, paused or pending approval); when you filter by vehicle or order number it returns orders in any status, including closed ones. Mechanics only see their own orders. For rankings such as the most expensive or longest order use order_by. For the full detail of one order (parts used, labor, pauses, checklists) use get-service-order-tool. Searches ignore case, accents and plurals. Read-only.')]
 #[IsReadOnly]
 class ListServiceOrdersTool extends Tool
 {
@@ -46,6 +46,7 @@ class ListServiceOrdersTool extends Tool
                 'to' => ['nullable', 'date_format:Y-m-d'],
                 'days' => ['nullable', 'integer', 'min:1', 'max:3650'],
                 'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+                'order_by' => ['nullable', 'in:newest,total_cost,net_minutes'],
             ]);
         } catch (ValidationException $exception) {
             return Response::error('Invalid parameters: '.implode(' ', $exception->validator->errors()->all()));
@@ -66,7 +67,14 @@ class ListServiceOrdersTool extends Tool
         $vehicleIds = $this->matchingIds(Vehicle::class, ['plate', 'unit_code', 'description'], $data['vehicle'] ?? null);
         $mechanicIds = $this->matchingIds(User::class, ['name'], $data['mechanic'] ?? null);
         $workshopIds = $this->matchingIds(Workshop::class, ['name'], $data['workshop'] ?? null);
-        $anyStatus = $orderId !== null || $vehicleIds !== null;
+        $orderBy = $data['order_by'] ?? 'newest';
+        $ranking = $orderBy !== 'newest';
+
+        if ($orderBy === 'total_cost' && ! $user->seesAllServiceOrders()) {
+            return Response::error('Costs are not available for this user, so orders cannot be ranked by cost.');
+        }
+
+        $anyStatus = $orderId !== null || $vehicleIds !== null || $ranking;
 
         $matching = fn (bool $dated) => ServiceOrder::query()
             ->whereHas('serviceRequest', fn ($serviceRequest) => $serviceRequest->visibleTo($user)
@@ -80,10 +88,10 @@ class ListServiceOrdersTool extends Tool
             ->when($orderId !== null, fn ($query) => $query->where('id', $orderId))
             ->when($workshopIds !== null, fn ($query) => $query->whereIn('workshop_id', $workshopIds))
             ->when($status, fn ($query, string $status) => $query->where('status', $status),
-                fn ($query) => $query->unless($anyStatus, fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])));
+                fn ($query) => $query->when($ranking, fn ($query) => $query->where('status', '!=', ServiceOrderStatusEnum::Voided))->unless($anyStatus, fn ($query) => $query->whereNotIn('status', [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided])));
 
         $orders = $matching(true)->with(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'labors'])
-            ->latest('id')->limit($data['limit'] ?? 30)->get()
+            ->when($ranking, fn ($query) => $query->orderByDesc($orderBy), fn ($query) => $query->latest('id'))->limit($data['limit'] ?? 30)->get()
             ->map(fn (ServiceOrder $order): array => $this->orderSummary($order, $user))->all();
 
         $hasDateFilter = filled($data['days'] ?? null) || filled($data['from'] ?? null) || filled($data['to'] ?? null);
@@ -119,6 +127,7 @@ class ListServiceOrdersTool extends Tool
             'to' => $schema->string()->description('Only orders requested on or before this date, format YYYY-MM-DD.'),
             'days' => $schema->integer()->description('Only orders requested in the last N days. Use ONLY when the user explicitly asks for a time window; otherwise omit it, because it hides older orders.'),
             'limit' => $schema->integer()->description('Maximum number of orders, newest first (default 30, max 100).'),
+            'order_by' => $schema->string()->enum(['newest', 'total_cost', 'net_minutes'])->description('Sort order. Default newest. Use total_cost for "most expensive" or "highest cost" questions (needs permission to see costs) and net_minutes for "longest job" questions. When ranking, orders in ALL statuses are considered (voided ones excluded) unless you also pass status, so do not pass status for superlative questions.'),
         ];
     }
 }
