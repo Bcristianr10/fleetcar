@@ -69,7 +69,9 @@ class PurchaseOrderRequest extends FormRequest
             'lines.*.item_id' => ['required', 'exists:items,id'],
             'lines.*.destination_ref' => ['nullable', 'string', 'max:20'],
             'lines.*.ordered_quantity' => ['required', 'decimal:0,3', 'gt:0', 'max:999999999'],
-            'lines.*.estimated_cost' => ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999'],
+            'lines.*.estimated_cost' => ['nullable', 'decimal:0,4', 'min:0', 'max:999999999999'],
+            'lines.*.purchase_unit' => ['nullable', 'string', 'max:20'],
+            'lines.*.conversion_factor' => ['nullable', 'decimal:0,3', 'gt:0', 'max:999999'],
         ];
     }
 

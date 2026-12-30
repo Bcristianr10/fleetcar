@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleModalRequests;
 use App\Http\Middleware\SetLocale;
@@ -15,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SetLocale::class, EnsureUserIsActive::class, HandleModalRequests::class]);
+        $middleware->web(append: [SetLocale::class, EnsureUserIsActive::class, EnsurePasswordIsChanged::class, HandleModalRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -10,13 +10,29 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
+use Throwable;
 
 /** Notificación en la pantalla del dispositivo. El aviso dentro de la app ya quedó guardado. */
 class SendWebPush implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
+    public bool $deleteWhenMissingModels = true;
+
+    /** @var list<int> */
+    public array $backoff = [60, 300];
+
     public function __construct(public User $user, public Alert $alert, public ?string $title = null) {}
+
+    /** El aviso dentro de la app ya quedó guardado: si el push no sale, solo se registra. */
+    public function failed(?Throwable $exception): void
+    {
+        report($exception);
+    }
 
     /** @return int Dispositivos que aceptaron el envío. */
     public function handle(): int

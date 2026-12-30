@@ -12,7 +12,7 @@
 
             @foreach ($lines as $line)
                 <div class="mb-3">
-                    <label class="form-label" for="line-{{ $line->id }}">{{ $line->batch->purchaseOrderLine->item->name }} · #{{ $line->batch_id }} · {{ (float) $line->outstanding }} {{ $line->batch->purchaseOrderLine->item->unit }}</label>
+                    <label class="form-label" for="line-{{ $line->id }}">{{ $line->batch->purchaseOrderLine->item->name }} · {{ (float) $line->outstanding }} {{ $line->batch->purchaseOrderLine->item->unit }}</label>
                     <select class="form-select" id="line-{{ $line->id }}" name="conditions[{{ $line->id }}]" required>
                         <option value="">—</option>
                         @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)

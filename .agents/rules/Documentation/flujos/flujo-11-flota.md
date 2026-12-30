@@ -33,3 +33,20 @@ La carga inicial crea el plan "Mantenimiento preventivo" por categoría: cabezal
 
 ## Código
 `MaintenanceSchedule`, `TriggerAlerts`, `MaintenanceController`, `AssetLoanController`. Pantallas `/maintenance` y `/asset-loans`.
+
+## Ampliación — ficha técnica, preventivo por horas y préstamos con evidencia
+### Ficha técnica
+`vehicles.chassis_number` pasó a **`vin`**; se agregan `engine_number` y `model`. La ficha muestra horas actuales, último servicio (`last_service_on/km/hours`) y próximo servicio (`next_service_on`). La importación CSV usa `vin`.
+
+### Preventivo con horas y alerta temprana
+- `maintenance_plans`: `interval_hours`, `last_done_hours` y avisos propios `warn_hours`, `warn_km`, `warn_days`. Valores por defecto en `system_settings`: `maintenance_warn_hours`, `maintenance_warn_km`, `maintenance_warn_days`. `maintenance_by_usage` queda **encendido**.
+- Cabezales: horas, km y días, gana el primero que se cumpla. Otras categorías: días; usan el medidor solo si el plan no tiene días.
+- Alertas: `MaintenanceDue` (aviso anticipado, "faltan 28 h") y `MaintenanceOverdue` ("pasó 5 h del límite"). Van al rol del tipo de alerta y también a la **oficina**. `TriggerAlerts::forVehicle` las recalcula al registrar una lectura. El calendario pinta el aviso anticipado en ámbar.
+
+### Préstamos con evidencia
+- **Tipos:** alquiler (con monto) y **Préstamo operativo** (sin monto). Cada uno se elige del catálogo de tipos.
+- **Salida (obligatoria):** mínimo **2 fotos** (`asset_loan_photos`, etapa de salida), **lista de revisión** (`loan_checklist_items`, catálogo editable en Catálogos; respuestas en `asset_loan_checklist_answers`, estado bueno/regular/dañado y nota), **firma de quien recibe** (`departure_signature_url`), **empresa receptora** y **hora de salida** (`out_at`). `photos_required` queda en verdadero para ese préstamo.
+- **Regreso:** mínimo 2 fotos si `photos_required` (los préstamos anteriores quedan exentos). La ficha compara **salida y regreso lado a lado**: fotos, lista de revisión y firma.
+- **Tablero** de equipos fuera: días fuera, pestaña de vencidos y tarjetas de resumen.
+- **Alertas:** `LoanDueToday` (el día que vence) y `LoanOverdue`; van al aprobador y a Compras.
+- El cobro por daños se mantiene como estaba (flujo 12).

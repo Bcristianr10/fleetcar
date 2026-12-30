@@ -54,7 +54,7 @@ class Notifier
         $type = $alert->alertType;
         $recipients = $recipient
             ? collect([$recipient])
-            : User::where('active', true)->whereHas('roles', fn ($query) => $query->whereIn('name', [$type->targetRole->name, RolesEnum::Admin->value]))->get();
+            : User::where('active', true)->whereHas('roles', fn ($query) => $query->whereIn('name', [$type->targetRole->name, RolesEnum::Admin->value, ...collect(AlertTypeEnum::tryFrom($type->code)?->alsoNotifies())->map->value->all()]))->get();
 
         foreach ($recipients as $user) {
             $this->message($alert, $user, ChannelEnum::Push, NotificationStatusEnum::Sent);

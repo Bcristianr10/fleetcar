@@ -56,9 +56,32 @@ const clear = (root) => {
     render(root);
 };
 
-const add = (root, files) => {
+// Las fotos de celular pesan varios MB y el servidor limita cada archivo: se reducen a 1600 px y JPEG antes de adjuntarlas.
+const maxSide = 1600;
+const shrink = async (file) => {
+    if (!file.type.startsWith('image/') || file.size < 700 * 1024) {
+        return file;
+    }
+
+    try {
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+
+        return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+    } catch {
+        return file;
+    }
+};
+
+const add = async (root, files) => {
     const current = stateOf(root);
-    const incoming = [...files].map((file) => ({ file, url: URL.createObjectURL(file) }));
+    const incoming = (await Promise.all([...files].map(shrink))).map((file) => ({ file, url: URL.createObjectURL(file) }));
 
     if (!isMultiple(root)) {
         current.items.forEach((item) => URL.revokeObjectURL(item.url));

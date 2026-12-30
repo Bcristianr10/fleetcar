@@ -6,6 +6,7 @@ use App\Actions\Notifier;
 use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
 use App\Enums\ExpenseStatusEnum;
+use App\Enums\ServiceOrderStatusEnum;
 use App\Models\ActivityLog;
 use App\Models\ServiceOrder;
 use App\Models\ServiceOrderExternalExpense;
@@ -48,6 +49,8 @@ class ExpenseController extends Controller
             $expense->refresh();
 
             abort_unless($expense->status === ExpenseStatusEnum::Pending, 409);
+            // Un gasto aprobado no puede alterar el costo de una orden ya cerrada o anulada.
+            abort_if($status === ExpenseStatusEnum::Approved && in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
 
             $expense->update(['status' => $status, 'resolved_by_id' => $request->user()->id, 'resolved_at' => now(), 'rejection_reason' => $reason]);
 

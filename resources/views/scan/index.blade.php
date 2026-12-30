@@ -2,7 +2,7 @@
 
 @section('contenido')
     <div class="container-fluid px-3 px-lg-4 py-4">
-        @include('partials.page-header', ['title' => __('Scan'), 'subtitle' => __('Read the code of a vehicle, batch or item.')])
+        @include('partials.page-header', ['title' => __('Scan'), 'subtitle' => __('Read the code of a vehicle or item.')])
 
         <div class="row">
             <div class="col-12 col-md-8 col-lg-6">
@@ -50,10 +50,10 @@
 
                     @if ($type !== \App\Enums\ScanCodeTypeEnum::Vehicle)
                         <ul class="list-group">
-                            @forelse ($stocks as $stock)
+                            @forelse ($stocks->groupBy(fn ($stock) => $stock->workshop_id.':'.$stock->company_id) as $layers)
                                 <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                                    <span>{{ $stock->workshop->name }} · {{ $stock->company->name }}<span class="d-block small text-body-secondary">#{{ $stock->batch_id }}</span></span>
-                                    <span class="text-nowrap">{{ (float) $stock->available_quantity }} {{ $stock->batch->purchaseOrderLine->item->unit }}</span>
+                                    <span>{{ $layers->first()->workshop->name }} · {{ $layers->first()->company->name }}</span>
+                                    <span class="text-nowrap">{{ (float) $layers->sum('available_quantity') }} {{ $layers->first()->batch->purchaseOrderLine->item->unit }}</span>
                                 </li>
                             @empty
                                 <li class="list-group-item bg-surface text-body-secondary">@lang('No stock available.')</li>

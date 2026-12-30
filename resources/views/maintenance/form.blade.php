@@ -46,15 +46,21 @@
                     @foreach ([
                         ['interval_days', __('Every (days)'), 'number'],
                         ['interval_meter', __('Every (km or hours)'), 'number'],
+                        ['interval_hours', __('Every (engine hours)'), 'number'],
                         ['last_done_on', __('Last done on'), 'date'],
                         ['last_done_meter', __('Last done at (km or hours)'), 'number'],
+                        ['last_done_hours', __('Last done at (engine hours)'), 'number'],
+                        ['warn_days', __('Warn days before'), 'number'],
+                        ['warn_hours', __('Warn hours before'), 'number'],
+                        ['warn_km', __('Warn km before'), 'number'],
                     ] as [$name, $label, $type])
-                        @continue($plan->exists && $plan->isTemplate() && in_array($name, ['last_done_on', 'last_done_meter'], true))
+                        @continue($plan->exists && $plan->isTemplate() && in_array($name, ['last_done_on', 'last_done_meter', 'last_done_hours'], true))
+                        @continue($inherited && str_starts_with($name, 'warn'))
                         <div class="col-12 col-lg-6">
                             <label class="form-label" for="{{ $name }}">{{ $label }}</label>
                             <input type="{{ $type }}" class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}"
                                 value="{{ old($name, $type === 'date' ? $plan->{$name}?->format('Y-m-d') : $plan->{$name}) }}"
-                                @if ($type === 'number') inputmode="numeric" min="0" step="1" @else max="{{ today()->toDateString() }}" @endif
+                                @if ($type === 'number') inputmode="numeric" min="0" step="{{ $name === 'last_done_hours' ? '0.1' : '1' }}" @else max="{{ today()->toDateString() }}" @endif
                                 @disabled($inherited && str_starts_with($name, 'interval'))>
                         </div>
                     @endforeach

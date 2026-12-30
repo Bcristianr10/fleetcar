@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['vehicle_id', 'category', 'template_id', 'is_excluded', 'job_type_id', 'interval_days', 'interval_meter', 'last_done_on', 'last_done_meter', 'next_due_on', 'active'])]
+#[Fillable(['vehicle_id', 'category', 'template_id', 'is_excluded', 'job_type_id', 'interval_days', 'interval_meter', 'interval_hours', 'last_done_on', 'last_done_meter', 'last_done_hours', 'warn_hours', 'warn_km', 'warn_days', 'next_due_on', 'active'])]
 class MaintenancePlan extends Model
 {
     /** @use HasFactory<MaintenancePlanFactory> */
@@ -25,6 +25,11 @@ class MaintenancePlan extends Model
             'interval_meter' => 'integer',
             'last_done_on' => 'date',
             'last_done_meter' => 'integer',
+            'interval_hours' => 'integer',
+            'last_done_hours' => 'decimal:1',
+            'warn_hours' => 'integer',
+            'warn_km' => 'integer',
+            'warn_days' => 'integer',
             'next_due_on' => 'date',
             'active' => 'boolean',
             'is_excluded' => 'boolean',

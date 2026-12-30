@@ -13,9 +13,10 @@ use Illuminate\Validation\ValidationException;
 class CreateStockTransfer
 {
     /**
-     * Mueve lotes entre talleres conservando empresa, costo y fechas. El stock nunca queda negativo.
+     * Mueve repuestos entre talleres tomando primero lo más antiguo (FIFO) y conservando empresa y costo de cada entrada.
+     * El stock nunca queda negativo.
      *
-     * @param  list<array{batch_id: int, company_id: int, quantity: string}>  $lines
+     * @param  list<array{item_id: int, company_id: int, quantity: string}>  $lines
      */
     public function handle(int $sourceId, int $destinationId, array $lines, User $user): StockTransfer
     {
@@ -28,21 +29,31 @@ class CreateStockTransfer
             ]);
 
             foreach ($lines as $line) {
-                $key = ['batch_id' => $line['batch_id'], 'company_id' => $line['company_id']];
-                $source = Stock::query()->where([...$key, 'workshop_id' => $sourceId])->lockForUpdate()->first();
+                $layers = Stock::query()->forItem($line['item_id'])->where(['workshop_id' => $sourceId, 'company_id' => $line['company_id']])
+                    ->where('available_quantity', '>', 0)->lockForUpdate()->get();
+                $pending = $line['quantity'];
 
-                throw_if(! $source || bccomp($source->available_quantity, $line['quantity'], 3) < 0, ValidationException::withMessages([
-                    'lines' => __('There is not enough stock for batch #:batch.', ['batch' => $line['batch_id']]),
+                throw_if($layers->reduce(fn (string $total, Stock $layer): string => bcadd($total, $layer->available_quantity, 3), '0.000') < $pending, ValidationException::withMessages([
+                    'lines' => __('There is not enough stock to transfer.'),
                 ]));
 
-                $source->update(['available_quantity' => bcsub($source->available_quantity, $line['quantity'], 3)]);
+                foreach ($layers as $source) {
+                    if (bccomp($pending, '0', 3) <= 0) {
+                        break;
+                    }
 
-                $destination = Stock::query()->where([...$key, 'workshop_id' => $destinationId])->lockForUpdate()->first();
-                $destination
-                    ? $destination->update(['available_quantity' => bcadd($destination->available_quantity, $line['quantity'], 3)])
-                    : Stock::create([...$key, 'workshop_id' => $destinationId, 'available_quantity' => $line['quantity']]);
+                    $moved = bccomp($source->available_quantity, $pending, 3) >= 0 ? $pending : $source->available_quantity;
+                    $key = ['batch_id' => $source->batch_id, 'company_id' => $line['company_id']];
+                    $source->update(['available_quantity' => bcsub($source->available_quantity, $moved, 3)]);
 
-                $transfer->stockTransferLines()->create(['batch_id' => $line['batch_id'], 'quantity' => $line['quantity']]);
+                    $destination = Stock::query()->where([...$key, 'workshop_id' => $destinationId])->lockForUpdate()->first();
+                    $destination
+                        ? $destination->update(['available_quantity' => bcadd($destination->available_quantity, $moved, 3)])
+                        : Stock::create([...$key, 'workshop_id' => $destinationId, 'available_quantity' => $moved]);
+
+                    $transfer->stockTransferLines()->create(['batch_id' => $source->batch_id, 'quantity' => $moved]);
+                    $pending = bcsub($pending, $moved, 3);
+                }
             }
 
             ActivityLog::record($transfer, ActivityActionEnum::Create, null, ['lines' => $lines]);

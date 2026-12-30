@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['goods_receipt_id', 'purchase_order_line_id', 'received_quantity', 'actual_unit_cost', 'manufactured_on', 'expires_on'])]
+#[Fillable(['goods_receipt_id', 'purchase_order_line_id', 'received_quantity', 'actual_unit_cost'])]
 class Batch extends Model
 {
     /** @use HasFactory<BatchFactory> */
@@ -23,9 +23,7 @@ class Batch extends Model
     {
         return [
             'received_quantity' => 'decimal:3',
-            'actual_unit_cost' => 'decimal:2',
-            'manufactured_on' => 'date',
-            'expires_on' => 'date',
+            'actual_unit_cost' => 'decimal:4',
         ];
     }
 

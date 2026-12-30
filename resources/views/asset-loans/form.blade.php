@@ -4,7 +4,7 @@
     <div class="container-fluid px-3 px-lg-4 pb-4 {{ request()->hasHeader('X-Modal') ? '' : 'pt-4' }}">
         @include('partials.page-header', ['backUrl' => route('asset-loans.index'), 'title' => $loan->exists ? __('Edit loan') : __('New loan')])
 
-        <form method="post" action="{{ $loan->exists ? route('asset-loans.update', $loan) : route('asset-loans.store') }}">
+        <form method="post" enctype="multipart/form-data" action="{{ $loan->exists ? route('asset-loans.update', $loan) : route('asset-loans.store') }}">
             @csrf
             @if ($loan->exists)
                 @method('put')
@@ -28,7 +28,7 @@
                         <select class="form-select @error('vehicle_id') is-invalid @enderror" id="vehicle_id" name="vehicle_id" required>
                             <option value="">@lang('Select...')</option>
                             @foreach ($vehicles as $vehicle)
-                                <option value="{{ $vehicle->id }}" data-group="{{ $vehicle->category?->value ?? 'UNSET' }}" @selected($selected == $vehicle->id)>{{ $vehicle->plate }}</option>
+                                <option value="{{ $vehicle->id }}" data-group="{{ $vehicle->category?->value ?? 'UNSET' }}" @selected($selected == $vehicle->id)>{{ $vehicle->plate }} · {{ $vehicle->ownership->label() }}</option>
                             @endforeach
                         </select>
                         @error('vehicle_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -70,19 +70,62 @@
                         ['borrower_name', __('Borrower'), 'text', true, 150],
                         ['borrower_document', __('Document'), 'text', false, 30],
                         ['borrower_phone', __('Phone'), 'tel', false, 30],
-                        ['out_on', __('Departure date'), 'date', true, null],
+                        ['receiving_company', __('Receiving company'), 'text', false, 150],
+                        ['out_at', __('Departure date and time'), 'datetime-local', true, null],
                         ['expected_return_on', __('Expected return'), 'date', true, null],
                         ['location', __('Current location'), 'text', true, 300],
                     ] as [$name, $label, $type, $required, $max])
                         <div class="col-12 col-lg-6">
                             <label class="form-label" for="{{ $name }}">{{ $label }}</label>
                             <input type="{{ $type }}" class="form-control @error($name) is-invalid @enderror" id="{{ $name }}" name="{{ $name }}"
-                                value="{{ old($name, $type === 'date' ? $loan->{$name}?->format('Y-m-d') : $loan->{$name}) }}"
+                                value="{{ old($name, match ($type) { 'date' => $loan->{$name}?->format('Y-m-d'), 'datetime-local' => $loan->{$name}?->timezone('America/Bogota')->format('Y-m-d\TH:i'), default => $loan->{$name} }) }}"
                                 @if ($max) maxlength="{{ $max }}" @endif @required($required)>
                         </div>
                     @endforeach
                 </div>
             </div>
+
+            @unless ($loan->exists)
+                <div class="card bg-surface border rounded-4 mb-3">
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold">@lang('Condition of the parts')</h2>
+                        @foreach ($checklistItems as $item)
+                            <div class="row g-2 align-items-end mb-2">
+                                <div class="col-12 col-md-4 fw-medium">{{ $item->name }}</div>
+                                <div class="col-12 col-sm-5 col-md-3">
+                                    <label class="visually-hidden" for="check-{{ $item->id }}">{{ $item->name }}</label>
+                                    <select class="form-select" id="check-{{ $item->id }}" name="checklist[{{ $item->id }}][condition]" required>
+                                        @foreach (\App\Enums\LoanConditionEnum::cases() as $condition)
+                                            <option value="{{ $condition->value }}" @selected(old("checklist.{$item->id}.condition", 'GOOD') === $condition->value)>{{ $condition->label() }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-12 col-sm-7 col-md-5">
+                                    <input type="text" class="form-control" name="checklist[{{ $item->id }}][notes]" maxlength="300" placeholder="@lang('Notes')" aria-label="@lang('Notes')" value="{{ old("checklist.{$item->id}.notes") }}">
+                                </div>
+                            </div>
+                        @endforeach
+                        @error('checklist')<div class="text-danger small">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                <div class="card bg-surface border rounded-4 mb-3">
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold">@lang('Photos of the equipment at departure')</h2>
+                        <p class="small text-body-secondary">@lang('At least 2 photos: bumpers, lights, tires and fenders.')</p>
+                        <x-photo-field name="departure_photos[]" multiple required />
+                        @error('departure_photos')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                        @error('departure_photos.*')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                <div class="card bg-surface border rounded-4 mb-3">
+                    <div class="card-body">
+                        <x-signature-pad name="departure_signature" :label="__('Signature of the person receiving the equipment')" />
+                        @error('departure_signature')<div class="text-danger small mt-2">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+            @endunless
 
             <div class="d-grid d-md-flex justify-content-md-end gap-2">
                 <a class="btn btn-link portal-icon-btn" data-modal-close href="{{ route('asset-loans.index') }}">@lang('Back')</a>

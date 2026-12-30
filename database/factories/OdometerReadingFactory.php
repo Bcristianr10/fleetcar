@@ -20,6 +20,7 @@ class OdometerReadingFactory extends Factory
             'user_id' => User::factory(),
             'service_request_id' => null,
             'km' => fake()->numberBetween(1000, 300000),
+            'hours' => null,
             'photo_url' => null,
             'status' => OdometerReadingStatusEnum::Valid,
             'justification' => null,

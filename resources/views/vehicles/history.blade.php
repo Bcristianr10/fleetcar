@@ -8,7 +8,9 @@
         <div class="card bg-surface border rounded-4 mb-3">
             <dl class="card-body row g-3 mb-0 align-items-center">
                 <div class="col-12 col-md-auto"><x-fleet-icon size="lg" :vehicle="$vehicle"/></div>
-                @foreach ([__('Current meter reading') => $vehicle->formatMeter(), __('Average per day') => $vehicle->average_daily_km ?? '—',
+                @foreach ([__('Current meter reading') => $vehicle->formatMeter(), __('Average per day') => $vehicle->average_daily_km ?? '—', __('Engine hours') => $vehicle->category === \App\Enums\AssetCategoryEnum::Tractor ? number_format((float) $vehicle->current_hours, 1).' h' : '—',
+                    __('Last service') => $vehicle->last_service_on ? $vehicle->last_service_on->format('d/m/Y').' · '.collect([$vehicle->last_service_km ? number_format($vehicle->last_service_km).' km' : null, $vehicle->last_service_hours ? number_format((float) $vehicle->last_service_hours, 1).' h' : null])->filter()->implode(' · ') : '—',
+                    __('Next service') => $vehicle->next_service_on?->format('d/m/Y') ?? '—', __('VIN') => $vehicle->vin ?? '—', __('Engine number') => $vehicle->engine_number ?? '—', __('Model') => $vehicle->model ?? '—',
                     __('Warranty until (date)') => $vehicle->warranty_until_date?->format('d/m/Y') ?? '—', __('Warranty until (km or hours)') => $vehicle->warranty_until_km !== null ? $vehicle->formatMeter($vehicle->warranty_until_km) : '—'] as $label => $value)
                     <div class="col-6 col-md-3">
                         <dt class="small text-body-secondary fw-normal">{{ $label }}</dt>
@@ -34,6 +36,9 @@
                             {{ $vehicle->formatMeter($serviceRequest->mileage) }} · {{ $serviceRequest->mechanic->name }} · {{ \App\Models\SystemSetting::money($order ? $order->total_cost : $serviceRequest->externalService?->cost) }}
                         </div>
                         <div class="small">{{ $order ? $order->labors->pluck('jobType.name')->implode(', ') : $serviceRequest->externalService?->agency }}</div>
+                        @if ($order?->customerParts->isNotEmpty())
+                            <div class="small text-body-secondary">@lang('Customer-supplied parts'): {{ $order->customerParts->map(fn ($part): string => $part->description.' ('.(float) $part->quantity.' '.$part->unit.')')->implode(', ') }}</div>
+                        @endif
                     </li>
                 @endforeach
             </ul>

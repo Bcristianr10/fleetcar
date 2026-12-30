@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ServiceActions;
+use App\Actions\TakeoverActions;
+use App\Models\ServiceOrderTakeoverRequest;
 use App\Actions\VoidActions;
+use App\Models\ServiceOrderLabor;
 use App\Enums\ActivityActionEnum;
 use App\Enums\PermissionsEnum;
 use App\Enums\RolesEnum;
@@ -50,19 +54,20 @@ class ServiceOrderController extends Controller
         ]);
     }
 
-    public function show(Request $request, ServiceOrder $order): View
+    public function show(Request $request, ServiceOrder $order, VoidActions $voids): View
     {
         $this->authorizeOrder($request, $order);
 
-        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
-            'labors.jobType', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
-            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
+        $order->load(['serviceRequest.vehicle', 'serviceRequest.mechanic', 'serviceRequest.warrantyApproval.resolvedBy', 'assignedMechanics', 'workshop', 'serviceOrderChecklists.answers.item', 'evidences', 'signatures', 'locationEvents',
+            'takeoverRequests.user', 'labors.jobType.jobCategory', 'labors.sessions.user', 'labors.completedBy', 'labors.addedBy', 'pauses', 'materialIssues.materialIssueLines.batch.purchaseOrderLine.item', 'materialReturns.user', 'materialReturns.materialReturnLines.materialIssueLine.batch.purchaseOrderLine.item',
+            'externalExpenses.registeredBy', 'externalExpenses.resolvedBy', 'customerParts.registeredBy', 'reviews.user', 'approvedBy', 'historicalPartUsages.item', 'voids.requestedBy', 'voids.authorizedBy']);
 
         $isOpen = ! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true);
 
         return view('service-orders.show', [
             'order' => $order,
             'mechanics' => $isOpen && $request->user()->can(PermissionsEnum::ManageServiceOrders->value) ? $this->mechanics($order) : null,
+            'outstanding' => $isOpen && $request->user()->can(PermissionsEnum::ManageServiceOrders->value) ? $voids->outstanding($order)->keyBy('id') : collect(),
         ]);
     }
 
@@ -89,24 +94,116 @@ class ServiceOrderController extends Controller
             'order' => $order,
             'logo' => $logoFile ? 'data:image/svg+xml;base64,'.base64_encode(File::get($logoFile->getPathname())) : null,
             'photos' => $order->evidences->map(fn (ServiceOrderEvidence $evidence): array => ['src' => $image($evidence->disk, $evidence->file_url), 'type' => $evidence->type->label(), 'date' => $local($evidence->device_date), 'location' => $evidence->latitude !== null ? "{$evidence->latitude}, {$evidence->longitude}" : null])->filter(fn (array $photo): bool => $photo['src'] !== null)->values(),
-            'signatures' => $order->signatures->map(fn (ServiceOrderSignature $signature): array => ['src' => $image($signature->disk, $signature->signature_url), 'name' => $signature->signer_name, 'document' => $signature->signer_document, 'date' => $local($signature->date)]),
+            'signatures' => $order->signatures->map(fn (ServiceOrderSignature $signature): array => ['src' => $image($signature->disk, $signature->signature_url), 'name' => $signature->signer_name, 'date' => $local($signature->date)]),
         ])->setPaper('a4')->stream("orden-{$order->number}-{$order->serviceRequest->vehicle->plate}.pdf");
     }
 
     /** Si el mecánico no puede seguir, la oficina pasa la orden a otro del mismo taller. */
     public function reassign(Request $request, ServiceOrder $order): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
         $data = $request->validate(['mechanic_id' => ['required', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_id' => __('Mechanics')]);
 
-        DB::transaction(function () use ($order, $data): void {
+        DB::transaction(function () use ($request, $order, $data): void {
             $old = ['mechanic_id' => $order->serviceRequest->mechanic_id];
             $order->serviceRequest->update($data);
+            $order->assignedMechanics()->syncWithoutDetaching([$data['mechanic_id'] => ['assigned_by_id' => $request->user()->id, 'assigned_at' => now()]]);
 
             ActivityLog::record($order, ActivityActionEnum::Update, $old, $data);
         });
 
         return back()->with('success', __('Saved successfully.'));
+    }
+
+    /** Varios mecánicos pueden atender la orden; el principal no se puede retirar. */
+    public function assignMechanics(Request $request, ServiceOrder $order): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
+        $data = $request->validate(['mechanic_ids' => ['nullable', 'array'], 'mechanic_ids.*' => ['integer', Rule::in($this->mechanics($order)->keys())]], attributes: ['mechanic_ids' => __('Mechanics')]);
+
+        DB::transaction(function () use ($request, $order, $data): void {
+            $old = ['mechanic_ids' => $order->assignedMechanics()->pluck('users.id')->all()];
+            $ids = collect($data['mechanic_ids'] ?? [])->push($order->serviceRequest->mechanic_id)->unique();
+            $existing = $old['mechanic_ids'];
+
+            $order->assignedMechanics()->sync($ids->mapWithKeys(fn (int $id): array => [$id => in_array($id, $existing, true) ? [] : ['assigned_by_id' => $request->user()->id, 'assigned_at' => now()]])->all());
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, ['mechanic_ids' => $ids->values()->all()]);
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    /** El supervisor da el visto bueno y la orden queda cerrada. */
+    public function resolveTakeover(Request $request, ServiceOrderTakeoverRequest $takeover, TakeoverActions $actions): RedirectResponse
+    {
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'resolution_note' => ['nullable', 'string', 'max:500']]);
+        $actions->resolve($takeover, $request->user(), $data['decision'] === 'approve', $data['resolution_note'] ?? null);
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    public function approve(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        $data = $request->validate(['notes' => ['nullable', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
+
+        DB::transaction(fn () => $actions->approve($order, $request->user(), now(), $data['notes'] ?? null));
+
+        return back()->with('success', __('Order approved.'));
+    }
+
+    public function returnForRework(Request $request, ServiceOrder $order, ServiceActions $actions): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        $data = $request->validate(['notes' => ['required', 'string', 'max:500']], attributes: ['notes' => __('Notes')]);
+
+        DB::transaction(fn () => $actions->returnForRework($order, $request->user(), now(), $data['notes']));
+
+        return back()->with('success', __('The order was returned to the mechanic.'));
+    }
+
+    /** Solo supervisor o administrador cambian la tarifa o el detalle de un trabajo ya iniciado. */
+    public function updateLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
+    {
+        $this->authorizeOrder($request, $labor->serviceOrder);
+        abort_if(in_array($labor->serviceOrder->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
+        $data = $request->validate(['applied_rate' => ['required', 'numeric', 'min:0', 'max:999999999999'], 'note' => ['nullable', 'string', 'max:500']], attributes: ['applied_rate' => __('Flat rate'), 'note' => __('Notes')]);
+
+        DB::transaction(function () use ($labor, $data): void {
+            $order = ServiceOrder::query()->lockForUpdate()->findOrFail($labor->service_order_id);
+            $old = $labor->only(['applied_rate', 'note']);
+            $rate = number_format((float) $data['applied_rate'], 2, '.', '');
+
+            $order->update(['total_cost' => bcadd($order->total_cost, bcsub($rate, $labor->applied_rate, 2), 2)]);
+            $labor->update(['applied_rate' => $rate, 'note' => $data['note'] ?? null]);
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, $labor->only(['applied_rate', 'note']));
+        });
+
+        return back()->with('success', __('Saved successfully.'));
+    }
+
+    public function destroyLabor(Request $request, ServiceOrderLabor $labor): RedirectResponse
+    {
+        $order = $labor->serviceOrder;
+        $this->authorizeOrder($request, $order);
+        abort_if(in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), 409);
+
+        if ($labor->sessions()->exists()) {
+            return back()->withErrors(['labor' => __('This job already has recorded work time and cannot be removed.')]);
+        }
+
+        DB::transaction(function () use ($labor): void {
+            $order = ServiceOrder::query()->lockForUpdate()->findOrFail($labor->service_order_id);
+            $order->update(['total_cost' => bcsub($order->total_cost, $labor->applied_rate, 2)]);
+            ActivityLog::record($order, ActivityActionEnum::Update, $labor->only(['job_type_id', 'applied_rate']), ['removed_labor_id' => $labor->id]);
+            $labor->delete();
+        });
+
+        return back()->with('success', __('Deleted successfully.'));
     }
 
     public function rescueAmount(Request $request, ServiceOrder $order): RedirectResponse
@@ -127,11 +224,21 @@ class ServiceOrderController extends Controller
     /** Anulación iniciada desde la oficina; la autoriza quien tenga el permiso. */
     public function void(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
     {
+        $this->authorizeOrder($request, $order);
         DB::transaction(fn () => $voids->request($order, $request->user(), now(), $request->only('reason')));
 
         return $request->user()->can(PermissionsEnum::ApproveVoids->value)
             ? to_route('voids.index')->with('success', __('Void requested. Authorize it here.'))
             : back()->with('success', __('Void requested.'));
+    }
+
+    /** Devuelve al inventario el material que sobró antes de cerrar la orden. */
+    public function returnMaterial(Request $request, ServiceOrder $order, VoidActions $voids): RedirectResponse
+    {
+        $this->authorizeOrder($request, $order);
+        DB::transaction(fn () => $voids->returnMaterial($order, $request->user(), now(), $request->only(['line_id', 'quantity', 'condition', 'reason'])));
+
+        return back()->with('success', __('Material returned.'));
     }
 
     public function evidence(Request $request, ServiceOrderEvidence $evidence): StreamedResponse

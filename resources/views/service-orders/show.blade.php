@@ -28,6 +28,69 @@
             </dl>
         </div>
 
+        @can(\App\Enums\PermissionsEnum::ApproveServiceOrders->value)
+            @foreach ($order->takeoverRequests->where('status', \App\Enums\ApprovalStatusEnum::Pending) as $takeover)
+                <form method="post" action="{{ route('service-orders.takeover', $takeover) }}" class="card bg-surface border border-warning rounded-4 mb-3">
+                    @csrf
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold"><i class="fa-solid fa-user-plus me-1"></i>@lang(':user asks to join this order.', ['user' => $takeover->user->name])</h2>
+                        @if ($takeover->note)
+                            <p class="small text-body-secondary">{{ $takeover->note }}</p>
+                        @endif
+                        <label class="form-label" for="takeover-note-{{ $takeover->id }}">@lang('Notes')</label>
+                        <input type="text" class="form-control mb-3" id="takeover-note-{{ $takeover->id }}" name="resolution_note" maxlength="500">
+                        <div class="d-grid d-sm-flex gap-2">
+                            <button type="submit" name="decision" value="approve" class="btn btn-success portal-icon-btn"><i class="fa-solid fa-check me-1"></i>@lang('Approve')</button>
+                            <button type="submit" name="decision" value="reject" class="btn btn-outline-danger portal-icon-btn"><i class="fa-solid fa-xmark me-1"></i>@lang('Reject')</button>
+                        </div>
+                    </div>
+                </form>
+            @endforeach
+        @endcan
+
+        @if ($mechanics !== null)
+            <div class="card bg-surface border rounded-4 mb-3">
+                <div class="card-body row g-3">
+                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.reassign', $order) }}">
+                        @csrf
+                        <label class="form-label" for="mechanic_id">@lang('Reassign to')</label>
+                        <div class="input-group">
+                            <select class="form-select" id="mechanic_id" name="mechanic_id" required>
+                                @foreach ($mechanics as $id => $name)
+                                    <option value="{{ $id }}" @selected($id === $order->serviceRequest->mechanic_id)>{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
+                        </div>
+                    </form>
+                    <form class="col-12" method="post" action="{{ route('service-orders.mechanics', $order) }}">
+                        @csrf
+                        <span class="form-label d-block">@lang('Assigned mechanics')</span>
+                        <div class="row g-2 mb-2">
+                            @foreach ($mechanics as $id => $name)
+                                <div class="col-12 col-sm-6 col-lg-4">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="mechanic-{{ $id }}" name="mechanic_ids[]" value="{{ $id }}" @checked($order->assignedMechanics->contains('id', $id)) @disabled($id === $order->serviceRequest->mechanic_id)>
+                                        <label class="form-check-label" for="mechanic-{{ $id }}">{{ $name }}</label>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                        <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if ($order->serviceRequest->warrantyApproval)
+            @php($approval = $order->serviceRequest->warrantyApproval)
+            <div class="alert alert-info">
+                <strong><i class="fa-solid fa-shield-halved me-1"></i>@lang('Done in-house under warranty')</strong>
+                <div>{{ $approval->reason }}</div>
+                <div class="small">@lang('Approved by') {{ $approval->resolvedBy?->name }} · {{ $approval->resolved_at ? $local($approval->resolved_at) : '' }}</div>
+            </div>
+        @endif
+
         @if (auth()->user()->seesAllServiceOrders() && $order->real_cost !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <dl class="card-body row g-3 mb-0">
@@ -63,22 +126,39 @@
             </form>
         @endif
 
+        @if ($order->status === \App\Enums\ServiceOrderStatusEnum::PendingApproval)
+            @can(\App\Enums\PermissionsEnum::ApproveServiceOrders->value)
+                <form class="card bg-surface border border-warning rounded-4 mb-3" method="post" action="{{ route('service-orders.approve', $order) }}">
+                    @csrf
+                    <div class="card-body">
+                        <h2 class="h6 fw-semibold"><i class="fa-solid fa-clipboard-check me-1"></i>@lang('Pending approval')</h2>
+                        <label class="form-label" for="review-notes">@lang('Notes')</label>
+                        <textarea class="form-control mb-3" id="review-notes" name="notes" rows="2" maxlength="500"></textarea>
+                        <div class="d-grid d-sm-flex gap-2">
+                            <button type="submit" class="btn btn-success portal-icon-btn"><i class="fa-solid fa-check me-1"></i>@lang('Approve and close')</button>
+                            <button type="submit" class="btn btn-outline-danger portal-icon-btn" formaction="{{ route('service-orders.return', $order) }}"><i class="fa-solid fa-rotate-left me-1"></i>@lang('Return for rework')</button>
+                        </div>
+                        <div class="form-text">@lang('A note is required to return the order.')</div>
+                    </div>
+                </form>
+            @else
+                <div class="alert alert-warning">@lang('Waiting for the supervisor to approve this order.')</div>
+            @endcan
+        @endif
+
+        @foreach ($order->reviews as $review)
+            <div class="alert alert-{{ $review->decision === \App\Enums\ReviewDecisionEnum::Approved ? 'success' : 'warning' }}">
+                <strong>{{ $review->decision->label() }}</strong> · {{ $review->user->name }} · {{ $local($review->created_at) }}
+                @if ($review->notes)
+                    <div>{{ $review->notes }}</div>
+                @endif
+            </div>
+        @endforeach
+
         @if ($mechanics !== null)
             <div class="card bg-surface border rounded-4 mb-3">
                 <div class="card-body row g-3">
-                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.reassign', $order) }}">
-                        @csrf
-                        <label class="form-label" for="mechanic_id">@lang('Reassign to')</label>
-                        <div class="input-group">
-                            <select class="form-select" id="mechanic_id" name="mechanic_id" required>
-                                @foreach ($mechanics as $id => $name)
-                                    <option value="{{ $id }}" @selected($id === $order->serviceRequest->mechanic_id)>{{ $name }}</option>
-                                @endforeach
-                            </select>
-                            <button type="submit" class="btn btn-outline-primary portal-icon-btn">@lang('Save')</button>
-                        </div>
-                    </form>
-                    <form class="col-12 col-lg-6" method="post" action="{{ route('service-orders.void', $order) }}">
+&
                         @csrf
                         <label class="form-label" for="void-reason">@lang('Void order')</label>
                         <div class="input-group">
@@ -105,9 +185,34 @@
             <h2 class="h6 fw-semibold">@lang('Labor')</h2>
             <ul class="list-group mb-3">
                 @foreach ($order->labors as $labor)
-                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                        <span>{{ $labor->jobType->name }} <span class="small text-body-secondary">{{ $labor->note }}</span></span>
+                    <li class="list-group-item bg-surface d-flex flex-wrap justify-content-between gap-2">
+                        <span>
+                            {{ $labor->jobType->jobCategory?->name }} · {{ $labor->jobType->name }}
+                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $labor->status->label() }}</span>
+                            @if ($labor->added_during_progress)
+                                <span class="badge rounded-pill bg-info-subtle text-info-emphasis">@lang('Added during the work')</span>
+                            @endif
+                            <span class="small text-body-secondary">{{ $labor->note }}</span>
+                            @foreach ($labor->sessions->groupBy('user_id') as $sessions)
+                                <span class="d-block small text-body-secondary">{{ $sessions->first()->user->name }} · {{ $sessions->sum(fn ($session): int => $session->minutes()) }} min</span>
+                            @endforeach
+                        </span>
                         <span class="text-nowrap">{{ $labor->applied_rate }}</span>
+                        @can(\App\Enums\PermissionsEnum::EditServiceOrderItems->value)
+                            @if ($order->status !== \App\Enums\ServiceOrderStatusEnum::Voided)
+                                <div class="w-100">
+                                    <form class="input-group input-group-sm" method="post" action="{{ route('service-orders.labors.update', $labor) }}">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="number" inputmode="decimal" step="0.01" min="0" class="form-control" name="applied_rate" value="{{ $labor->applied_rate }}" aria-label="@lang('Flat rate')" required>
+                                        <input type="text" class="form-control" name="note" maxlength="500" value="{{ $labor->note }}" aria-label="@lang('Notes')">
+                                        <button type="submit" class="btn btn-outline-primary portal-icon-btn" aria-label="@lang('Save')" title="@lang('Save')"><i class="fa-solid fa-floppy-disk"></i></button>
+                                        <button type="submit" class="btn btn-outline-danger portal-icon-btn" form="delete-labor-{{ $labor->id }}" aria-label="@lang('Delete')" title="@lang('Delete')"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                    <form id="delete-labor-{{ $labor->id }}" method="post" action="{{ route('service-orders.labors.destroy', $labor) }}">@csrf @method('DELETE')</form>
+                                </div>
+                            @endif
+                        @endcan
                     </li>
                 @endforeach
             </ul>
@@ -145,9 +250,49 @@
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
                         <span>
                             {{ $line->batch->purchaseOrderLine->item->name }}
-                            <span class="d-block small text-body-secondary">#{{ $line->batch_id }} {{ $line->position ? __($line->position) : '' }}</span>
+                            <span class="d-block small text-body-secondary">{{ $line->position ? __($line->position) : '' }}</span>
                         </span>
                         <span class="text-end text-nowrap">{{ (float) $line->quantity }} {{ $line->batch->purchaseOrderLine->item->unit }}<span class="d-block small text-body-secondary">× {{ \App\Models\SystemSetting::money($line->unit_cost) }}</span></span>
+                    </li>
+                    @if ($pending = $outstanding->get($line->id))
+                        <li class="list-group-item bg-surface">
+                            <button class="btn btn-outline-primary portal-icon-btn w-100 w-md-auto" type="button" data-bs-toggle="collapse" data-bs-target="#return-{{ $line->id }}"><i class="fa-solid fa-rotate-left me-1"></i>@lang('Return to stock')</button>
+                            <form class="collapse mt-3" id="return-{{ $line->id }}" method="post" action="{{ route('service-orders.return-material', $order) }}">
+                                @csrf
+                                <input type="hidden" name="line_id" value="{{ $line->id }}">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-qty-{{ $line->id }}">@lang('Quantity') (@lang('up to') {{ (float) $pending->outstanding }})</label>
+                                        <input type="number" inputmode="decimal" class="form-control" id="return-qty-{{ $line->id }}" name="quantity" min="0.001" max="{{ (float) $pending->outstanding }}" step="0.001" value="{{ (float) $pending->outstanding }}" required>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-cond-{{ $line->id }}">@lang('Condition')</label>
+                                        <select class="form-select" id="return-cond-{{ $line->id }}" name="condition" required>
+                                            @foreach (\App\Enums\ReturnConditionEnum::cases() as $condition)
+                                                <option value="{{ $condition->value }}">{{ $condition->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label" for="return-reason-{{ $line->id }}">@lang('Reason')</label>
+                                        <input type="text" class="form-control" id="return-reason-{{ $line->id }}" name="reason" maxlength="500" required>
+                                    </div>
+                                    <div class="col-12"><button type="submit" class="btn btn-primary portal-icon-btn w-100 w-md-auto">@lang('Return to stock')</button></div>
+                                </div>
+                            </form>
+                        </li>
+                    @endif
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($order->customerParts->isNotEmpty())
+            <h2 class="h6 fw-semibold">@lang('Customer-supplied parts')</h2>
+            <ul class="list-group mb-3">
+                @foreach ($order->customerParts as $part)
+                    <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
+                        <span>{{ $part->description }} <span class="d-block small text-body-secondary">{{ $part->registeredBy->name }} · {{ $local($part->registered_at) }}</span></span>
+                        <span class="text-end text-nowrap">{{ (float) $part->quantity }} {{ $part->unit }}<span class="d-block small text-body-secondary">@lang('Not billed')</span></span>
                     </li>
                 @endforeach
             </ul>
@@ -202,7 +347,7 @@
             <ul class="list-group mb-3">
                 @foreach ($checklist->answers as $answer)
                     <li class="list-group-item bg-surface d-flex justify-content-between gap-2">
-                        <span>{{ $answer->item->description }} <span class="small text-body-secondary">{{ $answer->note }}</span></span>
+                        <span>{{ __($answer->item->description) }} <span class="small text-body-secondary">{{ $answer->note }}</span></span>
                         <span @class(['badge align-self-start', 'bg-danger-subtle text-danger-emphasis' => $answer->result === \App\Enums\ChecklistResultEnum::Failure, 'bg-body-secondary text-body-secondary' => $answer->result !== \App\Enums\ChecklistResultEnum::Failure])>{{ $answer->result->label() }}</span>
                     </li>
                 @endforeach
@@ -236,7 +381,7 @@
                 @foreach ($order->signatures as $signature)
                     <figure class="col-12 col-md-6 mb-0">
                         <img class="img-fluid bg-white rounded-3 border" src="{{ route('service-orders.signature', $signature) }}" alt="@lang('Signature')">
-                        <figcaption class="small text-body-secondary">{{ $signature->stage->label() }} · {{ $signature->signer_name }} ({{ $signature->signer_document }})</figcaption>
+                        <figcaption class="small text-body-secondary">{{ $signature->stage->label() }} · {{ $signature->signer_name }}</figcaption>
                     </figure>
                 @endforeach
             </div>

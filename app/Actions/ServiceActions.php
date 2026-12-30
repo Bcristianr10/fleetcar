@@ -16,11 +16,17 @@ use App\Enums\MeterTypeEnum;
 use App\Enums\ExpenseStatusEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\CheckStageEnum;
+use App\Enums\ReviewDecisionEnum;
+use App\Enums\TaskSessionEndEnum;
+use App\Enums\TaskStatusEnum;
+use App\Models\ServiceOrderTaskSession;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceRequestTypeEnum;
 use App\Enums\ServiceSiteEnum;
 use App\Models\ActivityLog;
+use App\Models\Item;
 use App\Models\JobType;
+use App\Models\MaterialIssue;
 use App\Models\PartAlert;
 use App\Models\SystemSetting;
 use Illuminate\Support\Collection;
@@ -39,7 +45,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ServiceActions
 {
-    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance, private AssetLinkActions $links) {}
+    public function __construct(private FieldControlActions $control, private Notifier $notifier, private MaintenanceSchedule $maintenance, private AssetLinkActions $links, private TaskActions $tasks) {}
 
     /** Orden interna: sin garantía vigente, o con la aprobación de un supervisor. */
     public function createOrder(array $payload, User $mechanic, Carbon $at, string $uuid): ServiceOrder
@@ -51,6 +57,7 @@ class ServiceActions
             'job_type_ids' => $isLink ? ['nullable', 'array'] : ['required', 'array', 'min:1'],
             'job_type_ids.*' => ['integer', 'distinct', 'exists:job_types,id'],
             'site' => ['nullable', Rule::enum(ServiceSiteEnum::class)],
+            'service_package_id' => ['nullable', 'integer', 'exists:service_packages,id'],
         ]);
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
 
@@ -83,10 +90,12 @@ class ServiceActions
             'company_id' => $vehicle->company_id,
             'workshop_id' => $data['workshop_id'],
             'status' => ServiceOrderStatusEnum::Open,
+            'service_package_id' => $data['service_package_id'] ?? null,
             'site' => $data['site'] ?? ServiceSiteEnum::Workshop,
             'total_cost' => $jobTypes->reduce(fn (string $total, JobType $jobType): string => bcadd($total, $jobType->flat_rate, 2), '0.00'),
             'estimated_minutes' => $jobTypes->sum('estimated_duration_minutes'),
         ]);
+        $order->assignedMechanics()->attach($mechanic->id, ['assigned_by_id' => $mechanic->id, 'assigned_at' => $at]);
         $order->labors()->createMany($jobTypes->map(fn (JobType $jobType): array => ['job_type_id' => $jobType->id, 'applied_rate' => $jobType->flat_rate])->all());
 
         ActivityLog::record($order, ActivityActionEnum::Create);
@@ -153,6 +162,7 @@ class ServiceActions
         $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
         $reason = Validator::make($payload, ['reason' => ['required', 'string', 'max:500']])->validate()['reason'];
 
+        $this->tasks->closeAll($order, $at, TaskSessionEndEnum::Paused, $reason);
         $order->pauses()->create(['reason' => $reason, 'started_at' => $at]);
         $order->update(['status' => ServiceOrderStatusEnum::Paused]);
     }
@@ -170,6 +180,9 @@ class ServiceActions
         $this->ensureStatus($order, ServiceOrderStatusEnum::InProgress);
         $this->ensure($order->finished_at === null && $at->greaterThanOrEqualTo($order->started_at), __('The order status does not allow this action.'));
 
+        $this->ensure(! $order->labors()->where('status', '!=', TaskStatusEnum::Done)->exists(), __('Mark every task as done before finishing.'));
+        $this->tasks->closeAll($order, $at, TaskSessionEndEnum::Done);
+
         $paused = $order->pauses()->get()->sum(fn ($pause): float => $pause->started_at->diffInSeconds($pause->finished_at ?? $at));
 
         $minutes = max(0, (int) round(($order->started_at->diffInSeconds($at) - $paused) / 60));
@@ -180,45 +193,106 @@ class ServiceActions
             'finished_at' => $at,
             'net_minutes' => $minutes,
             'hourly_cost_applied' => $hourly,
-            'internal_labor_cost' => $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2),
+            'internal_labor_cost' => $this->laborCost($order, $minutes, $hourly),
         ]);
     }
 
-    /** Salida de material: se permite dejar el stock negativo (decisión del negocio). */
+    /** Con tramos por mecánico, cada uno cuesta a su propia tarifa; sin ellos, el tiempo neto a la del mecánico principal. */
+    private function laborCost(ServiceOrder $order, int $minutes, ?string $hourly): ?float
+    {
+        $sessions = ServiceOrderTaskSession::with('user')->whereIn('service_order_labor_id', $order->labors()->select('id'))->get();
+
+        if ($sessions->isEmpty() || $sessions->every(fn (ServiceOrderTaskSession $session): bool => $session->user->hourly_cost === null)) {
+            return $hourly === null ? null : round($minutes / 60 * (float) $hourly, 2);
+        }
+
+        return round($sessions->sum(fn (ServiceOrderTaskSession $session): float => $session->minutes() / 60 * (float) $session->user->hourly_cost), 2);
+    }
+
+    /**
+     * Salida de material por repuesto y cantidad: el sistema consume primero la capa de entrada más antigua (FIFO)
+     * y cada línea queda con el costo de la capa de la que salió. Se permite dejar el stock negativo (decisión del negocio).
+     */
     public function issueMaterial(ServiceOrder $order, Carbon $at, array $payload): void
     {
         $this->ensureWorkable($order);
         $data = Validator::make($payload, [
-            'batch_id' => ['required', 'exists:batches,id'],
+            'item_id' => ['required', 'exists:items,id'],
             'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'position' => ['nullable', 'string', 'max:60'],
         ])->validate();
         $quantity = number_format((float) $data['quantity'], 3, '.', '');
-        $key = ['batch_id' => $data['batch_id'], 'workshop_id' => $order->workshop_id, 'company_id' => $order->company_id];
-        $stock = Stock::query()->where($key)->lockForUpdate()->first();
+        $item = Item::findOrFail($data['item_id']);
 
-        $this->ensure($stock !== null, __('That batch does not belong to the workshop and company of the order.'));
-        $previous = $stock->available_quantity;
-        $stock->update(['available_quantity' => bcsub($previous, $quantity, 3)]);
+        $stocks = Stock::query()->with('batch')->where(['workshop_id' => $order->workshop_id, 'company_id' => $order->company_id])
+            ->whereHas('batch.purchaseOrderLine', fn ($query) => $query->where('item_id', $item->id))
+            ->orderBy('batch_id')->lockForUpdate()->get();
 
-        $batch = Batch::with('purchaseOrderLine.item')->findOrFail($data['batch_id']);
-        $unitCost = $batch->actual_unit_cost;
+        $this->ensure($stocks->isNotEmpty(), __('That item has no stock in the workshop and company of the order.'));
+        $before = $stocks->reduce(fn (string $total, Stock $stock): string => bcadd($total, $stock->available_quantity, 3), '0.000');
 
-        // Avisa una vez, cuando el lote se agota o queda en negativo en ese taller.
-        if (bccomp($previous, '0', 3) === 1 && bccomp($stock->available_quantity, '0', 3) <= 0) {
-            $this->notifier->raise(AlertTypeEnum::StockDepleted, $batch, __(':item (batch #:batch) is out of stock in :workshop: :quantity.', [
-                'item' => $batch->purchaseOrderLine->item->name, 'batch' => $batch->id, 'workshop' => $order->workshop->name, 'quantity' => (float) $stock->available_quantity,
+        $issue = $order->materialIssues()->create(['date' => $at]);
+        $pending = $quantity;
+        $cost = '0';
+
+        foreach ($stocks->where('available_quantity', '>', 0) as $stock) {
+            if (bccomp($pending, '0', 3) <= 0) {
+                break;
+            }
+
+            $taken = bccomp($stock->available_quantity, $pending, 3) >= 0 ? $pending : $stock->available_quantity;
+            $cost = bcadd($cost, $this->takeFromLayer($issue, $stock, $taken, $item, $data['position'] ?? null), 5);
+            $pending = bcsub($pending, $taken, 3);
+        }
+
+        // Lo que ninguna capa cubre se carga a la más reciente, que queda en negativo.
+        if (bccomp($pending, '0', 3) > 0) {
+            $cost = bcadd($cost, $this->takeFromLayer($issue, $stocks->last(), $pending, $item, $data['position'] ?? null), 5);
+        }
+
+        // Avisa una vez, cuando el repuesto se agota o queda en negativo en ese taller.
+        if (bccomp($before, '0', 3) === 1 && bccomp(bcsub($before, $quantity, 3), '0', 3) <= 0) {
+            $this->notifier->raise(AlertTypeEnum::StockDepleted, $item, __(':item is out of stock in :workshop: :quantity.', [
+                'item' => $item->name, 'workshop' => $order->workshop->name, 'quantity' => (float) bcsub($before, $quantity, 3),
             ]));
         }
 
-        $order->materialIssues()->create(['date' => $at])->materialIssueLines()->create([
-            'batch_id' => $data['batch_id'],
+        $order->update(['total_cost' => bcadd($order->total_cost, $cost, 2)]);
+    }
+
+    /** Descuenta de una capa y deja la línea de salida con el costo de esa capa. Devuelve el costo de la línea. */
+    private function takeFromLayer(MaterialIssue $issue, Stock $stock, string $quantity, Item $item, ?string $position): string
+    {
+        $stock->update(['available_quantity' => bcsub($stock->available_quantity, $quantity, 3)]);
+
+        $issue->materialIssueLines()->create([
+            'batch_id' => $stock->batch_id,
             'quantity' => $quantity,
-            'unit_cost' => $unitCost,
-            'margin_percent' => $batch->purchaseOrderLine->item->salesMargin(),
-            'position' => $data['position'] ?? null,
+            'unit_cost' => $stock->batch->actual_unit_cost,
+            'margin_percent' => $item->salesMargin(),
+            'position' => $position,
         ]);
-        $order->update(['total_cost' => bcadd($order->total_cost, bcmul($quantity, $unitCost, 5), 2)]);
+
+        return bcmul($quantity, $stock->batch->actual_unit_cost, 5);
+    }
+
+    /** Insumo que trae el cliente: no descuenta stock ni suma al costo; solo queda en el historial del equipo. */
+    public function registerCustomerPart(ServiceOrder $order, User $mechanic, Carbon $at, array $payload): void
+    {
+        $this->ensureWorkable($order);
+        $data = Validator::make($payload, [
+            'part_description' => ['required', 'string', 'max:150'],
+            'part_quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'part_unit' => ['nullable', 'string', 'max:20'],
+        ])->validate();
+
+        $order->customerParts()->create([
+            'description' => $data['part_description'],
+            'quantity' => number_format((float) $data['part_quantity'], 3, '.', ''),
+            'unit' => $data['part_unit'] ?? null,
+            'registered_by_id' => $mechanic->id,
+            'registered_at' => $at,
+        ]);
     }
 
     /** Gasto de terceros: queda pendiente y no suma hasta que se apruebe. */
@@ -253,7 +327,7 @@ class ServiceActions
     }
 
     /** Cierre formal: programa las alertas de las piezas instaladas. */
-    public function close(ServiceOrder $order, Carbon $at, array $payload = []): void
+    public function close(ServiceOrder $order, Carbon $at, array $payload = [], ?User $user = null): void
     {
         $data = Validator::make($payload, ['delivered_to' => ['nullable', 'string', 'max:150']])->validate();
 
@@ -262,14 +336,40 @@ class ServiceActions
         $this->control->ensureEvidence($order);
         $this->control->ensureSignature($order);
         $this->ensure(! $order->voids()->where('status', VoidStatusEnum::Requested)->exists(), __('This order already has a pending void request.'));
+        $order->update(['status' => ServiceOrderStatusEnum::PendingApproval, 'delivered_to' => $data['delivered_to'] ?? null, 'submitted_at' => $at, 'submitted_by_id' => $user?->id]);
+
+        ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
+        $this->notifier->raise(AlertTypeEnum::OrderPendingApproval, $order, __('Order :number (:plate) is waiting for approval.', ['number' => $order->number, 'plate' => $order->serviceRequest->vehicle->plate]));
+    }
+
+    /** Visto bueno del supervisor: aquí se cierra la orden y se programan las alertas de lo instalado. */
+    public function approve(ServiceOrder $order, User $supervisor, Carbon $at, ?string $notes = null): void
+    {
+        $this->ensure($order->status === ServiceOrderStatusEnum::PendingApproval, __('The order status does not allow this action.'));
+
         $this->links->apply($order->serviceRequest);
-        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'delivered_to' => $data['delivered_to'] ?? null]);
+        $order->update(['status' => ServiceOrderStatusEnum::Closed, 'approved_at' => $at, 'approved_by_id' => $supervisor->id]);
+        $order->reviews()->create(['user_id' => $supervisor->id, 'decision' => ReviewDecisionEnum::Approved, 'notes' => $notes, 'created_at' => $at]);
         $lines = $this->installedLines($order);
         $this->closeReplacedPartAlerts($order, $lines);
         $this->schedulePartAlerts($order, $lines, $at);
         $this->maintenance->complete($order, $at);
 
-        ActivityLog::record($order, ActivityActionEnum::Update, null, ['status' => $order->status->value]);
+        ActivityLog::record($order, ActivityActionEnum::Approve, null, ['status' => $order->status->value]);
+        $this->notifier->raise(AlertTypeEnum::OrderReviewed, $order, __('Order :number was approved.', ['number' => $order->number]), $order->serviceRequest->mechanic);
+    }
+
+    /** La orden vuelve al mecánico, en pausa, para que corrija; esa espera no cuenta como tiempo de trabajo. */
+    public function returnForRework(ServiceOrder $order, User $supervisor, Carbon $at, string $notes): void
+    {
+        $this->ensure($order->status === ServiceOrderStatusEnum::PendingApproval, __('The order status does not allow this action.'));
+
+        $order->update(['status' => ServiceOrderStatusEnum::Paused, 'finished_at' => null, 'submitted_at' => null, 'submitted_by_id' => null]);
+        $order->pauses()->create(['reason' => __('Returned by the supervisor').': '.$notes, 'started_at' => $at]);
+        $order->reviews()->create(['user_id' => $supervisor->id, 'decision' => ReviewDecisionEnum::Returned, 'notes' => $notes, 'created_at' => $at]);
+
+        ActivityLog::record($order, ActivityActionEnum::Reject, null, ['status' => $order->status->value, 'notes' => $notes]);
+        $this->notifier->raise(AlertTypeEnum::OrderReviewed, $order, __('Order :number was returned: :notes', ['number' => $order->number, 'notes' => $notes]), $order->serviceRequest->mechanic);
     }
 
     /** Lo devuelto por completo no quedó instalado. */

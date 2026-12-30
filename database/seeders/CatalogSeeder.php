@@ -10,6 +10,7 @@ use App\Enums\CheckStageEnum;
 use App\Models\ChecklistTemplate;
 use App\Models\EngineType;
 use App\Models\Indicator;
+use App\Models\JobCategory;
 use App\Models\JobType;
 use App\Models\LoanType;
 use App\Models\NotificationTemplate;
@@ -56,8 +57,8 @@ class CatalogSeeder extends Seeder
     /** Tarifas en cero: las define el negocio desde el panel. */
     private function seedJobTypes(): void
     {
-        foreach (['Oil change' => 60, 'Brake service' => 120, 'Tire rotation' => 45, 'General inspection' => 90] as $name => $minutes) {
-            JobType::firstOrCreate(['name' => $name], ['flat_rate' => 0, 'estimated_duration_minutes' => $minutes]);
+        foreach ([['Lubrication', 'Oil change', 60], ['Brakes', 'Brake service', 120], ['Tires', 'Tire rotation', 45], ['General', 'General inspection', 90]] as [$category, $name, $minutes]) {
+            JobType::firstOrCreate(['name' => $name], ['job_category_id' => JobCategory::firstOrCreate(['name' => $category])->id, 'flat_rate' => 0, 'estimated_duration_minutes' => $minutes]);
         }
     }
 

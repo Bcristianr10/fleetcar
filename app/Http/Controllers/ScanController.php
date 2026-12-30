@@ -63,7 +63,7 @@ class ScanController extends Controller
         $data = $request->validate([
             'line_id' => ['required', 'integer', 'exists:purchase_order_lines,id'],
             'quantity' => ['required', 'decimal:0,3', 'gt:0', 'max:999999999'],
-            'actual_unit_cost' => ['required', 'decimal:0,2', 'min:0', 'max:999999999999'],
+            'actual_unit_cost' => ['required', 'decimal:0,4', 'min:0', 'max:999999999999'],
             'code' => ['nullable', 'string', 'max:60'],
         ]);
         $line = PurchaseOrderLine::with('purchaseOrder')->findOrFail($data['line_id']);

@@ -16,6 +16,7 @@ use App\Models\ServiceOrder;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use App\Models\Vehicle;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ use Throwable;
 
 class SyncOfflineOperation
 {
-    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids, private PurchaseOrderActions $purchases) {}
+    public function __construct(private ServiceActions $services, private FieldControlActions $control, private OdometerActions $odometer, private Notifier $notifier, private VoidActions $voids, private PurchaseOrderActions $purchases, private TaskActions $tasks, private TakeoverActions $takeovers) {}
 
     /**
      * Aplica una operación del teléfono. Es idempotente: reenviar el mismo uuid no la repite.
@@ -53,6 +54,11 @@ class SyncOfflineOperation
             try {
                 [$status, $details] = DB::transaction(fn (): array => $this->apply($operation));
             } catch (Throwable $exception) {
+                // Un bloqueo transitorio no es un conflicto: la operación sigue pendiente y el teléfono la reenvía.
+                if ($exception instanceof QueryException && str_contains($exception->getMessage(), 'database is locked')) {
+                    throw $exception;
+                }
+
                 // Un error inesperado tampoco detiene la cola: la oficina decide si se reintenta.
                 if (! $exception instanceof ValidationException) {
                     report($exception);
@@ -119,20 +125,28 @@ class SyncOfflineOperation
             OfflineOperationTypeEnum::Evidence => $this->control->evidence($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::DeleteEvidence => $this->control->deleteEvidence($this->order($operation), $payload),
             OfflineOperationTypeEnum::Signature => $this->control->signature($this->order($operation), $at, $payload),
+            OfflineOperationTypeEnum::TaskStart => $this->tasks->start($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::TaskPause => $this->tasks->pause($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::TaskComplete => $this->tasks->complete($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::TaskAdd => $this->tasks->add($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::AssignMechanics => $this->control->assignMechanics($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::RequestTakeover => $this->takeovers->request($user, $payload),
             OfflineOperationTypeEnum::Material => $this->services->issueMaterial($this->order($operation), $at, $payload),
             OfflineOperationTypeEnum::Expense => $this->services->registerExpense($this->order($operation), $user, $at, $payload),
+            OfflineOperationTypeEnum::CustomerPart => $this->services->registerCustomerPart($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::Close => $this->close($operation),
             OfflineOperationTypeEnum::RequestVoid => $this->voids->request($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::ReturnMaterial => $this->voids->returnMaterial($this->order($operation), $user, $at, $payload),
             OfflineOperationTypeEnum::RequestPurchase => $this->purchases->requestFromService($this->order($operation), $user, $payload),
+            OfflineOperationTypeEnum::EmergencyPurchase => $this->purchases->registerEmergency($this->order($operation), $user, $payload, $this->control),
             OfflineOperationTypeEnum::ReceivePurchase => $this->purchases->receiveFromService($this->order($operation), $user, $payload, $this->control),
         };
 
         // La imagen ya está en disco: no se duplica en la base.
-        $operation->payload = Arr::except($payload, 'image');
+        $operation->payload = Arr::except($payload, ['image', 'images']);
 
         // Las operaciones con kilometraje dejan además su lectura.
-        if (! isset($payload['km']) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {
+        if ((! isset($payload['km']) && ! isset($payload['hours'])) || Vehicle::find($payload['vehicle_id'] ?? null)?->meter_type === MeterTypeEnum::None) {
             return [OfflineOperationStatusEnum::Applied, null];
         }
 
@@ -142,7 +156,7 @@ class SyncOfflineOperation
             default => null,
         });
 
-        return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Suspicious ? __('The mileage is waiting for approval.') : null];
+        return [OfflineOperationStatusEnum::Applied, $reading->status === OdometerReadingStatusEnum::Warning ? __('The reading was saved and flagged as unusual.') : null];
     }
 
     /** En un rescate en ruta también se guarda dónde se abrió y dónde se cerró la orden. */
@@ -157,7 +171,7 @@ class SyncOfflineOperation
     private function close(OfflineOperation $operation): void
     {
         $order = $this->order($operation);
-        $this->services->close($order, $operation->device_date, $operation->payload);
+        $this->services->close($order, $operation->device_date, $operation->payload, $operation->user);
         $this->recordRoadLocation($order, $operation, LocationActionEnum::Close);
     }
 
@@ -187,7 +201,8 @@ class SyncOfflineOperation
     {
         $order = ServiceOrder::query()->lockForUpdate()
             ->where('uuid', $operation->payload['order_uuid'] ?? null)
-            ->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $operation->user_id))
+            ->where(fn ($query) => $query->whereHas('serviceRequest', fn ($query) => $query->where('mechanic_id', $operation->user_id))
+                ->orWhereHas('assignedMechanics', fn ($query) => $query->whereKey($operation->user_id)))
             ->first();
 
         return $order ?? throw ValidationException::withMessages(['operation' => __('The service order was not found.')]);

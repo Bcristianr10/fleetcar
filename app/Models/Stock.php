@@ -45,6 +45,12 @@ class Stock extends Model
         return $this->belongsTo(Company::class, 'company_id');
     }
 
+    /** Capas de un repuesto, de la más antigua a la más reciente (orden FIFO). */
+    public function scopeForItem(Builder $query, int $itemId): Builder
+    {
+        return $query->whereHas('batch.purchaseOrderLine', fn ($line) => $line->where('item_id', $itemId))->orderBy('batch_id');
+    }
+
     /** Eloquent no soporta llaves compuestas: se filtra por las tres columnas. */
     protected function setKeysForSaveQuery($query): Builder
     {

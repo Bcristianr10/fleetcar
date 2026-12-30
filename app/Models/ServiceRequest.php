@@ -36,12 +36,13 @@ class ServiceRequest extends Model
     /** El mecánico solo ve lo suyo; oficina, aprobador y administrador ven todo. */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        $query->unless($user->seesAllServiceOrders(), fn (Builder $query) => $query->where('mechanic_id', $user->id));
+        $query->unless($user->seesAllServiceOrders(), fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('mechanic_id', $user->id)
+            ->orWhereHas('serviceOrder.assignedMechanics', fn (Builder $query) => $query->whereKey($user->id))));
     }
 
     public function isVisibleTo(User $user): bool
     {
-        return $user->seesAllServiceOrders() || $this->mechanic_id === $user->id;
+        return $user->seesAllServiceOrders() || $this->mechanic_id === $user->id || (bool) $this->serviceOrder?->assignedMechanics()->whereKey($user->id)->exists();
     }
 
     public function vehicle(): BelongsTo
@@ -73,6 +74,12 @@ class ServiceRequest extends Model
     public function externalService(): HasOne
     {
         return $this->hasOne(ExternalService::class, 'service_request_id');
+    }
+
+    /** Aprobación del supervisor que permitió atender en casa un equipo con garantía vigente. */
+    public function warrantyApproval(): HasOne
+    {
+        return $this->hasOne(WarrantyApproval::class, 'service_request_id');
     }
 
     public function serviceOrder(): HasOne

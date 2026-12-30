@@ -15,6 +15,7 @@
     $frequency = fn ($plan) => collect([
         $plan->interval_days ? __(':count days', ['count' => $plan->interval_days]) : null,
         $plan->interval_meter ? number_format($plan->interval_meter).' '.($plan->vehicle?->meter_type ?? $plan->category->defaultMeter())->unit() : null,
+        $plan->interval_hours ? number_format($plan->interval_hours).' h' : null,
     ])->filter()->implode(' · ');
     $active = $equipment->where('active', true);
     $stats = [

@@ -2,59 +2,49 @@
 
 namespace App\Actions;
 
-use App\Enums\ActivityActionEnum;
 use App\Enums\AlertStatusEnum;
 use App\Enums\AlertTypeEnum;
 use App\Enums\MeterTypeEnum;
 use App\Enums\OdometerReadingStatusEnum;
-use App\Enums\OfflineOperationStatusEnum;
-use App\Models\ActivityLog;
 use App\Models\OdometerReading;
-use App\Models\OfflineOperation;
 use App\Models\PartAlert;
 use App\Models\SystemSetting;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
 
-/** Reglas de kilometraje (flujo 9). */
+/** Lecturas de kilometraje y horómetro: se guardan siempre; lo raro solo deja un aviso. */
 class OdometerActions
 {
+    private const int MAX_DAILY_HOURS = 24;
+
     public function __construct(private FieldControlActions $control, private Notifier $notifier) {}
 
-    /** Sospechosa si baja el kilometraje o el salto supera el máximo diario. */
-    public function validate(Vehicle $vehicle, int $km, CarbonInterface $at): OdometerReadingStatusEnum
+    /**
+     * Motivos por los que una lectura llama la atención (vacío si es normal).
+     *
+     * @return list<string>
+     */
+    public function unusualReasons(Vehicle $vehicle, ?int $km, ?float $hours, CarbonInterface $at): array
     {
-        $lastDate = $this->validReadings($vehicle)->latest('date')->first()?->date;
-        $maximum = $this->maxDaily($vehicle);
-        $isUnusual = $km < $vehicle->current_km
-            || ($lastDate !== null && $maximum > 0 && $km - $vehicle->current_km > $maximum * $this->days($lastDate, $at));
+        $lastDate = $vehicle->odometerReadings()->latest('date')->first()?->date;
+        $days = $lastDate === null ? null : max(1, (int) ceil($lastDate->diffInDays($at, true)));
+        $reasons = [];
 
-        return $isUnusual ? OdometerReadingStatusEnum::Suspicious : OdometerReadingStatusEnum::Valid;
-    }
+        foreach ([['km', $km, (int) $vehicle->current_km, $this->maxDailyKm($vehicle), $vehicle->meter_type->unit() ?: 'km'], ['hours', $hours, (float) $vehicle->current_hours, self::MAX_DAILY_HOURS, 'h']] as [$meter, $value, $current, $maximum, $unit]) {
+            if ($value === null) {
+                continue;
+            }
 
-    /** Por qué la lectura quedó retenida, para quien la decide. */
-    public function holdReason(OdometerReading $reading): string
-    {
-        $difference = $reading->km - $reading->vehicle->current_km;
-        $unit = $reading->vehicle->meter_type->unit();
-
-        if ($difference < 0) {
-            return __(':km :unit less than the current reading.', ['km' => number_format(-$difference), 'unit' => $unit]);
+            if ($value < $current) {
+                $reasons[] = __(':value :unit is lower than the current reading (:current).', ['value' => number_format($value, $meter === 'hours' ? 1 : 0), 'unit' => $unit, 'current' => number_format($current, $meter === 'hours' ? 1 : 0)]);
+            } elseif ($days !== null && $maximum > 0 && $value - $current > $maximum * $days) {
+                $reasons[] = __(':value :unit more in :days day(s); the limit is :limit :unit.', ['value' => number_format($value - $current, $meter === 'hours' ? 1 : 0), 'days' => $days, 'limit' => number_format($maximum * $days), 'unit' => $unit]);
+            }
         }
 
-        $lastDate = $this->validReadings($reading->vehicle)->where('date', '<=', $reading->date)->latest('date')->first()?->date;
-        $maximum = $this->maxDaily($reading->vehicle);
-
-        if ($lastDate === null || $maximum <= 0) {
-            return __(':km :unit more than the current reading.', ['km' => number_format($difference), 'unit' => $unit]);
-        }
-
-        $days = $this->days($lastDate, $reading->date);
-
-        return __(':km :unit more in :days day(s); the limit is :limit :unit.', ['km' => number_format($difference), 'days' => $days, 'limit' => number_format($maximum * $days), 'unit' => $unit]);
+        return $reasons;
     }
 
     /** Se llama dentro de la transacción de sincronización. */
@@ -62,83 +52,52 @@ class OdometerActions
     {
         $data = Validator::make($payload, [
             'vehicle_id' => ['required', 'exists:vehicles,id'],
-            'km' => ['required', 'integer', 'min:0', 'max:4000000000'],
+            'km' => ['nullable', 'required_without:hours', 'integer', 'min:0', 'max:4000000000'],
+            'hours' => ['nullable', 'required_without:km', 'numeric', 'min:0', 'max:99999999'],
             'justification' => ['nullable', 'string', 'max:500'],
         ])->validate();
         $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($data['vehicle_id']);
+        $km = isset($data['km']) ? (int) $data['km'] : null;
+        $hours = isset($data['hours']) ? round((float) $data['hours'], 1) : null;
 
+        // Un equipo medido en horas guarda ese valor en el contador principal.
+        if ($vehicle->meter_type === MeterTypeEnum::Hours && $km === null) {
+            [$km, $hours] = [(int) round($hours), null];
+        }
+
+        $reasons = $this->unusualReasons($vehicle, $km, $hours, $at);
         $reading = $vehicle->odometerReadings()->create([
             'user_id' => $userId,
             'service_request_id' => $serviceRequestId,
-            'km' => $data['km'],
+            'km' => $km,
+            'hours' => $hours,
             'photo_url' => isset($payload['image']) ? $this->control->storeImage("odometer/{$vehicle->id}", $payload['image']) : null,
             'disk' => config('filesystems.uploads_disk'),
-            'status' => $this->validate($vehicle, (int) $data['km'], $at),
+            'status' => $reasons === [] ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Warning,
             'justification' => $data['justification'] ?? null,
             'date' => $at,
         ]);
 
-        if ($reading->status === OdometerReadingStatusEnum::Valid) {
-            $this->accept($vehicle, $reading);
-        } else {
-            $this->notifier->raise(AlertTypeEnum::OdometerPending, $reading, __(':plate: :km km is waiting for approval.', ['plate' => $vehicle->plate, 'km' => $reading->km]));
+        $this->accept($vehicle, $reading);
+
+        if ($reasons !== []) {
+            $this->notifier->raise(AlertTypeEnum::OdometerWarning, $reading, str(__(':plate: unusual reading saved. :reasons', ['plate' => $vehicle->plate, 'reasons' => implode(' ', $reasons)]))->limit(497)->value());
         }
 
         return $reading;
     }
 
-    /** Decisión del aprobador sobre una lectura sospechosa. */
-    public function resolve(OdometerReading $reading, bool $approve, ?string $reason = null): void
-    {
-        DB::transaction(function () use ($reading, $approve, $reason): void {
-            $reading = OdometerReading::query()->lockForUpdate()->findOrFail($reading->id);
-
-            abort_unless($reading->status === OdometerReadingStatusEnum::Suspicious, 409);
-
-            $reading->update(['status' => $approve ? OdometerReadingStatusEnum::Valid : OdometerReadingStatusEnum::Rejected, 'rejection_reason' => $reason]);
-
-            if ($approve) {
-                $this->accept(Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id), $reading);
-            } else {
-                $this->discardMileage($reading);
-            }
-
-            // Lecturas que antes quedaban como conflicto de sincronización.
-            OfflineOperation::where('status', OfflineOperationStatusEnum::Conflict)->where('payload->reading_id', $reading->id)
-                ->update(['status' => $approve ? OfflineOperationStatusEnum::Applied : OfflineOperationStatusEnum::Rejected]);
-
-            ActivityLog::record($reading, $approve ? ActivityActionEnum::Approve : ActivityActionEnum::Reject);
-
-            $this->notifier->raise(AlertTypeEnum::OdometerResolved, $reading, trim(__(':plate: your reading of :km km is now :status.', [
-                'plate' => $reading->vehicle->plate, 'km' => $reading->km, 'status' => $reading->status->label(),
-            ]).' '.$reason), $reading->user);
-        });
-    }
-
-    /** El servicio y sus alertas de piezas no se quedan con un kilometraje rechazado. */
-    private function discardMileage(OdometerReading $reading): void
-    {
-        if ($reading->service_request_id === null) {
-            return;
-        }
-
-        $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($reading->vehicle_id);
-        $reading->serviceRequest->update(['mileage' => $vehicle->current_km]);
-
-        PartAlert::whereHas('materialIssueLine.materialIssue.serviceOrder', fn ($query) => $query->where('service_request_id', $reading->service_request_id))->get()
-            ->each(fn (PartAlert $partAlert) => $partAlert->update([
-                'base_km' => $vehicle->current_km,
-                'target_km' => $partAlert->target_km === null ? null : $vehicle->current_km + max(0, $partAlert->target_km - $partAlert->base_km),
-            ]));
-
-        $this->reschedulePartAlerts($vehicle);
-    }
-
-    /** Actualiza el kilometraje (salvo que haya una lectura válida posterior) y el promedio diario. */
+    /**
+     * Pasa la lectura al equipo (salvo que haya una posterior) y recalcula promedios y fechas.
+     * Una lectura menor que la actual solo se toma, como cambio de medidor, si trae justificación.
+     */
     private function accept(Vehicle $vehicle, OdometerReading $reading): void
     {
-        if (! $this->validReadings($vehicle)->where('date', '>', $reading->date)->exists()) {
-            // Una lectura aprobada menor que la actual es un cambio de odómetro.
+        $isLatest = ! $vehicle->odometerReadings()->where('date', '>', $reading->date)->exists();
+        $isChange = filled($reading->justification);
+
+        if ($isLatest && $reading->km !== null && ($reading->km >= $vehicle->current_km || $isChange)) {
+            // Una lectura menor aceptada es un cambio de odómetro.
             if ($reading->km < $vehicle->current_km) {
                 $this->moveAlertsToNewOdometer($vehicle, $reading->km);
             }
@@ -146,29 +105,42 @@ class OdometerActions
             $vehicle->update(['current_km' => $reading->km]);
         }
 
-        $maximum = $this->maxDaily($vehicle);
-        $totalKm = $totalDays = 0;
-        $readings = $this->validReadings($vehicle)->where('date', '>=', now()->subYear())->orderBy('date')->get();
+        if ($isLatest && $reading->hours !== null && ($reading->hours >= (float) $vehicle->current_hours || $isChange)) {
+            $vehicle->update(['current_hours' => $reading->hours]);
+        }
 
-        foreach ($readings->sliding(2) as $pair) {
+        $this->updateAverages($vehicle);
+        $this->reschedulePartAlerts($vehicle);
+        app(TriggerAlerts::class)->forVehicle($vehicle->refresh());
+    }
+
+    private function updateAverages(Vehicle $vehicle): void
+    {
+        $readings = $vehicle->odometerReadings()->where('date', '>=', now()->subYear())->orderBy('date')->get();
+        $km = $this->average($readings, 'km', $this->maxDailyKm($vehicle));
+        $hours = $this->average($readings, 'hours', self::MAX_DAILY_HOURS);
+
+        $vehicle->update(array_filter(['average_daily_km' => $km, 'average_daily_hours' => $hours], fn (?float $value): bool => $value !== null));
+    }
+
+    /** Promedio por día entre lecturas; un descenso o un salto imposible es un cambio de medidor y no promedia. */
+    private function average(Collection $readings, string $column, int $maximum): ?float
+    {
+        $total = $days = 0;
+
+        foreach ($readings->filter(fn (OdometerReading $reading): bool => $reading->{$column} !== null)->values()->sliding(2) as $pair) {
             [$previous, $next] = $pair->values()->all();
-            $distance = $next->km - $previous->km;
+            $distance = $next->{$column} - $previous->{$column};
 
-            // Un descenso o un salto imposible es un cambio de odómetro: no promedia.
             if ($distance < 0 || ($maximum > 0 && $distance > $maximum * $this->days($previous->date, $next->date))) {
                 continue;
             }
 
-            $totalKm += $distance;
-            $totalDays += $previous->date->diffInDays($next->date, true);
+            $total += $distance;
+            $days += $previous->date->diffInDays($next->date, true);
         }
 
-        if ($totalDays < 1 || $totalKm === 0) {
-            return;
-        }
-
-        $vehicle->update(['average_daily_km' => round($totalKm / $totalDays, 2)]);
-        $this->reschedulePartAlerts($vehicle);
+        return $days < 1 || $total == 0 ? null : round($total / $days, 2);
     }
 
     /** Conserva la vida útil que le quedaba a cada pieza, medida con el odómetro nuevo. */
@@ -209,15 +181,10 @@ class OdometerActions
         }
     }
 
-    private function validReadings(Vehicle $vehicle): HasMany
-    {
-        return $vehicle->odometerReadings()->where('status', OdometerReadingStatusEnum::Valid);
-    }
-
     /** Un horómetro no puede sumar más de 24 horas por día. */
-    private function maxDaily(Vehicle $vehicle): int
+    private function maxDailyKm(Vehicle $vehicle): int
     {
-        return $vehicle->meter_type === MeterTypeEnum::Hours ? 24 : (int) SystemSetting::find('max_daily_km')?->value;
+        return $vehicle->meter_type === MeterTypeEnum::Hours ? self::MAX_DAILY_HOURS : (int) SystemSetting::find('max_daily_km')?->value;
     }
 
     private function days(CarbonInterface $from, CarbonInterface $to): int

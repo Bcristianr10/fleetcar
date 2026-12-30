@@ -122,6 +122,14 @@ jQuery(document)
         });
     })
     .on('change', 'form[data-supplier-items] select[name$="[item_id]"]', function () {
+        const option = this.selectedOptions[0];
+        const row = jQuery(this).closest('[data-row]');
+
+        if (option?.value) {
+            row.find('[data-conv-unit]').val(option.dataset.purchaseUnit ?? '');
+            row.find('[data-conv-factor]').val(option.dataset.factor || 1);
+        }
+
         const cost = jQuery(this).closest('[data-row]').find('input[name$="[estimated_cost]"]');
         const last = JSON.parse(this.form.dataset.lastCosts)[this.value];
 
@@ -396,3 +404,127 @@ jQuery(document)
         form.data('camera', !form.data('camera'));
         open();
     });
+
+// Compras por empaque: muestra cuántas unidades entran al inventario y a qué costo cada una.
+const refreshConversion = (box) => {
+    const factor = Number(box.find('[data-conv-factor]').val() || box.data('factor') || 1);
+    const unit = box.find('select option:selected').data('unit') || box.data('unit') || '';
+    const quantity = Number(box.find('[data-conv-quantity]').val() || 0);
+    const cost = box.find('[data-conv-cost]').val();
+    const locale = document.documentElement.lang || undefined;
+    const text = [];
+
+    if (factor !== 1 && quantity) {
+        text.push(`= ${(quantity * factor).toLocaleString(locale)} ${unit}`);
+    }
+
+    if (factor !== 1 && cost !== '' && cost !== undefined) {
+        text.push(`${(Number(cost) / factor).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 })} / ${unit}`);
+    }
+
+    box.find('[data-conv-summary]').text(text.join(' · '));
+};
+
+jQuery(document)
+    .on('input change', '[data-conv] input, [data-conv] select', function () {
+        refreshConversion(jQuery(this).closest('[data-conv]'));
+    })
+    // Alta rápida de un producto sin salir de la orden de compra.
+    .on('click', '[data-quick-item]', function () {
+        const form = jQuery(this).closest('form');
+        const panel = form.find('[data-quick-item-panel]');
+
+        panel.data('row', jQuery(this).closest('[data-row]')).removeClass('d-none').find('[data-quick="name"]').trigger('focus');
+        panel[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    })
+    .on('click', '[data-quick-item-cancel]', function () {
+        jQuery(this).closest('[data-quick-item-panel]').addClass('d-none');
+    })
+    .on('click', '[data-quick-item-save]', function () {
+        const panel = jQuery(this).closest('[data-quick-item-panel]');
+        const form = panel.closest('form');
+        const data = { _token: form.find('[name="_token"]').val(), supplier_id: form.find('[name="supplier_id"]').val() || null };
+
+        panel.find('[data-quick]').each(function () {
+            data[this.dataset.quick] = this.value;
+        });
+
+        jQuery.post(panel.data('url'), data).done((item) => {
+            const option = () => jQuery('<option>').val(item.id).text(item.text).attr({ 'data-unit': item.unit, 'data-purchase-unit': item.purchase_unit ?? '', 'data-factor': item.factor });
+            const allowed = JSON.parse(form[0].dataset.supplierItems);
+
+            form.find('select[name$="[item_id]"]').append(option());
+            form.find('template[data-row-template]').each(function () {
+                this.innerHTML = this.innerHTML.replace('</select>', `${option().prop('outerHTML')}</select>`);
+            });
+
+            if (data.supplier_id) {
+                allowed[data.supplier_id] = [...(allowed[data.supplier_id] ?? []), item.id];
+                form[0].dataset.supplierItems = JSON.stringify(allowed);
+            }
+
+            panel.data('row')?.find('select[name$="[item_id]"]').val(item.id).trigger('change');
+            panel.addClass('d-none').find('[data-quick="name"], [data-quick="purchase_unit"]').val('');
+            panel.find('[data-quick-item-error]').addClass('d-none');
+        }).fail((response) => {
+            const errors = Object.values(response.responseJSON?.errors ?? {}).flat();
+
+            panel.find('[data-quick-item-error]').removeClass('d-none').find('.alert').text(errors.join(' ') || response.responseJSON?.message || '');
+        });
+    });
+
+// Área de firma (<x-signature-pad>): se dibuja con el puntero y la imagen queda en el input oculto.
+(() => {
+    const pads = new WeakMap();
+    const state = (canvas) => {
+        if (!pads.has(canvas)) {
+            const pen = canvas.getContext('2d');
+
+            pen.fillStyle = '#fff';
+            pen.fillRect(0, 0, canvas.width, canvas.height);
+            Object.assign(pen, { strokeStyle: '#000', lineWidth: 3, lineCap: 'round' });
+            pads.set(canvas, { pen, drawing: false });
+        }
+
+        return pads.get(canvas);
+    };
+    const point = (canvas, event) => {
+        const box = canvas.getBoundingClientRect();
+
+        return [(event.clientX - box.left) * canvas.width / box.width, (event.clientY - box.top) * canvas.height / box.height];
+    };
+
+    jQuery(document)
+        .on('pointerdown', '[data-signature-pad] canvas', function (event) {
+            const pad = state(this);
+
+            pad.drawing = true;
+            this.setPointerCapture(event.originalEvent.pointerId);
+            pad.pen.beginPath();
+            pad.pen.moveTo(...point(this, event.originalEvent));
+        })
+        .on('pointermove', '[data-signature-pad] canvas', function (event) {
+            const pad = state(this);
+
+            if (pad.drawing) {
+                pad.pen.lineTo(...point(this, event.originalEvent));
+                pad.pen.stroke();
+            }
+        })
+        .on('pointerup pointercancel', '[data-signature-pad] canvas', function () {
+            const pad = state(this);
+
+            if (pad.drawing) {
+                pad.drawing = false;
+                jQuery(this).closest('[data-signature-pad]').find('[data-signature-value]').val(this.toDataURL('image/png'));
+            }
+        })
+        .on('click', '[data-signature-pad-clear]', function () {
+            const root = jQuery(this).closest('[data-signature-pad]');
+            const canvas = root.find('canvas')[0];
+
+            pads.delete(canvas);
+            state(canvas);
+            root.find('[data-signature-value]').val('');
+        });
+})();

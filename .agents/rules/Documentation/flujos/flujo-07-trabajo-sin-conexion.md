@@ -62,3 +62,7 @@ Mientras una acción del mecánico se procesa, la pantalla queda bloqueada y dic
 
 ## Operaciones nuevas (2026-12-11)
 `request_warranty_work`, `request_purchase` y `receive_purchase`. La orden de servicio admite el campo `site` y el cierre `delivered_to`; ambos son opcionales, para no romper operaciones pendientes en un teléfono.
+
+
+## Operaciones agregadas después
+`start_task`, `pause_task`, `complete_task`, `add_task` (trabajos de la orden; los dos primeros aceptan `mechanic_id`), `emergency_purchase` (compra en efectivo) y `assign_mechanics` (asignación directa; la app ya no tiene botón, pero el servidor la acepta para operaciones pendientes). Las fotos se reducen a 1600 px antes de guardarse en el teléfono. La app descarga además `mechanics` (activos de sus talleres) y `me`.

@@ -20,10 +20,11 @@ class RegisterGoodsReceipt
      *
      * @param  array<int, array<string, mixed>>  $lines  indexadas por id de línea de la orden
      * @param  array<string, mixed>  $header  factura o contenedor de la recepción
+     * @param  list<array{file_url: string, disk: string, original_name?: ?string}>  $files  fotos o archivos de las facturas
      */
-    public function handle(PurchaseOrder $order, array $lines, User $user, array $header = []): GoodsReceipt
+    public function handle(PurchaseOrder $order, array $lines, User $user, array $header = [], array $files = []): GoodsReceipt
     {
-        return DB::transaction(function () use ($order, $lines, $user, $header): GoodsReceipt {
+        return DB::transaction(function () use ($order, $lines, $user, $header, $files): GoodsReceipt {
             $order = PurchaseOrder::query()->lockForUpdate()->findOrFail($order->id);
 
             throw_unless($order->isReceivable(), ValidationException::withMessages([
@@ -31,6 +32,7 @@ class RegisterGoodsReceipt
             ]));
 
             $receipt = $order->goodsReceipts()->create([...$header, 'received_by' => $user->id, 'received_at' => now()]);
+            $receipt->attachments()->createMany($files);
 
             foreach ($order->purchaseOrderLines as $line) {
                 $input = $lines[$line->id] ?? [];
@@ -47,19 +49,19 @@ class RegisterGoodsReceipt
                     'lines' => __('Credit purchases need a plate or "Contingency / Stock" on every line.'),
                 ]));
 
+                // Se compra por empaque y se guarda por unidad: 1 caja de 100 a $12 entra como 100 unidades a $0.12.
+                $units = bcmul((string) $input['quantity'], $line->conversion_factor, 3);
                 $batch = $receipt->batches()->create([
                     'purchase_order_line_id' => $line->id,
-                    'received_quantity' => $input['quantity'],
-                    'actual_unit_cost' => $input['actual_unit_cost'],
-                    'manufactured_on' => $input['manufactured_on'] ?? null,
-                    'expires_on' => $input['expires_on'] ?? null,
+                    'received_quantity' => $units,
+                    'actual_unit_cost' => bcdiv((string) $input['actual_unit_cost'], $line->conversion_factor, 4),
                 ]);
 
                 Stock::create([
                     'batch_id' => $batch->id,
                     'workshop_id' => $order->workshop_id,
                     'company_id' => $order->company_id,
-                    'available_quantity' => $input['quantity'],
+                    'available_quantity' => $units,
                 ]);
             }
 

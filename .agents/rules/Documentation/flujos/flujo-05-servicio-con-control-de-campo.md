@@ -51,3 +51,12 @@ La salida de material permite stock negativo (ver flujo 7).
 
 ## Estado de implementación
 Hecho en `/field` y consultable en el detalle de la orden. Checklist exigido para iniciar y cerrar (`checklist_required`). Las fotos (mínimo `min_evidence_photos`, configurable en Administración → Configuración) y la firma (opcional según `signature_required`) se registran al final del trabajo. Imágenes en el disco privado `local`. La foto se previsualiza y se puede descartar antes de guardarla. El detalle de la orden muestra el mapa de las ubicaciones registradas.
+
+
+## Ampliación — trabajos, mecánicos y aprobación del supervisor
+- **Trabajos de la orden** (`service_order_labors`): cada uno tiene estado (`PENDING`, `IN_PROGRESS`, `PAUSED`, `DONE`), `completed_by_id` y sesiones de tiempo por mecánico (`service_order_task_sessions`, con `pause_reason` y `end_kind`). En la app: play, pausa y check por trabajo; se puede **agregar trabajo** con la orden ya iniciada.
+- **Varios mecánicos:** `service_order_mechanics` (orden, mecánico, quién asignó y cuándo); el principal sale de `service_requests.mechanic_id`. En la web, la oficina asigna o reasigna desde la ficha de la orden (bajo el encabezado).
+- **Quién hizo cada trabajo:** en la app, el botón "Seleccionar mecánico" de cada trabajo abre un modal con los mecánicos activos del **taller**, con buscador y paginado de 5. Al elegirlo se inicia el trabajo a su nombre y, si no estaba en la orden, se suma. `start_task` y `complete_task` aceptan `mechanic_id`; los trabajos terminados muestran "Hecho por".
+- **Paquetes de servicio** (`service_packages`): agrupan **tipos de trabajo**. Los **repuestos sugeridos** se amarran al tipo de trabajo (`item_job_type`); la app sugiere los de los trabajos de la orden. Orden de amarre: repuestos → tipos de trabajo → paquetes.
+- **Cierre con aprobación:** al terminar, la orden pasa a `PENDING_APPROVAL` (`submitted_at/by`); el supervisor aprueba o devuelve con nota (`service_order_reviews`, `approved_at/by`).
+- **Piezas del cliente:** `service_order_customer_parts` registra piezas que trae el cliente.

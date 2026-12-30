@@ -48,7 +48,8 @@
                                             @endif
                                             @if ($record->mountedOn) · <i class="fa-solid fa-link me-1"></i>{{ $record->mountedOn->plate }} @endif
                                             @if ($record->mountedUnit) · <i class="fa-solid fa-link me-1"></i>{{ $record->mountedUnit->plate }} @endif
-                                            @if ($record->chassis_number) · {{ __('Chassis number') }} {{ $record->chassis_number }} @endif
+                                            @if ($record->model) · {{ $record->model }} @endif
+                                            @if ($record->vin) · {{ __('VIN') }} {{ $record->vin }} @endif
                                             <span class="badge rounded-pill {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' }}">
                                                 <i class="fa-solid {{ $record->operational_status === \App\Enums\OperationalStatusEnum::Operative ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->operational_status->label() }}
                                             </span>
@@ -64,7 +65,7 @@
                                         @elseif ($section === \App\Enums\PortalSectionEnum::ItemCategories)
                                             {{ $record->margin_percent === null ? __('Global value') : (float) $record->margin_percent.'%' }}@unless ($record->active) · @lang('Inactive')@endunless
                                         @elseif ($section === \App\Enums\PortalSectionEnum::JobTypes)
-                                            {{ \App\Models\SystemSetting::money($record->flat_rate) }}
+                                            {{ $record->jobCategory->name }} · {{ \App\Models\SystemSetting::money($record->flat_rate) }}
                                         @else
                                             <span class="badge rounded-pill {{ $record->active ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
                                                 <i class="fa-solid {{ $record->active ? 'fa-check' : 'fa-ban' }} me-1"></i>{{ $record->active ? __('Active') : __('Inactive') }}

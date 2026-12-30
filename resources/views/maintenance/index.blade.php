@@ -8,6 +8,7 @@
     $stats = [
         [__('Completed'), $completed->count(), 'fa-circle-check', 'success'],
         [__('Upcoming work'), $upcoming->count(), 'fa-calendar-day', 'primary'],
+        [__('Early warning'), $statuses->where('state', 'WARNING')->count(), 'fa-bell', 'warning'],
         [__('Overdue'), $overdue->count(), 'fa-triangle-exclamation', 'danger'],
         [__('Without a projected date'), $undated->count(), 'fa-circle-question', 'warning'],
     ];
@@ -53,7 +54,7 @@
                     <div class="card bg-surface border rounded-4 overflow-hidden">
                         <ul class="list-group list-group-flush">
                             @foreach ($entries->sortBy(fn (array $entry) => [! $entry['overdue'], $entry['date']->timestamp])->groupBy(fn (array $entry) => $entry['overdue'] ? 'overdue' : $entry['date']->toDateString()) as $day => $rows)
-                                @php($late = $day === 'overdue')
+                                @php $late = $day === 'overdue'; @endphp
                                 <li class="list-group-item bg-transparent d-flex gap-3 p-3">
                                     <span @class(['portal-date rounded-3 flex-column lh-1', 'bg-danger-subtle text-danger-emphasis' => $late, 'bg-primary-subtle text-primary-emphasis' => ! $late])>
                                         @if ($late)
@@ -69,13 +70,21 @@
                                         @endif
                                         <div class="row g-2">
                                             @foreach ($rows as $entry)
+                                                @php
+                                                    $status = $statuses[$entry['plan']->id] ?? null;
+                                                    // El aviso aplica al próximo servicio de cada plan, no a las repeticiones proyectadas.
+                                                    $early = $status && $status['state'] === 'WARNING' && ($entry['overdue'] || $entry['date']->isSameDay($entry['plan']->next_due_on));
+                                                @endphp
                                                 <div class="col-12 col-md-6 col-xl-4">
-                                                    <div class="border rounded-3 p-2 h-100">
+                                                    <div @class(['border rounded-3 p-2 h-100', 'border-warning bg-warning-subtle' => $early])>
                                                         <div class="d-flex justify-content-between align-items-start gap-2">
                                                             <span class="d-flex align-items-center gap-2 fw-semibold text-break"><x-fleet-icon size="sm" :vehicle="$entry['plan']->vehicle"/>{{ $entry['plan']->vehicle->plate }}</span>
                                                             <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">{{ $entry['plan']->vehicle->category?->label() ?? __('Uncategorized') }}</span>
                                                         </div>
                                                         <div class="small text-body-secondary"><i class="fa-solid fa-wrench me-1"></i>{{ $entry['plan']->jobType->name }}@if ($late) · {{ $entry['date']->format('d/m/Y') }}@endif</div>
+                                                        @if ($status && $status['trigger'] && ($early || $status['state'] === 'OVERDUE') && ($entry['overdue'] || $early))
+                                                            <div @class(['small fw-semibold mt-1', 'text-warning-emphasis' => $early, 'text-danger' => ! $early])><i class="fa-solid {{ $early ? 'fa-bell' : 'fa-triangle-exclamation' }} me-1"></i>{{ app(\App\Actions\MaintenanceSchedule::class)->remainingText($status) }}</div>
+                                                        @endif
                                                     </div>
                                                 </div>
                                             @endforeach
@@ -121,7 +130,7 @@
                                 </thead>
                                 <tbody>
                                     @foreach ($completed as $order)
-                                        @php($vehicle = $order->serviceRequest->vehicle)
+                                        @php $vehicle = $order->serviceRequest->vehicle; @endphp
                                         <tr>
                                             <td data-order="{{ $order->finished_at->timestamp }}" class="text-nowrap">{{ $order->finished_at->format('d/m/Y') }}</td>
                                             <td>

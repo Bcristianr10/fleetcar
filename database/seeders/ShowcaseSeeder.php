@@ -9,6 +9,7 @@ use App\Actions\OdometerActions;
 use App\Actions\PurchaseOrderActions;
 use App\Actions\RegisterGoodsReceipt;
 use App\Actions\ServiceActions;
+use App\Actions\TaskActions;
 use App\Actions\TriggerAlerts;
 use App\Actions\VoidActions;
 use App\Enums\ChecklistResultEnum;
@@ -28,6 +29,7 @@ use App\Models\JobType;
 use App\Models\OfflineOperation;
 use App\Models\PurchaseOrder;
 use App\Models\ServiceOrder;
+use App\Models\ServiceOrderLabor;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -186,13 +188,12 @@ class ShowcaseSeeder extends Seeder
         ], $this->office);
     }
 
-    private function receive(PurchaseOrder $order, float $fraction = 1, ?int $expiresInDays = null): void
+    private function receive(PurchaseOrder $order, float $fraction = 1): void
     {
         app(PurchaseOrderActions::class)->approve($order, $this->approver);
         app(RegisterGoodsReceipt::class)->handle($order->fresh(), $order->purchaseOrderLines()->get()->mapWithKeys(fn ($line): array => [$line->id => [
             'quantity' => number_format((float) $line->ordered_quantity * $fraction, 3, '.', ''),
             'actual_unit_cost' => $line->estimated_cost,
-            'expires_on' => $expiresInDays ? $this->today->copy()->addDays($expiresInDays)->toDateString() : null,
         ]])->all(), $this->office);
     }
 
@@ -208,7 +209,7 @@ class ShowcaseSeeder extends Seeder
 
         [$company, $workshop] = [$this->companies[0], $this->workshops[0]];
         $this->at(20);
-        $this->receive($this->order($this->suppliers[0], $company, $workshop, ['coolant' => [40, 21000]]), 1, 45);
+        $this->receive($this->order($this->suppliers[0], $company, $workshop, ['coolant' => [40, 21000]]), 1);
         $this->at(8);
         $this->receive($this->order($this->suppliers[2], $company, $workshop, ['tire' => [8, 1500000]]), 0.5);
 
@@ -220,7 +221,7 @@ class ShowcaseSeeder extends Seeder
 
         $this->at(3);
         app(CreateStockTransfer::class)->handle($workshop->id, $this->workshops[1]->id, [
-            ['batch_id' => $this->batch('oil', $workshop, $company), 'company_id' => $company->id, 'quantity' => '20.000'],
+            ['item_id' => $this->items['oil']->id, 'company_id' => $company->id, 'quantity' => '20.000'],
         ], $this->office);
     }
 
@@ -319,7 +320,7 @@ class ShowcaseSeeder extends Seeder
 
         foreach ($materials as $item => $quantity) {
             $service->issueMaterial($order, now(), [
-                'batch_id' => $this->batch($item, $order->workshop, $order->company),
+                'item_id' => $this->items[$item]->id,
                 'quantity' => $quantity,
                 'position' => match ($item) {
                     'pads' => PartPositionEnum::FrontAxle->value,
@@ -335,6 +336,12 @@ class ShowcaseSeeder extends Seeder
     {
         $service = app(ServiceActions::class);
         $control = app(FieldControlActions::class);
+        $tasks = app(TaskActions::class);
+        $this->at($daysAgo, 100);
+        $order->labors()->get()->each(function (ServiceOrderLabor $labor) use ($tasks, $order): void {
+            $tasks->start($order, $order->serviceRequest->mechanic, now(), ['labor_id' => $labor->id]);
+            $tasks->complete($order, $order->serviceRequest->mechanic, now(), ['labor_id' => $labor->id]);
+        });
         $this->at($daysAgo, 130);
         $service->finish($order, now());
         $this->locate($order, LocationActionEnum::Finish);
@@ -346,8 +353,9 @@ class ShowcaseSeeder extends Seeder
         $this->checklist($order, CheckStageEnum::CheckOut);
         $control->evidence($order, now(), ['type' => 'AFTER', 'image' => $this->image()]);
         $control->evidence($order, now(), ['type' => 'AFTER', 'image' => $this->image()]);
-        $control->signature($order, now(), ['stage' => CheckStageEnum::CheckOut->value, 'signer_name' => 'Carlos Conductor', 'signer_document' => '1020304050', 'image' => $this->image()]);
-        $service->close($order, now());
+        $control->signature($order, now(), ['stage' => CheckStageEnum::CheckOut->value, 'signer_name' => 'Carlos Conductor', 'image' => $this->image()]);
+        $service->close($order, now(), [], $order->serviceRequest->mechanic);
+        $service->approve($order, $this->approver, now());
     }
 
     /** Trabajo en curso y pendientes de aprobación. */

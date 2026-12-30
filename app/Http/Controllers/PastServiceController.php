@@ -30,7 +30,7 @@ class PastServiceController extends Controller
 
     public function store(Request $request, RegisterPastService $registerPastService): RedirectResponse
     {
-        $vehicle = Vehicle::find($request->input('vehicle_id'));
+        $vehicle = is_scalar($vehicleId = $request->input('vehicle_id')) ? Vehicle::find($vehicleId) : null;
         $data = $request->validate([
             'vehicle_id' => ['required', 'exists:vehicles,id'],
             'workshop_id' => ['required', 'exists:workshops,id', function (string $attribute, mixed $value, \Closure $fail) use ($vehicle): void {

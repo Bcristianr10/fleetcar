@@ -2,14 +2,18 @@
 
 namespace App\Actions;
 
+use App\Enums\ActivityActionEnum;
 use App\Enums\AlertTypeEnum;
 use App\Enums\CheckStageEnum;
 use App\Enums\ChecklistResultEnum;
 use App\Enums\EvidenceTypeEnum;
+use App\Enums\OwnershipEnum;
+use App\Enums\RolesEnum;
 use App\Enums\LocationActionEnum;
 use App\Enums\LocationResultEnum;
 use App\Enums\ServiceOrderStatusEnum;
 use App\Enums\ServiceSiteEnum;
+use App\Models\ActivityLog;
 use App\Models\Alert;
 
 use App\Models\ChecklistTemplate;
@@ -18,6 +22,7 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\Workshop;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -29,8 +34,25 @@ class FieldControlActions
 {
     public function __construct(private Notifier $notifier) {}
 
+    /** Varios mecánicos del taller pueden atender la orden; el principal y quien asigna se mantienen. */
+    public function assignMechanics(ServiceOrder $order, User $user, Carbon $at, array $payload): void
+    {
+        $workshopMechanics = User::role(RolesEnum::Mechanic->value)->where('active', true)->whereHas('workshops', fn ($query) => $query->whereKey($order->workshop_id))->pluck('id');
+        $data = Validator::make($payload, ['mechanic_ids' => ['present', 'array'], 'mechanic_ids.*' => ['integer', Rule::in($workshopMechanics)]])->validate();
+
+        DB::transaction(function () use ($order, $user, $at, $data): void {
+            $old = ['mechanic_ids' => $order->assignedMechanics()->pluck('users.id')->all()];
+            $ids = collect($data['mechanic_ids'])->push($order->serviceRequest->mechanic_id, $user->id)->unique();
+
+            $order->assignedMechanics()->sync($ids->mapWithKeys(fn (int $id): array => [$id => in_array($id, $old['mechanic_ids'], true) ? [] : ['assigned_by_id' => $user->id, 'assigned_at' => $at]])->all());
+
+            ActivityLog::record($order, ActivityActionEnum::Update, $old, ['mechanic_ids' => $ids->values()->all()]);
+        });
+    }
+
     public function checklist(ServiceOrder $order, User $user, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             'template_id' => ['required', 'exists:checklist_templates,id'],
             'answers' => ['required', 'array'],
@@ -51,6 +73,7 @@ class FieldControlActions
 
     public function evidence(ServiceOrder $order, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             'type' => ['required', Rule::enum(EvidenceTypeEnum::class)],
             'latitude' => ['nullable', 'numeric', 'between:-90,90'],
@@ -63,7 +86,7 @@ class FieldControlActions
     /** Elimina una foto de la orden; si ya no existe (otro envío la quitó) no hay nada que hacer. */
     public function deleteEvidence(ServiceOrder $order, array $payload): void
     {
-        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
+        $this->ensureOpen($order);
 
         $evidence = $order->evidences()->find($payload['evidence_id'] ?? null);
 
@@ -77,11 +100,11 @@ class FieldControlActions
 
     public function signature(ServiceOrder $order, Carbon $at, array $payload): void
     {
+        $this->ensureOpen($order);
         $data = Validator::make($payload, [
             // Solo se firma la entrega, al final del trabajo.
             'stage' => ['required', Rule::in([CheckStageEnum::CheckOut->value])],
             'signer_name' => ['required', 'string', 'max:150'],
-            'signer_document' => ['required', 'string', 'max:30'],
         ])->validate();
 
         $this->ensure($order->finished_at !== null, __('Finish the work before signing.'));
@@ -163,10 +186,10 @@ class FieldControlActions
         }
     }
 
-    /** La firma de entrega solo bloquea el cierre si la configuración la exige (puede retirar un tercero). */
+    /** La firma de entrega es obligatoria en equipos externos; en los propios, solo si la configuración la exige. */
     public function ensureSignature(ServiceOrder $order): void
     {
-        if (SystemSetting::find('signature_required')?->value !== '1') {
+        if ($order->serviceRequest->vehicle->ownership !== OwnershipEnum::External && SystemSetting::find('signature_required')?->value !== '1') {
             return;
         }
 
@@ -193,11 +216,19 @@ class FieldControlActions
         $this->ensure(is_string($dataUrl) && preg_match('#^data:image/(jpeg|png);base64,#', $dataUrl, $match) === 1, __('The image is not valid.'));
         $binary = base64_decode(Str::after($dataUrl, ','), true);
 
-        $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024 && getimagesizefromstring($binary) !== false, __('The image is not valid.'));
+        $this->ensure($binary !== false && strlen($binary) <= 4 * 1024 * 1024, __('The image is not valid.'));
+
+        [$width, $height, $type] = getimagesizefromstring($binary) ?: [0, 0, 0];
+        $this->ensure($width * $height > 0 && $width * $height <= 25_000_000 && in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true), __('The image is not valid.'));
         $path = "{$directory}/".Str::uuid().($match[1] === 'png' ? '.png' : '.jpg');
         Storage::disk(config('filesystems.uploads_disk'))->put($path, $binary);
 
         return $path;
+    }
+
+    private function ensureOpen(ServiceOrder $order): void
+    {
+        $this->ensure(! in_array($order->status, [ServiceOrderStatusEnum::PendingApproval, ServiceOrderStatusEnum::Closed, ServiceOrderStatusEnum::Voided], true), __('Only open orders can be changed.'));
     }
 
     private function ensure(bool $condition, string $message): void

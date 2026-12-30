@@ -37,6 +37,7 @@ class MaintenanceController extends Controller
         return view('maintenance.index', [
             'month' => $month,
             'entries' => $this->schedule->month($plans, $month),
+            'statuses' => $plans->mapWithKeys(fn (MaintenancePlan $plan): array => [$plan->id => $this->schedule->status($plan)]),
             // Sin fecha: dependen del uso y el equipo aún no tiene promedio diario.
             'undated' => $plans->whereNull('next_due_on'),
             'completed' => $this->completed($request, $month),
@@ -138,6 +139,7 @@ class MaintenanceController extends Controller
         [$kind, $key] = array_pad(explode(':', $target, 2), 2, null);
         $isCategory = $kind === 'category';
         $positive = ['nullable', 'integer', 'min:1', 'max:4000000000'];
+        $warning = ['nullable', 'integer', 'min:0', 'max:4000000000'];
         $data = $request->merge(['target' => $target, 'job_type_id' => $plan->exists ? $plan->job_type_id : $request->input('job_type_id')])->validate([
             'target' => ['required', fn (string $attribute, mixed $value, Closure $fail) => match (true) {
                 $kind === 'vehicle' && Vehicle::whereKey($key)->exists(), $isCategory && AssetCategoryEnum::tryFrom((string) $key) !== null => null,
@@ -146,13 +148,18 @@ class MaintenanceController extends Controller
             'job_type_id' => ['required', 'exists:job_types,id', Rule::unique('maintenance_plans')->where(fn ($query) => $isCategory
                 ? $query->where('category', $key)
                 : $query->where('vehicle_id', $key)->whereNull('template_id'))->ignore($plan->id)],
-            'interval_days' => [MaintenanceSchedule::usesMeter() ? 'required_without:interval_meter' : 'required', ...$positive],
+            'interval_days' => [MaintenanceSchedule::usesMeter() ? 'required_without_all:interval_meter,interval_hours' : 'required', ...$positive],
             'interval_meter' => $positive,
+            'interval_hours' => $positive,
+            'warn_hours' => $warning,
+            'warn_km' => $warning,
+            'warn_days' => $warning,
             'last_done_on' => ['nullable', 'date', 'before_or_equal:today'],
             'last_done_meter' => ['nullable', 'integer', 'min:0', 'max:4000000000'],
+            'last_done_hours' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ], ['job_type_id.unique' => __('That equipment or category already has a plan for this job.')], [
             'target' => __('Applies to'), 'job_type_id' => __('Job'), 'interval_days' => __('Every (days)'),
-            'interval_meter' => __('Every (km or hours)'), 'last_done_on' => __('Last done on'), 'last_done_meter' => __('Last done at (km or hours)'),
+            'interval_meter' => __('Every (km or hours)'), 'interval_hours' => __('Every (engine hours)'), 'warn_hours' => __('Warn hours before'), 'warn_km' => __('Warn km before'), 'warn_days' => __('Warn days before'), 'last_done_hours' => __('Last done at (engine hours)'), 'last_done_on' => __('Last done on'), 'last_done_meter' => __('Last done at (km or hours)'),
         ]);
 
         DB::transaction(function () use ($request, $plan, $data, $isCategory, $key): void {
@@ -160,7 +167,7 @@ class MaintenanceController extends Controller
             $old = $isNew ? null : $plan->attributesToArray();
 
             if ($isCategory) {
-                $plan->fill([...Arr::only($data, ['job_type_id', 'interval_days', 'interval_meter']), 'category' => $key, 'vehicle_id' => null, 'active' => $request->boolean('active')])->save();
+                $plan->fill([...Arr::only($data, ['job_type_id', 'interval_days', 'interval_meter', 'interval_hours', 'warn_hours', 'warn_km', 'warn_days']), 'category' => $key, 'vehicle_id' => null, 'active' => $request->boolean('active')])->save();
                 $this->schedule->syncTemplate($plan);
             } else {
                 $vehicle = Vehicle::findOrFail($key);
@@ -168,9 +175,10 @@ class MaintenanceController extends Controller
                 $inherited = $vehicle->maintenancePlans()->where('job_type_id', $data['job_type_id'])->whereNotNull('template_id')->first();
                 $data['last_done_on'] ??= $inherited?->last_done_on?->toDateString() ?? today()->toDateString();
                 $data['last_done_meter'] ??= $inherited?->last_done_meter ?? $vehicle->current_km;
+                $data['last_done_hours'] ??= $inherited?->last_done_hours ?? $vehicle->current_hours;
                 $inherited && $this->schedule->remove($inherited);
 
-                $plan->fill([...Arr::only($data, ['job_type_id', 'interval_days', 'interval_meter', 'last_done_on', 'last_done_meter']), 'vehicle_id' => $vehicle->id, 'active' => $request->boolean('active')])->save();
+                $plan->fill([...Arr::only($data, ['job_type_id', 'interval_days', 'interval_meter', 'interval_hours', 'warn_hours', 'warn_km', 'warn_days', 'last_done_on', 'last_done_meter', 'last_done_hours']), 'vehicle_id' => $vehicle->id, 'active' => $request->boolean('active')])->save();
                 $this->schedule->closeAlerts($plan, AlertStatusEnum::Cancelled);
                 $this->schedule->refresh($plan);
             }
@@ -187,6 +195,7 @@ class MaintenanceController extends Controller
         $data = $request->validate([
             'last_done_on' => ['nullable', 'date', 'before_or_equal:today'],
             'last_done_meter' => ['nullable', 'integer', 'min:0', 'max:4000000000'],
+            'last_done_hours' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
         DB::transaction(function () use ($request, $plan, $data): void {
@@ -194,6 +203,7 @@ class MaintenanceController extends Controller
             $plan->fill([
                 'last_done_on' => $data['last_done_on'] ?? $plan->last_done_on,
                 'last_done_meter' => $data['last_done_meter'] ?? $plan->last_done_meter,
+                'last_done_hours' => $data['last_done_hours'] ?? $plan->last_done_hours,
                 'is_excluded' => ! $request->boolean('active'),
                 'active' => $request->boolean('active') && $plan->template->active,
             ])->save();
