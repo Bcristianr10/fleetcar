@@ -27,6 +27,14 @@ php artisan migrate --path=database/migrations/demo
 
 Corren una sola vez y no se borran con `rollback`. No usarlos en producción.
 
+## Administrador inicial
+
+Crea el usuario administrador (`AdminUserSeeder`) con una contraseña temporal aleatoria, que se muestra una sola vez en la consola y debe cambiarse en el primer ingreso. Tampoco corre con `php artisan migrate`, solo con:
+
+```bash
+php artisan migrate --path=database/migrations/admin --force
+```
+
 ## Variables de entorno
 
 | Variable | Uso |
