@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useBootstrapFive();
 
-        Passport::authorizationView('mcp::authorize');
+        Passport::authorizationView('mcp.authorize');
 
         Gate::policy(Role::class, RolePolicy::class);
         Gate::define('administer', fn (User $user): bool => $user->isAdmin());

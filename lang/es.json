@@ -1208,5 +1208,12 @@
     ":plate lent to :borrower is due back today.": ":plate prestado a :borrower debe volver hoy.",
     ":count days late": ":count días de retraso",
     "This operation does not belong to this user.": "Esta operación no pertenece a este usuario.",
-    "Microsoft sign-in is not available right now. Please try again.": "El acceso con Microsoft no está disponible en este momento. Inténtalo de nuevo."
+    "Microsoft sign-in is not available right now. Please try again.": "El acceso con Microsoft no está disponible en este momento. Inténtalo de nuevo.",
+    "Authorize :name": "Autorizar :name",
+    "Only authorize applications you trust.": "Autoriza solo aplicaciones en las que confíes.",
+    "Logged in as:": "Sesión iniciada como:",
+    "This application will be able to:": "Esta aplicación podrá:",
+    "Use MCP server": "Usar el servidor MCP",
+    "You will be redirected to :uri": "Serás redirigido a :uri",
+    "Authorizing...": "Autorizando..."
 }
