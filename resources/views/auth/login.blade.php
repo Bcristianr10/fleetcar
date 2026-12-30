@@ -78,8 +78,8 @@
                     <i class="fa-solid fa-code me-1"></i>@lang('Development access')
                 </div>
                 <div class="d-flex flex-wrap justify-content-center gap-2">
-                    <x-login-link email="admin@example.com" label="Login as admin" class="btn rounded-pill px-3" />
-                    <x-login-link email="user@example.com" label="Login as user" class="btn rounded-pill px-3" />
+                    <x-dynamic-component component="login-link" email="admin@example.com" label="Login as admin" class="btn rounded-pill px-3" />
+                    <x-dynamic-component component="login-link" email="user@example.com" label="Login as user" class="btn rounded-pill px-3" />
                 </div>
             </div>
         @endenv
